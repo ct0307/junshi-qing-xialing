@@ -50,7 +50,7 @@ namespace YanyiSandpan.Presentation
             AppTheme.Label(ui, details, "倍率时长（有效运行实秒）  1× " + Seconds(snapshot.GetSpeedSeconds(1)) +
                 "    2× " + Seconds(snapshot.GetSpeedSeconds(2)) + "    3× " + Seconds(snapshot.GetSpeedSeconds(3)), 0, 0, 1160, 57, 26, BattlePalette.Jade);
             AppTheme.Label(ui, details, FirstBreach(level, session.FirstBreach), 0, 72, 1160, 100, 24);
-            var lines = BuildSummary(database, session, snapshot);
+            var lines = BuildSummary(database, level, session, snapshot);
             var rows = new List<Text>();
             AppTheme.Label(ui, details, "真实部署、升级与有效倍率切换" + (snapshot.SummaryTruncated ? " · 轻量摘要已达上限，后续操作未保留" : ""), 0, 184, 1160, 48, 25, BattlePalette.Jade);
             for (int i = 0; i < 6; i++) rows.Add(AppTheme.Label(ui, details, "", 0, 244 + i * 43, 1160, 42, 23));
@@ -119,7 +119,7 @@ namespace YanyiSandpan.Presentation
             return "首次突破：" + BattleResultView.FormatRecordTime(breach.ElapsedSeconds) + " · 第" + breach.Wave + "波 · " + route + " · " + breach.EnemyName +
                 (breach.IsBoss ? "（敌将）" : "") + "\n剩余生命 " + breach.Health.ToString("0.#") + "/" + breach.MaxHealth.ToString("0.#") + " · 当时军饷 " + breach.Gold + " · " + breach.Speed.ToString("0") + "×";
         }
-        private static List<SummaryLine> BuildSummary(GameDatabase database, BattleSession session, RaceSnapshot snapshot)
+        private static List<SummaryLine> BuildSummary(GameDatabase database, LevelDefinition level, BattleSession session, RaceSnapshot snapshot)
         {
             var lines = new List<SummaryLine>();
             foreach (RaceAction item in snapshot.Actions)
@@ -127,7 +127,7 @@ namespace YanyiSandpan.Presentation
                 HeroDefinition hero = database.FindHero(item.HeroId);
                 string kind = item.Kind == "recruit" ? "招募" : item.Kind == "upgrade" ? "升阶" : item.Kind == "move" ? "调位" : item.Kind;
                 lines.Add(new SummaryLine { Time = item.ElapsedSeconds, Order = lines.Count, Text = BattleResultView.FormatRecordTime(item.ElapsedSeconds) + "  " + kind + " " + (hero == null ? item.HeroId : hero.Name) +
-                    " · 阵位" + item.SlotId + " · " + item.Level + "阶 · 余饷" + item.Gold });
+                    " · " + PlacementName(level, item.SlotId) + " · " + item.Level + "阶 · 余饷" + item.Gold });
             }
             foreach (RaceSpeedChange item in snapshot.SpeedChanges)
                 lines.Add(new SummaryLine { Time = item.ElapsedSeconds, Order = lines.Count, Text = BattleResultView.FormatRecordTime(item.ElapsedSeconds) + "  有效进军 " + item.Speed + "×" });
@@ -135,6 +135,15 @@ namespace YanyiSandpan.Presentation
             lines.Sort((a, b) => { int time = a.Time.CompareTo(b.Time); return time == 0 ? a.Order.CompareTo(b.Order) : time; });
             if (lines.Count == 0) lines.Add(new SummaryLine { Time = 0, Text = "本局未记录部署、升级或有效倍率切换。" });
             return lines;
+        }
+        private static string PlacementName(LevelDefinition level, int id)
+        {
+            if (!DeploymentRules.Active(level)) return "阵位" + id;
+            SlotDefinition slot = level.Slots.Find(s => s.Id == id);
+            if (slot == null) return "已记录落位";
+            string horizontal = slot.Position.X < 640 ? "左" : slot.Position.X > 1280 ? "右" : "中";
+            string vertical = slot.Position.Y < 390 ? "上" : slot.Position.Y > 630 ? "下" : "部";
+            return horizontal + vertical + "布阵区";
         }
     }
 }

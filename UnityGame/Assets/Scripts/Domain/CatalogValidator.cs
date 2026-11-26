@@ -38,6 +38,7 @@ namespace YanyiSandpan.Domain
                 if (level.Routes == null || level.Slots == null || level.Waves == null || level.BossHeroIds == null || level.RecommendedRoster == null) { errors.Add("关卡列表字段为空：" + level.Id); continue; }
                 HashSet<string> routes = new HashSet<string>(), declaredBosses = new HashSet<string>(), actualBosses = new HashSet<string>();
                 HashSet<int> slots = new HashSet<int>();
+                if (DeploymentRules.Active(level) && !DeploymentRules.ValidDefinition(level.Deployment)) errors.Add("部署区域配置无效：" + level.Id);
                 foreach (RouteDefinition route in level.Routes)
                 {
                     if (route == null) { errors.Add("路线条目为空：" + level.Id); continue; }
@@ -56,6 +57,7 @@ namespace YanyiSandpan.Domain
                     if (slot == null) { errors.Add("阵位条目为空：" + level.Id); continue; }
                     if (!slots.Add(slot.Id)) errors.Add("阵位编号重复：" + slot.Id);
                     if (!Finite(slot.Position.X) || !Finite(slot.Position.Y)) errors.Add("阵位坐标无效：" + slot.Id);
+                    if (DeploymentRules.Active(level) && !DeploymentRules.IsLegal(level, slot.Position)) errors.Add("网格落点不合法：" + slot.Id);
                 }
                 foreach (string id in level.BossHeroIds) { if (!heroes.Contains(id ?? "")) errors.Add("关卡Boss身份不存在：" + id); if (!declaredBosses.Add(id ?? "")) errors.Add("关卡Boss身份重复：" + id); }
                 if (level.Waves.Count == 0) errors.Add("关卡至少需要一波敌军：" + level.Id);

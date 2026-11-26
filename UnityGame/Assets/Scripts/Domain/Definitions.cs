@@ -87,11 +87,33 @@ namespace YanyiSandpan.Domain
     }
 
     [Serializable]
+    public class DeploymentDefinition
+    {
+        public bool Enabled;
+        public Point2 Minimum;
+        public Point2 Maximum;
+        public float Step;
+        public float RoadClearance;
+        public float UnitSeparation;
+        public float ProjectionY;
+        public List<DeploymentBlock> BlockedAreas = new List<DeploymentBlock>();
+    }
+
+    [Serializable]
+    public class DeploymentBlock
+    {
+        public Point2 Minimum;
+        public Point2 Maximum;
+    }
+
+    [Serializable]
     public class LevelDefinition
     {
         public string Id;
         // 变更阵位或出兵时隔离成绩；空值沿用已有规则版本。
         public string CombatRuleVersion;
+        // 为空时沿用旧固定阵位；网格编号在本地图版本内稳定。
+        public DeploymentDefinition Deployment;
         public string Name;
         public string Subtitle;
         public string Story;

@@ -149,6 +149,7 @@ namespace YanyiSandpan.Domain
             SlotDefinition slot = level.Slots.Find(x => x.Id == slotId);
             if (slot == null) return "阵位不存在";
             if (Heroes.Exists(x => x.SlotId == slotId)) return "该阵位已有武将";
+            if (!DeploymentRules.IsAvailable(level, slot.Position, Heroes, -1)) return "此处靠近道路或守将，请留出布阵间距";
             if (!TryFundTransaction(definition.Cost)) return "军饷不足，还差" + (definition.Cost - Gold) + "军饷";
             Gold -= definition.Cost; GoldSpent += definition.Cost;
             recruited.Add(heroId);
@@ -167,6 +168,7 @@ namespace YanyiSandpan.Domain
             if (destination == null) return "目标阵位不存在";
             if (fromSlotId == toSlotId) return null;
             if (Heroes.Exists(x => x.SlotId == toSlotId)) return "目标阵位已有武将";
+            if (!DeploymentRules.IsAvailable(level, destination.Position, Heroes, fromSlotId)) return "此处靠近道路或守将，请留出布阵间距";
             Point2 origin = hero.Position;
             hero.SlotId = toSlotId; hero.Position = destination.Position;
             RecordRaceAction("move", hero);

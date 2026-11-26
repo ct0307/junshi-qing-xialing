@@ -1,0 +1,31 @@
+{
+  "Version": "map-grid-20261126-v1",
+  "BaselineSha256": "f39305b01e0f4261a75c8d761559a42166ef5b9d3c544703ebdac65e38487acf",
+  "Levels": [
+    {
+      "Id": "hulao",
+      "GridCandidates": 344,
+      "Routes": 2
+    },
+    {
+      "Id": "huangjin",
+      "GridCandidates": 176,
+      "Routes": 1
+    },
+    {
+      "Id": "guandu",
+      "GridCandidates": 325,
+      "Routes": 2
+    },
+    {
+      "Id": "chibi",
+      "GridCandidates": 180,
+      "Routes": 2
+    },
+    {
+      "Id": "finale",
+      "GridCandidates": 259,
+      "Routes": 3
+    }
+  ]
+}

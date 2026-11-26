@@ -74,7 +74,7 @@ namespace YanyiSandpan.Presentation
                 AppTheme.Label(ui, card.Rect, number, 25, 255, width - 50, 40, 24, BattlePalette.Danger);
                 AppTheme.Title(ui, card.Rect, level.Name, 23, 305, width - 46, 80, 42, BattlePalette.Ink);
                 AppTheme.Label(ui, card.Rect, level.Subtitle, 25, 390, width - 50, 65, 25, BattlePalette.Ink);
-                AppTheme.Label(ui, card.Rect, "敌将：" + BossNames(level) + "\n" + level.Waves.Count + "波敌军 · " + level.Slots.Count + "处阵位",
+                AppTheme.Label(ui, card.Rect, "敌将：" + BossNames(level) + "\n" + level.Waves.Count + "波敌军 · " + (DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + "处阵位"),
                     25, 462, width - 50, 72, 23, BattlePalette.Ink);
                 FastestRecord record = game.Progress.GetFastestRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
                 RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
@@ -105,7 +105,7 @@ namespace YanyiSandpan.Presentation
             Header(root, level.Name + " · 敌将情报", level.Subtitle, game.ShowLevels);
             Image map = AppTheme.Box(ui, root, "地形预览", 40, 190, 1070, 690, BattlePalette.Mist);
             ui.Picture(map.transform, level.MapResource, 8, 8, 1054, 593);
-            AppTheme.Label(ui, map.transform, level.Theme + "  ·  " + level.Routes.Count + "条敌军路线  ·  " + level.Slots.Count + "处阵位",
+            AppTheme.Label(ui, map.transform, level.Theme + "  ·  " + level.Routes.Count + "条敌军路线  ·  " + (DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + "处阵位"),
                 25, 616, 1020, 58, 27, BattlePalette.Jade, TextAnchor.MiddleCenter);
             RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
             AppTheme.Label(ui, root, "竞速最快 " + (race == null ? "— · 全部敌将击退后建立" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0)) +

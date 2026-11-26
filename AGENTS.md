@@ -1,5 +1,7 @@
 # 军师请下令项目说明
 
+- 当前地图改造版：`UnityGame/Builds/MapTopology-20261126/Windows`。五关大小弯与入口/营寨方向多样化，区域自由布阵＋网格吸附，选将时显示部署辅助。正式资源`database-topology.json`、`MapsTopology`；版本`map-grid-20261126-v1-army`，旧成绩隔离。入口`MapTopology`/`WindowsMapTopology`，专项`Run-MapDeploymentTests.ps1`/`Run-MapStrategyTests.ps1`。2614部署断言、30局策略、664项UI断言与78图通过；五关两套常速阵容全Boss无漏兵，高倍样本有失败。真人、Android/真机及听感待验。见`docs/engineering/map-topology-implementation-20261126.md`。不要调用旧入口覆盖历史产物。
+
 - 当前战斗体验样板：UnityGame/Builds/Sensation-20261119。倍率三档直选、三将主表现、默认关闭的有界诊断、黄巾30槽及第4波16人（0.55间隔）。黄巾规则sensation-hj-mn-v1-army；普通最快/最近与竞速均隔离，其他关保留旧版本。验收见docs/engineering/combat-sensation-acceptance-20261119.md；真人乐趣/听感/真机待验。独立入口Sensation/WindowsSensation/AndroidSensation；不要调用旧入口覆盖历史输出。专项Run-CombatDiagnosticsTests.ps1、Run-SensationExperiments.ps1、Run-SensationFormation.ps1。
 
 - 对外名称：军师请下令；副标题：三国名将 · 布阵守城；宣传语：军师一声令，名将守山河。旧名演义沙盘保留在历史稿中，包名、命名空间和构建路径保持既有标识。
