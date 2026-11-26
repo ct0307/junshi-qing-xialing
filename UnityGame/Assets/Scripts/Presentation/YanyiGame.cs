@@ -64,8 +64,8 @@ namespace YanyiSandpan.Presentation
             }
             try
             {
-                TextAsset json = Resources.Load<TextAsset>("Game/database");
-                if (json == null) throw new InvalidOperationException("未找到关卡配置 Game/database，请先生成内容。");
+                TextAsset json = Resources.Load<TextAsset>("Game/database-topology");
+                if (json == null) throw new InvalidOperationException("未找到新版地图配置，请先运行地图内容生成。");
                 GameDatabase database = JsonUtility.FromJson<GameDatabase>(json.text);
                 if (database == null) throw new InvalidOperationException("关卡配置读取失败。");
                 List<string> issues = CatalogValidator.Validate(database);

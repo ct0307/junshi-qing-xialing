@@ -88,9 +88,10 @@ namespace YanyiSandpan.Presentation
             Session = new BattleSession(database, level, roster, true);
             ui.Box(root, "战场底色", 0, 0, 1920, 1080, BattlePalette.Silk, false);
             RectTransform ground = BattleLayout.CreateGround(ui, root, level.MapResource);
-            HuangjinScenery.Create(ui, ground, level);
+            if (!DeploymentRules.Active(level)) HuangjinScenery.Create(ui, ground, level);
             RectTransform slotLayer = ui.Rect(ground, "可交互阵位", 0, 0, 1920, 1080);
-            foreach (SlotDefinition definition in level.Slots)
+            if (DeploymentRules.Active(level)) CreateGridInput(ground, slotLayer);
+            if (!DeploymentRules.Active(level)) foreach (SlotDefinition definition in level.Slots)
             {
                 int slotId = definition.Id;
                 // 点击背景抵消地面纵缩；底座仍保持沙盘透视，规则中心不变。
@@ -319,6 +320,7 @@ namespace YanyiSandpan.Presentation
                 if (hero == null) continue;
                 UiButton card = ui.Button(cardLayer, "", 36 + i * 280, 922, 266, 144, () => SelectHero(hero.Id), BattlePalette.Silk);
                 card.Rect.name = "战斗武将卡";
+                if (DeploymentRules.Active(level)) card.Rect.gameObject.AddComponent<CardDeploymentDrag>().Configure(gridGround, this, hero.Id);
                 BattleTypography.Flat(card.Background);
                 ui.Border(card.Background, BattlePalette.Line, 1.5f);
                 ui.Picture(card.Rect, UiFactory.PortraitPath(hero.Id), 6, 5, 104, 132);
@@ -643,6 +645,7 @@ namespace YanyiSandpan.Presentation
         private void RefreshPlacement()
         {
             if (range == null || placementGuide == null) return;
+            if (DeploymentRules.Active(level)) { RefreshGridPlacement(); return; }
             HeroUnit selected = Session.Heroes.Find(h => h.SlotId == selectedSlot);
             SlotView target = null;
             HeroDefinition definition = selected == null ? database.FindHero(selectedHero) : selected.Definition;
@@ -724,6 +727,7 @@ namespace YanyiSandpan.Presentation
             foreach (SlotDefinition slot in level.Slots)
             {
                 if (heroViews.ContainsKey(slot.Id)) continue;
+                if (DeploymentRules.Active(level) && !DeploymentRules.IsAvailable(level, slot.Position, Session.Heroes, -1)) continue;
                 float score = 0;
                 foreach (RouteDefinition route in level.Routes)
                     for (int i = 1; i < route.Points.Count; i++)

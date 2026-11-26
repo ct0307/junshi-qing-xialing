@@ -857,7 +857,8 @@ def review_maps(levels):
 def legacy_fingerprint():
     paths = list((ART / "assets-v4").rglob("*"))
     paths += [ART / name for name in ("battle-ui-concept-v3.png", "character-study-v3.png", "terrain_art_v4.py", "terrain_art_v3.py", "portrait_art_v4.py", "portrait_art_v3.py")]
-    return {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths if path.is_file()}
+    # Git在Windows签出文本时可能转换换行；文本内容按LF核对，图片仍逐字节核对。
+    return {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n") if path.suffix in (".md", ".py") else path.read_bytes()).hexdigest() for path in paths if path.is_file()}
 
 
 def verify_database(database):
@@ -880,7 +881,7 @@ def verify_database(database):
                 "RouteDefinition": {"Points": "Point2"}, "SlotDefinition": {"Position": "Point2"},
                 "WaveDefinition": {"Groups": "SpawnGroup"}}
     def check_keys(value, schema):
-        optional = {"CombatRuleVersion"} if schema == "LevelDefinition" else set()
+        optional = {"CombatRuleVersion", "Deployment"} if schema == "LevelDefinition" else set()
         if set(value) - schemas[schema] or schemas[schema] - set(value) - optional:
             errors.append(f"{schema}字段不同：{set(value) ^ schemas[schema]}")
         for key, next_schema in children.get(schema, {}).items():

@@ -7,7 +7,21 @@
 
 移动应用开发课程的横屏三国塔防项目，使用 Unity 6.3 LTS（6000.3.28f1）、C# 与 uGUI，目标为 Android 离线运行。
 
-## 当前试玩：战斗体验样板（2026-11-19）
+## 当前试玩：五关地图与自由布阵（2026-11-26）
+
+新版在 `Builds/MapTopology-20261126/Windows/`，运行完整目录内的 `YanyiSandpan.exe`。五关加入大小弯、不同出兵与守城方向；武将可在区域内自由落位并网格吸附，支持卡片拖入招募、备战拖动调位、射程/技能/军势辅助。道路、水域、城寨与守将间距由领域规则校验。
+
+```powershell
+./UnityGame/Tests/Run-MapDeploymentTests.ps1
+./UnityGame/Tests/Run-MapStrategyTests.ps1
+python tools/build_map_topology.py --verify-only
+./tools/Build-Game.ps1 -Target MapTopology
+./tools/Build-Game.ps1 -Target WindowsMapTopology
+```
+
+部署2614断言、30局正常资源策略、Unity664项断言和78张三尺寸截图通过。五关两套常速阵容均全Boss击退、无漏兵；高倍率样本仍有失败，真人手感、Android包及真机待验。敌军、波次、经济和武将数值沿用，成绩隔离为`map-grid-20261126-v1-army`。见[实施验收](../docs/engineering/map-topology-implementation-20261126.md)与[运行实图](../docs/ui/runtime-map-topology-20261126/README.md)。
+
+## 历史试玩：战斗体验样板（2026-11-19）
 
 新版本在[Builds/Sensation-20261119](Builds/Sensation-20261119/README.md)，包含倍率直选、三将技能表现、黄巾30槽布局与第4波16人。成绩隔离为sensation-hj-mn-v1-army，原Race包保留。复验使用Sensation/WindowsSensation/AndroidSensation三个独立构建入口；详情见[实施验收](../docs/engineering/combat-sensation-acceptance-20261119.md)。
 

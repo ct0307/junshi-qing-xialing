@@ -27,11 +27,12 @@ namespace YanyiSandpan.Presentation
             if (map != null)
             {
                 // 原图内侧为地形，道路与建筑仍与原始坐标一致；独立边框为上排角色留白。
-                RawImage image = ui.Rect(ground, "地图内侧", 38, 144, 1844, 698).gameObject.AddComponent<RawImage>();
+                bool gridMap = mapResource != null && mapResource.StartsWith("Game/MapsTopology/");
+                RawImage image = ui.Rect(ground, "地图内侧", gridMap ? 0 : 38, gridMap ? 0 : 144, gridMap ? 1920 : 1844, gridMap ? 1080 : 698).gameObject.AddComponent<RawImage>();
                 image.texture = map.texture;
-                image.uvRect = new Rect(38f / 1920, 238f / 1080, 1844f / 1920, 698f / 1080);
+                image.uvRect = gridMap ? new Rect(0, 0, 1, 1) : new Rect(38f / 1920, 238f / 1080, 1844f / 1920, 698f / 1080);
                 image.raycastTarget = false;
-                image.gameObject.AddComponent<GroundEdgeFade>();
+                if (!gridMap) image.gameObject.AddComponent<GroundEdgeFade>();
             }
             return ground;
         }
