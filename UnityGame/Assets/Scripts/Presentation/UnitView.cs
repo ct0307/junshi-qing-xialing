@@ -241,7 +241,7 @@ namespace YanyiSandpan.Presentation
             body.color = body.sprite == null ? Color.clear : Color.Lerp(bodyTint, new Color(1, .91f, .69f, 1), flash * .82f);
             if (IsRetiring)
             {
-                float progress = Mathf.Clamp01((time - retireAt) / (enemy && !IsBoss ? .28f : .24f));
+                float progress = Mathf.Clamp01((time - retireAt) / .24f);
                 visibility.alpha = 1 - progress;
                 if (enemy && !IsBoss)
                 {

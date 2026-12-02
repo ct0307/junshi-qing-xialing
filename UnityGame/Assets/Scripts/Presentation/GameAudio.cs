@@ -22,7 +22,7 @@ namespace YanyiSandpan.Presentation
         private readonly Dictionary<string, int> representativeSequences = new Dictionary<string, int>();
         private BattleSession session;
         private string levelId = "huangjin";
-        private bool battleOpen, battlePaused, applicationPaused, applicationUnfocused, terminal;
+        private bool battleOpen, battlePaused, applicationPaused, applicationUnfocused, terminal, reliefAudio;
         private float musicIntensity = 1, currentIntensity = 1, duck = 1;
         private double duckUntil, resultEndsAt = -1;
         private long soundSequence;
@@ -101,7 +101,7 @@ namespace YanyiSandpan.Presentation
 
         private void ResetSession(bool open)
         {
-            battleOpen = open; battlePaused = terminal = false; session = null;
+            battleOpen = open; battlePaused = terminal = reliefAudio = false; session = null;
             resultEndsAt = -1; duckUntil = 0; duck = 1;
             lastBurstAt = -1;
             cooldowns.Clear(); phases.Clear(); waves.Clear(); ordinaryPlays.Clear(); representativeSequences.Clear();
@@ -113,6 +113,7 @@ namespace YanyiSandpan.Presentation
             if (instance == null || !instance.battleOpen || current == null) return;
             if (instance.session != null && instance.session != current) return;
             instance.session = current;
+            instance.reliefAudio = current.StratagemEnabled;
             if (current.State == BattleState.Victory || current.State == BattleState.Defeat)
             { instance.Finish(current.State == BattleState.Victory); return; }
             SetBattlePaused(current.State == BattleState.Paused);
@@ -188,11 +189,18 @@ namespace YanyiSandpan.Presentation
             }
             if (burst.Tier == 0 || instance == null || !instance.battleOpen || instance.terminal || instance.battlePaused ||
                 SystemSuspended || !SoundEnabled || SoundVolume <= 0 || now - instance.lastBurstAt < .2f) return;
-            float pitch = burst.Tier >= 4 ? 1.25f : burst.Tier == 3 ? 1.16f : burst.Tier == 2 ? 1.08f : 1.0f;
-            float gain = burst.Tier >= 3 ? 1f : burst.Tier == 2 ? .95f : .85f;
-            AudioVoicePool targetPool = burst.Tier >= 2 ? instance.critical : instance.ordinary;
-            if (instance.Play("enemy.defeat", targetPool, true, .18, false, gain, pitch))
+            if (instance.reliefAudio)
+            {
+                float pitch = burst.Tier >= 4 ? 1.25f : burst.Tier == 3 ? 1.16f : burst.Tier == 2 ? 1.08f : 1.0f;
+                float gain = burst.Tier >= 3 ? 1f : burst.Tier == 2 ? .95f : .85f;
+                AudioVoicePool targetPool = burst.Tier >= 2 ? instance.critical : instance.ordinary;
+                if (instance.Play("enemy.defeat", targetPool, true, .18, false, gain, pitch))
+                    instance.lastBurstAt = now;
+            }
+            else if (instance.Play("enemy.defeat", instance.ordinary, true, .2, false, burst.Tier == 3 ? 1 : burst.Tier == 2 ? .95f : .8f))
+            {
                 instance.lastBurstAt = now;
+            }
         }
 
         private void HandleEvent(BattleEvent item)
