@@ -15,6 +15,21 @@ namespace YanyiSandpan.Domain
         public int StratagemTotalKills { get; private set; }
         private bool suppressingStratagemCharge;
 
+        public string GetStratagemDisplayName()
+        {
+            return StratagemEnabled && !string.IsNullOrEmpty(level.Stratagem.Name) ? level.Stratagem.Name : "下令";
+        }
+
+        public float GetStratagemRadius()
+        {
+            return StratagemEnabled && level.Stratagem.Radius > 0 ? level.Stratagem.Radius : 180f;
+        }
+
+        public float GetStratagemAutoDelay()
+        {
+            return StratagemEnabled && level.Stratagem.AutoDelaySeconds > 0 ? level.Stratagem.AutoDelaySeconds : 3f;
+        }
+
         public string TryArmStratagem()
         {
             if (!StratagemEnabled) return "本关未启用军师下令";

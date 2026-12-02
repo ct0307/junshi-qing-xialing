@@ -21,10 +21,10 @@ namespace YanyiSandpan.Presentation
             currentFields.Clear();
             foreach (CombatFieldSnapshot field in fields)
             {
-                if (field.Until <= gameTime) continue;
+                if (field.Until <= sessionTime) continue;
                 currentFields.Add(field.Id);
                 if (liveFields.ContainsKey(field.Id)) continue;
-                Effect effect = Take(field.Until - gameTime, true, 3);
+                Effect effect = Take(field.Until - sessionTime, true, 3);
                 if (effect == null) continue;
                 effect.Persistent = true; effect.FieldId = field.Id; effect.Duration = field.Until;
                 effect.Root.SetParent(fieldParent, false); effect.Root.SetAsFirstSibling();

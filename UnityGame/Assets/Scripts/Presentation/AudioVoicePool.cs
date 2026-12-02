@@ -30,7 +30,7 @@ namespace YanyiSandpan.Presentation
             return source;
         }
 
-        public bool Play(AudioClip clip, float gain, int priority, bool variedPitch, double now, float volume)
+        public bool Play(AudioClip clip, float gain, int priority, bool variedPitch, double now, float volume, float pitchOverride = 0f)
         {
             if (clip == null || clip.loadState == AudioDataLoadState.Failed) return false;
             Voice selected = null;
@@ -44,7 +44,7 @@ namespace YanyiSandpan.Presentation
             }
             AudioSource source = selected.Source;
             source.Stop(); source.clip = clip; source.loop = false;
-            source.pitch = variedPitch ? Random.Range(.97f, 1.03f) : 1;
+            source.pitch = pitchOverride > 0f ? pitchOverride : (variedPitch ? Random.Range(.97f, 1.03f) : 1);
             source.priority = Mathf.Clamp(256 - priority * 2, 0, 256);
             selected.Priority = priority; selected.Gain = gain;
             selected.EndsAt = now + clip.length / source.pitch;

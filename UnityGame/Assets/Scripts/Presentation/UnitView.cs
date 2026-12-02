@@ -39,6 +39,8 @@ namespace YanyiSandpan.Presentation
         private float facing = 1f;
         private bool hasLastPosition;
         private float lastX;
+        private Vector2 retireVelocity;
+        private float retireSpin;
 
         public UnitView(UiFactory ui, RectTransform parent, bool enemy, float verticalScale = 1, RectTransform labelParent = null)
         {
@@ -110,6 +112,9 @@ namespace YanyiSandpan.Presentation
             body.rectTransform.sizeDelta = new Vector2(width, width);
             bodyOrigin = Vector2.zero;
             body.rectTransform.anchoredPosition = bodyOrigin;
+            body.rectTransform.localRotation = Quaternion.identity;
+            retireVelocity = Vector2.zero;
+            retireSpin = 0f;
             facing = 1f;
             hasLastPosition = false;
             this.displayName = displayName;
@@ -193,6 +198,19 @@ namespace YanyiSandpan.Presentation
             if (IsRetiring) { retireAt = Mathf.Min(retireAt, time); return; }
             IsRetiring = true;
             retireAt = time;
+            if (enemy && !IsBoss)
+            {
+                int seed = Mathf.Abs(Mathf.RoundToInt(Position.X * 13f + Position.Y * 7f));
+                float vx = -facing * (44f + (seed % 32));
+                float vy = 10f + (seed % 18);
+                retireVelocity = new Vector2(vx, vy);
+                retireSpin = ((seed % 2 == 0) ? 1f : -1f) * (18f + (seed % 16));
+            }
+            else
+            {
+                retireVelocity = new Vector2(0f, -8f);
+                retireSpin = 0f;
+            }
             status.text = "";
             healthTrack.gameObject.SetActive(false);
             healthFill.gameObject.SetActive(false);
@@ -223,10 +241,19 @@ namespace YanyiSandpan.Presentation
             body.color = body.sprite == null ? Color.clear : Color.Lerp(bodyTint, new Color(1, .91f, .69f, 1), flash * .82f);
             if (IsRetiring)
             {
-                float progress = Mathf.Clamp01((time - retireAt) / .24f);
+                float progress = Mathf.Clamp01((time - retireAt) / (enemy && !IsBoss ? .28f : .24f));
                 visibility.alpha = 1 - progress;
-                body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(0, -progress * 8);
-                float retiringScale = 1 - progress * .08f;
+                if (enemy && !IsBoss)
+                {
+                    float arc = Mathf.Sin(progress * Mathf.PI) * 28f;
+                    body.rectTransform.anchoredPosition = bodyOrigin + retireVelocity * progress + new Vector2(0, arc);
+                    body.rectTransform.localRotation = Quaternion.Euler(0, 0, retireSpin * progress);
+                }
+                else
+                {
+                    body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(0, -progress * 8);
+                }
+                float retiringScale = 1 - progress * .12f;
                 body.rectTransform.localScale = new Vector3(retiringScale * facing, retiringScale, 1);
                 IsRetired = progress >= 1;
                 return;

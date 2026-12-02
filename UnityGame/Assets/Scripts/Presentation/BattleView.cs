@@ -83,6 +83,8 @@ namespace YanyiSandpan.Presentation
         private bool priorityNotice;
         private float refreshAt;
         private float lossUntil;
+        private float hitStopRemaining;
+        private float shakeRemaining;
 
         public BattleView(GameFlow game, UiFactory ui, RectTransform root, GameDatabase database,
             LevelDefinition level, List<string> roster)
@@ -361,6 +363,7 @@ namespace YanyiSandpan.Presentation
                 ui.Box(root, "将册内线", 24, 847, 1872, 1, BattlePalette.CopperInner, false);
             }
             BuildCards();
+            BuildStratagemUi(ground);
             RefreshHud();
             SetNotice(GetTutorialHint() ?? "先选武将，再点空位部署；准备好后点击右上开战。");
         }
@@ -564,30 +567,51 @@ namespace YanyiSandpan.Presentation
         public void Tick(float realDeltaTime)
         {
             if (ended) return;
-            if (Session.State == BattleState.Preparation || Session.State == BattleState.Running) uiClock += Mathf.Max(0, realDeltaTime);
-            Session.Tick(realDeltaTime);
+            float clampedDelta = Mathf.Max(0, realDeltaTime);
+            if (Session.State == BattleState.Preparation || Session.State == BattleState.Running) uiClock += clampedDelta;
+            if (shakeRemaining > 0 && battleViewport != null)
+            {
+                shakeRemaining = Mathf.Max(0, shakeRemaining - clampedDelta);
+                float amp = (shakeRemaining / 0.28f) * 11f;
+                float sx = Mathf.Sin(uiClock * 75f) * amp;
+                float sy = Mathf.Cos(uiClock * 92f) * amp * 0.7f;
+                battleViewport.anchoredPosition = shakeRemaining > 0.001f ? viewportBasePos + new Vector2(sx, sy) : viewportBasePos;
+            }
+            bool frozenByHitStop = hitStopRemaining > 0 && Session.State == BattleState.Running;
+            if (frozenByHitStop)
+            {
+                hitStopRemaining = Mathf.Max(0, hitStopRemaining - clampedDelta);
+            }
+            else
+            {
+                Session.Tick(realDeltaTime);
+            }
             float gameDelta = Mathf.Max(0, Session.Time - lastTime);
             lastTime = Session.Time;
             SyncUnits();
-            effects.Advance(gameDelta);
+            float effectStep = Session.State == BattleState.Paused ? 0f : (reliefMode ? clampedDelta : gameDelta);
+            effects.Advance(effectStep, Session.Time);
             SyncFeedback();
             GameAudio.SyncBattle(Session);
             HandleEvents();
+            int expiredCombo = reliefMode ? feedback.FlushExpired(Session.Time) : 0;
+            if (expiredCombo >= 5) effects.EmitComboSummary(feedback.LastCenter, expiredCombo);
             AdvanceArmyFeedback();
             foreach (UnitView view in heroViews.Values) view.Animate(Session.Time);
             foreach (UnitView view in enemyViews.Values) view.Animate(Session.Time);
             RefreshAnnotations();
             if (Session.State == BattleState.Running && Session.Time > rangeUntil) RefreshPlacement();
+            if (reliefMode) RefreshStratagemUi();
             for (int i = retiringViews.Count - 1; i >= 0; i--)
             {
                 UnitView view = retiringViews[i];
-                view.Animate(Session.Time);
+                view.Animate(reliefMode ? uiClock : Session.Time);
                 if (!view.IsRetired) continue;
                 view.Hide();
                 enemyPool.Push(view);
                 retiringViews.RemoveAt(i);
             }
-            if (Session.Time >= refreshAt || Session.Gold != lastGold || Session.AvailableSupplyAdvance != lastSupplyAdvance)
+            if (Session.Time >= refreshAt || Session.Gold != lastGold || Session.AvailableSupplyAdvance != lastSupplyAdvance || Session.StratagemAiming)
             {
                 if (Session.Gold != lastGold || Session.AvailableSupplyAdvance != lastSupplyAdvance) RefreshCards();
                 RefreshHud();
@@ -597,6 +621,8 @@ namespace YanyiSandpan.Presentation
             if (Session.State == BattleState.Victory || Session.State == BattleState.Defeat)
             {
                 ended = true;
+                hitStopRemaining = shakeRemaining = 0f;
+                if (battleViewport != null) battleViewport.anchoredPosition = viewportBasePos;
                 foreach (UnitView view in retiringViews) { view.Hide(); enemyPool.Push(view); }
                 retiringViews.Clear();
                 foreach (UnitView view in enemyViews.Values) view.ClearStatus();
@@ -648,7 +674,7 @@ namespace YanyiSandpan.Presentation
             foreach (int id in removeIds)
             {
                 UnitView view = enemyViews[id];
-                view.Retire(Session.Time);
+                view.Retire(reliefMode ? uiClock : Session.Time);
                 retiringViews.Add(view);
                 // 保留本帧退出的身份，稍后分发的致命命中仍能找到原棋兵。
                 justRetiredViews.Add(id, view);
@@ -951,10 +977,22 @@ namespace YanyiSandpan.Presentation
                 else if (battleEvent.Kind == "kill" || battleEvent.Kind == "leak")
                 {
                     UnitView target;
-                    if (justRetiredViews.TryGetValue(battleEvent.TargetEnemyId, out target)) target.Retire(battleEvent.OccurredAt);
+                    if (justRetiredViews.TryGetValue(battleEvent.TargetEnemyId, out target)) target.Retire(reliefMode ? uiClock : battleEvent.OccurredAt);
                 }
                 switch (battleEvent.Kind)
                 {
+                    case "stratagem_ready":
+                        RefreshStratagemUi();
+                        break;
+                    case "stratagem_cast":
+                        hitStopRemaining = 0.25f;
+                        shakeRemaining = 0.28f;
+                        SetNotice(battleEvent.Text, true);
+                        RefreshStratagemUi();
+                        break;
+                    case "faction_combo":
+                        SetNotice(battleEvent.Text + "！");
+                        break;
                     case "wave":
                         SetNotice(GetTutorialHint() ?? battleEvent.Text);
                         break;

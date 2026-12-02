@@ -188,7 +188,10 @@ namespace YanyiSandpan.Presentation
             }
             if (burst.Tier == 0 || instance == null || !instance.battleOpen || instance.terminal || instance.battlePaused ||
                 SystemSuspended || !SoundEnabled || SoundVolume <= 0 || now - instance.lastBurstAt < .2f) return;
-            if (instance.Play("enemy.defeat", instance.ordinary, true, .2, false, burst.Tier == 3 ? 1 : burst.Tier == 2 ? .95f : .8f))
+            float pitch = burst.Tier >= 4 ? 1.25f : burst.Tier == 3 ? 1.16f : burst.Tier == 2 ? 1.08f : 1.0f;
+            float gain = burst.Tier >= 3 ? 1f : burst.Tier == 2 ? .95f : .85f;
+            AudioVoicePool targetPool = burst.Tier >= 2 ? instance.critical : instance.ordinary;
+            if (instance.Play("enemy.defeat", targetPool, true, .18, false, gain, pitch))
                 instance.lastBurstAt = now;
         }
 
@@ -197,6 +200,12 @@ namespace YanyiSandpan.Presentation
             double now = clock();
             switch (item.Kind)
             {
+                case "stratagem_cast":
+                    if (Play("boss.phase", critical, true, 0, false, 1f, 1.05f)) duckUntil = now + .65;
+                    break;
+                case "faction_combo":
+                    Play("attack.tactic", ordinary, true, .25, false, .75f);
+                    break;
                 case "recruit":
                     string identity = item.HeroId == "lv_bu" || item.HeroId == "zhang_fei" || item.HeroId == "zhuge_liang" ? "identity." + item.HeroId : "action.recruit";
                     Play(identity, critical, true, .06, false); break;
@@ -245,7 +254,7 @@ namespace YanyiSandpan.Presentation
             cooldowns[key] = now + seconds; return true;
         }
 
-        private bool Play(string id, AudioVoicePool pool, bool battle, double minimumCooldown, bool variedPitch, float gain = 1)
+        private bool Play(string id, AudioVoicePool pool, bool battle, double minimumCooldown, bool variedPitch, float gain = 1, float pitchOverride = 0f)
         {
             if (SystemSuspended || !SoundEnabled || SoundVolume <= 0 || (battle && (battlePaused || terminal))) return false;
             double now = clock(); AudioCue cue = catalog.Cue(id);
@@ -254,7 +263,7 @@ namespace YanyiSandpan.Presentation
             while (ordinaryPlays.Count > 0 && ordinaryPlays.Peek() <= now - 1) ordinaryPlays.Dequeue();
             if (normal && ordinaryPlays.Count >= 16) return false;
             AudioClip clip = catalog.Sound(id);
-            if (!pool.Play(clip, cue.Gain * gain, cue.Priority, variedPitch, now, SoundVolume * (normal && now < duckUntil ? .708f : 1))) return false;
+            if (!pool.Play(clip, cue.Gain * gain, cue.Priority, variedPitch, now, SoundVolume * (normal && now < duckUntil ? .708f : 1), pitchOverride)) return false;
             if (normal) ordinaryPlays.Enqueue(now);
             soundSequence++; lastSoundCue = id; return true;
         }

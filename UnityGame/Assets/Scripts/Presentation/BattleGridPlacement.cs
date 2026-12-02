@@ -40,6 +40,7 @@ namespace YanyiSandpan.Presentation
             bool wasInside = gridPointer;
             gridPointer = inside;
             gridPointerPosition = point;
+            if (reliefMode && Session.StratagemAiming) RefreshStratagemUi();
             int id = inside ? DeploymentRules.FindNearest(level, point) : -1;
             if (hoveredSlot == id && !gridPointer && !wasInside) return;
             hoveredSlot = id;
@@ -48,6 +49,7 @@ namespace YanyiSandpan.Presentation
 
         public void ClickGrid(Point2 point)
         {
+            if (TryHandleStratagemClick(point)) return;
             if (ended || detailOverlay != null || Session.State == BattleState.Paused) return;
             if (selectedHero == null && selectedSlot >= 0 && PickGridHero(point) < 0 && DeploymentRules.FindNearest(level, point) < 0) {
                 selectedSlot = -1; previewSlot = -1; gridPointer = false; RefreshHud(); return;

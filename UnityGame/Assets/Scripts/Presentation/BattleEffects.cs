@@ -20,8 +20,13 @@ namespace YanyiSandpan.Presentation
         private const int MaxEffects = 90;
         private const int MaxNumbers = 14;
         private float gameTime;
+        private float sessionTime;
         private float eventAge;
         private Effect killCombo;
+        private int pendingRewardAmount;
+        private int pendingRewardCount;
+        private Point2 pendingRewardSum;
+        private float pendingRewardFlushAt = -1f;
 
         public BattleEffects(UiFactory ui, RectTransform parent, RectTransform fieldParent = null)
         { this.ui = ui; this.parent = parent; this.fieldParent = fieldParent ?? parent; }
@@ -100,8 +105,10 @@ namespace YanyiSandpan.Presentation
                 case "kill":
                     if (!feedback.Accepted) break;
                     KillCue(item, feedback);
-                    if (AllowCue("reward", item.Position, .2f))
-                        Floating(item.Position, item.Amount > 0 ? "+" + Mathf.RoundToInt(item.Amount) : "击破", UiFactory.Gold, .75f, false, true);
+                    if (item.Amount > 0) QueueRewardFloat(item.Position, Mathf.RoundToInt(item.Amount));
+                    break;
+                case "stratagem_cast":
+                    EmitStratagemCast(item);
                     break;
                 case "leak":
                     if (AllowCue("leak", item.Position, .65f)) Floating(item.Position, "城防 -" + Mathf.RoundToInt(item.Amount), UiFactory.Red, 1.2f, true);
@@ -207,24 +214,125 @@ namespace YanyiSandpan.Presentation
 
             Point2 center = new Point2(Mathf.Clamp(feedback.Center.X, 160, 1760), Mathf.Clamp(feedback.Center.Y, 220, 900));
             if (feedback.CrossedTier && feedback.Tier >= 2)
-                Ring(center, feedback.Tier == 3 ? 96 : 72, .3f, UiFactory.Gold, false);
-            if (killCombo == null) killCombo = Floating(center, "连破 ×" + feedback.Count, UiFactory.Gold, .8f);
+                Ring(center, feedback.Tier >= 4 ? 120 : feedback.Tier == 3 ? 96 : 72, .3f, feedback.Tier >= 4 ? BattlePalette.Danger : UiFactory.Gold, false);
+            if (killCombo == null) killCombo = Floating(center, "连破 ×" + feedback.Count, UiFactory.Gold, .9f, true);
             if (killCombo == null) return;
             killCombo.Age = eventAge;
             killCombo.Label.text = "连破 ×" + feedback.Count;
-            killCombo.Label.fontSize = feedback.Tier == 3 ? 37 : feedback.Tier == 2 ? 33 : 29;
+            killCombo.Label.fontSize = feedback.Tier >= 4 ? 42 : feedback.Tier == 3 ? 37 : feedback.Tier == 2 ? 33 : 29;
             // 最高档中文字体的实际行高为54，保留上下余量避免裁切。
-            killCombo.Label.rectTransform.sizeDelta = new Vector2(210, 64);
-            killCombo.Pop = feedback.CrossedTier ? (feedback.Tier == 3 ? .14f : feedback.Tier == 2 ? .10f : .06f) : 0;
+            killCombo.Label.rectTransform.sizeDelta = new Vector2(240, 68);
+            killCombo.Pop = feedback.CrossedTier ? (feedback.Tier >= 4 ? .18f : feedback.Tier == 3 ? .14f : feedback.Tier == 2 ? .10f : .06f) : 0;
             killCombo.Root.localScale = Vector3.one;
-            killCombo.Label.color = UiFactory.Gold;
+            killCombo.Label.color = feedback.Tier >= 4 ? BattlePalette.Danger : UiFactory.Gold;
             if (killCombo.LabelOutline == null) killCombo.LabelOutline = killCombo.Label.gameObject.AddComponent<Outline>();
             killCombo.LabelOutline.effectColor = new Color(.06f, .12f, .1f, 1);
             killCombo.LabelOutline.effectDistance = new Vector2(1.25f, -1.25f);
             killCombo.LabelOutline.useGraphicAlpha = true;
             killCombo.LabelOutline.enabled = true;
-            UiFactory.Move(killCombo.Label.rectTransform, -105, killCombo.FloatY);
+            UiFactory.Move(killCombo.Label.rectTransform, -120, killCombo.FloatY);
             UiFactory.Move(killCombo.Root, center.X, center.Y);
+        }
+
+        public void EmitComboSummary(Point2 center, int count)
+        {
+            if (count < 5) return;
+            Point2 clamped = new Point2(Mathf.Clamp(center.X, 180, 1740), Mathf.Clamp(center.Y, 220, 880));
+            Effect summary = Floating(clamped, "连破总计 ×" + count, UiFactory.Gold, 1.15f, true);
+            if (summary != null)
+            {
+                summary.Label.fontSize = 31;
+                summary.Label.rectTransform.sizeDelta = new Vector2(260, 60);
+                summary.Pop = .12f;
+            }
+        }
+
+        private void QueueRewardFloat(Point2 position, int gold)
+        {
+            if (pendingRewardCount == 0)
+            {
+                pendingRewardSum = position;
+                pendingRewardFlushAt = gameTime + 0.16f;
+            }
+            else
+            {
+                pendingRewardSum = new Point2(pendingRewardSum.X + position.X, pendingRewardSum.Y + position.Y);
+            }
+            pendingRewardAmount += gold;
+            pendingRewardCount++;
+            if (pendingRewardCount >= 5) FlushPendingRewards();
+        }
+
+        private void FlushPendingRewards()
+        {
+            if (pendingRewardCount <= 0 || pendingRewardAmount <= 0) return;
+            Point2 pos = new Point2(pendingRewardSum.X / pendingRewardCount, pendingRewardSum.Y / pendingRewardCount);
+            Floating(pos, "+" + pendingRewardAmount, UiFactory.Gold, .75f, false, true);
+            pendingRewardAmount = 0;
+            pendingRewardCount = 0;
+            pendingRewardSum = new Point2();
+            pendingRewardFlushAt = -1f;
+        }
+
+        public void EmitStratagemCast(BattleEvent item)
+        {
+            if (item == null) return;
+            Point2 center = new Point2(Mathf.Clamp(item.Position.X, 160, 1760), Mathf.Clamp(item.Position.Y, 200, 840));
+            Sprite seal = ui.LoadSprite("Game/UiSkin/stratagem_seal");
+            if (seal != null)
+            {
+                Effect stamp = Take(.78f, true, 5);
+                if (stamp != null)
+                {
+                    stamp.Image.gameObject.SetActive(true);
+                    stamp.Image.sprite = seal;
+                    stamp.Image.preserveAspect = true;
+                    stamp.Image.color = Color.white;
+                    stamp.Color = Color.white;
+                    stamp.Pop = .35f;
+                    stamp.Image.rectTransform.sizeDelta = new Vector2(144, 144);
+                    UiFactory.Move(stamp.Image.rectTransform, -72, -72);
+                    UiFactory.Move(stamp.Root, center.X, center.Y - 24f);
+                }
+            }
+            Ring(center, 220f, .52f, BattlePalette.Danger, true);
+            if (item.RelatedPositions != null && item.RelatedPositions.Length >= 2)
+            {
+                Point2 a = item.RelatedPositions[0];
+                Point2 b = item.RelatedPositions[1];
+                Streak(a, b, new Color(0.84f, 0.34f, 0.22f, 0.85f), .45f, 18f);
+                Sprite stone = ui.LoadSprite("Game/UiSkin/stratagem_rolling_stone");
+                for (int step = 0; step <= 4; step++)
+                {
+                    float t = step / 4f;
+                    Point2 p = new Point2(Mathf.Lerp(a.X, b.X, t), Mathf.Lerp(a.Y, b.Y, t));
+                    Ring(p, 118f, .38f + step * .05f, BattlePalette.Copper, true);
+                    if (stone != null)
+                    {
+                        Effect rock = Take(.42f + step * .04f, true, 4);
+                        if (rock != null)
+                        {
+                            rock.Image.gameObject.SetActive(true);
+                            rock.Image.sprite = stone;
+                            rock.Image.preserveAspect = true;
+                            rock.Image.color = Color.white;
+                            rock.Color = Color.white;
+                            rock.Image.rectTransform.sizeDelta = new Vector2(76, 76);
+                            UiFactory.Move(rock.Image.rectTransform, -38, -38);
+                            UiFactory.Move(rock.Root, p.X, p.Y);
+                        }
+                    }
+                }
+            }
+            int count = Mathf.RoundToInt(item.Amount);
+            Effect banner = Floating(center, "一令破敌 ×" + count, BattlePalette.Danger, 1.35f, true);
+            if (banner != null)
+            {
+                banner.Label.fontSize = 36;
+                banner.Label.rectTransform.sizeDelta = new Vector2(300, 68);
+                banner.Pop = .22f;
+                UiFactory.Move(banner.Label.rectTransform, -150, -120);
+            }
         }
 
         // 同一小片区域限频，时钟为有效实秒，暂停冻结且不随进军倍率改变。
@@ -283,6 +391,7 @@ namespace YanyiSandpan.Presentation
             effect.Label.text = "";
             effect.Image.rectTransform.localRotation = Quaternion.identity;
             effect.Image.rectTransform.pivot = new Vector2(0, 1);
+            effect.Image.preserveAspect = false;
             effect.Image.sprite = null;
             effect.Frames = null;
             effect.Age = eventAge;
@@ -400,8 +509,20 @@ namespace YanyiSandpan.Presentation
 
         public void Advance(float gameDelta)
         {
-            if (gameDelta <= 0) return;
-            gameTime += gameDelta;
+            Advance(gameDelta, sessionTime + gameDelta);
+        }
+
+        public void Advance(float effectDelta, float currentSessionTime)
+        {
+            sessionTime = currentSessionTime;
+            if (effectDelta <= 0)
+            {
+                for (int i = active.Count - 1; i >= 0; i--)
+                    if (active[i].Persistent && sessionTime >= active[i].Duration) Release(i);
+                return;
+            }
+            gameTime += effectDelta;
+            if (pendingRewardCount > 0 && gameTime >= pendingRewardFlushAt) FlushPendingRewards();
             for (int i = recentCues.Count - 1; i >= 0; i--)
                 if (gameTime >= recentCues[i].Until) recentCues.RemoveAt(i);
             for (int i = active.Count - 1; i >= 0; i--)
@@ -409,10 +530,10 @@ namespace YanyiSandpan.Presentation
                 Effect effect = active[i];
                 if (effect.Persistent)
                 {
-                    if (gameTime >= effect.Duration) Release(i);
+                    if (sessionTime >= effect.Duration) Release(i);
                     continue;
                 }
-                effect.Age += gameDelta;
+                effect.Age += effectDelta;
                 if (effect.Age >= effect.Duration)
                 {
                     Release(i);
@@ -438,6 +559,8 @@ namespace YanyiSandpan.Presentation
                     {
                         if (effect.Area != null && effect.Area.gameObject.activeSelf) effect.Area.color = color;
                         effect.Image.color = color;
+                        if (effect.Pop > 0f)
+                            effect.Root.localScale = Vector3.one * (1f + effect.Pop * (1f - Mathf.Clamp01(effect.Age / .16f)));
                         if (effect.Projectile)
                         {
                             Vector2 position = Vector2.Lerp(effect.Start, effect.End, progress);
@@ -494,6 +617,11 @@ namespace YanyiSandpan.Presentation
             feedbackHeroes.Clear();
             killCombo = null;
             gameTime = 0;
+            sessionTime = 0;
+            pendingRewardAmount = 0;
+            pendingRewardCount = 0;
+            pendingRewardSum = new Point2();
+            pendingRewardFlushAt = -1f;
         }
 
         public void Dispose()
