@@ -28,7 +28,7 @@ namespace YanyiSandpan.Presentation
             int found = -1; float best = 1;
             foreach (HeroUnit hero in Session.Heroes) {
                 float x = (point.X - hero.Position.X) / 65;
-                float y = ((point.Y - hero.Position.Y) * BattleLayout.GroundScale + 45) / 100;
+                float y = ((point.Y - hero.Position.Y) * groundScale + 45) / 100;
                 float distance = x * x + y * y;
                 if (distance < best) { best = distance; found = hero.SlotId; }
             }

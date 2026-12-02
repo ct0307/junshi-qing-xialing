@@ -11,18 +11,34 @@ namespace YanyiSandpan.Presentation
         public const float HeaderBottom = 150;
         public const float DockTop = 844;
         public const float HeroSize = 170;
+        public const float ReliefHeaderBottom = 84f;
+        public const float ReliefDockCollapsedTop = 1002f;
+        public const float ReliefGroundScale = .80f;
+        public const float ReliefGroundOffset = 133f;
 
         public static float ScreenY(float worldY) { return GroundOffset + worldY * GroundScale; }
 
         public static RectTransform CreateGround(UiFactory ui, RectTransform parent, string mapResource)
         {
-            Image frame = ui.Box(parent, "独立沙盘边框", 24, 152, 1872, 686, BattlePalette.Card, false);
+            return CreateGround(ui, parent, mapResource, false);
+        }
+
+        public static RectTransform CreateGround(UiFactory ui, RectTransform parent, string mapResource, bool reliefCompact)
+        {
+            float frameY = reliefCompact ? 86 : 152;
+            float frameH = reliefCompact ? 910 : 686;
+            float viewY = reliefCompact ? 94 : 160;
+            float viewH = reliefCompact ? 894 : 670;
+            float gScale = reliefCompact ? ReliefGroundScale : GroundScale;
+            float gOffset = reliefCompact ? ReliefGroundOffset : GroundOffset;
+
+            Image frame = ui.Box(parent, "独立沙盘边框", 24, frameY, 1872, frameH, BattlePalette.Card, false);
             UiSkin.DoubleFrame(ui, frame.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
-            ui.Box(parent, "沙盘内侧", 32, 160, 1856, 670, UiFactory.Hex("94A47B"));
-            RectTransform viewport = ui.Rect(parent, "沙盘视口", 32, 160, 1856, 670);
+            ui.Box(parent, "沙盘内侧", 32, viewY, 1856, viewH, UiFactory.Hex("94A47B"));
+            RectTransform viewport = ui.Rect(parent, "沙盘视口", 32, viewY, 1856, viewH);
             viewport.gameObject.AddComponent<RectMask2D>();
-            RectTransform ground = ui.Rect(viewport, "战场坐标层", -32, GroundOffset - 160, 1920, 1080);
-            ground.localScale = new Vector3(1, GroundScale, 1);
+            RectTransform ground = ui.Rect(viewport, "战场坐标层", -32, gOffset - viewY, 1920, 1080);
+            ground.localScale = new Vector3(1, gScale, 1);
             Sprite map = ui.LoadSprite(mapResource);
             if (map != null)
             {

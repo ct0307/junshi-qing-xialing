@@ -32,19 +32,30 @@ namespace YanyiSandpan.Presentation
         private int lastWarning = -1;
         private bool lastEnraged;
 
+        private readonly bool compactInline;
+        private readonly float bossBarWidth;
+
         public BattleIntelView(UiFactory ui, RectTransform parent, GameDatabase db, LevelDefinition level)
+            : this(ui, parent, db, level, false) { }
+
+        public BattleIntelView(UiFactory ui, RectTransform parent, GameDatabase db, LevelDefinition level, bool compactInline)
         {
             database = db;
             this.level = level;
-            RectTransform root = ui.Rect(parent, "战况情报", 198, 92, 1698, 52);
-            title = ui.Label(root, "", 0, 0, 330, 42, 23, BattlePalette.Ink);
+            this.compactInline = compactInline;
+            bossBarWidth = compactInline ? 156f : 456f;
+            RectTransform root = compactInline
+                ? ui.Rect(parent, "战况情报", 1064, 12, 392, 60)
+                : ui.Rect(parent, "战况情报", 198, 92, 1698, 52);
+            title = ui.Label(root, "", 0, compactInline ? 6 : 0, compactInline ? 230 : 330, 42, compactInline ? 20 : 23, BattlePalette.Ink);
             title.gameObject.name = "战况标题";
-            count = ui.Label(root, "", 1242, 0, 456, 42, 24, BattlePalette.Jade, TextAnchor.MiddleRight);
+            count = ui.Label(root, "", compactInline ? 236 : 1242, compactInline ? 6 : 0, compactInline ? 156 : 456, 42, compactInline ? 21 : 24, BattlePalette.Jade, TextAnchor.MiddleRight);
             count.gameObject.name = "战况计数";
             summary = ui.Label(root, "", 354, 0, 862, 42, 21, BattlePalette.Muted);
             summary.gameObject.name = "战况摘要";
-            bossTrack = ui.Box(root, "敌将生命槽", 1242, 46, 456, 4, BattlePalette.Line, false);
-            bossFill = ui.Box(root, "敌将生命", 1242, 46, 456, 4, BattlePalette.Danger, false);
+            if (compactInline) summary.gameObject.SetActive(false);
+            bossTrack = ui.Box(root, "敌将生命槽", compactInline ? 236 : 1242, compactInline ? 52 : 46, bossBarWidth, 4, BattlePalette.Line, false);
+            bossFill = ui.Box(root, "敌将生命", compactInline ? 236 : 1242, compactInline ? 52 : 46, bossBarWidth, 4, BattlePalette.Danger, false);
             bossTrack.gameObject.SetActive(false);
             bossFill.gameObject.SetActive(false);
         }
@@ -124,7 +135,7 @@ namespace YanyiSandpan.Presentation
                     boss.Enraged ? "第二阶段 · 战意激昂，注意敌将加速" : "第一阶段 · 留意蓄势预告与技能破绽";
             }
             count.color = BattlePalette.Ink;
-            UiFactory.FillWidth(bossFill.rectTransform, 456 * Mathf.Clamp01(boss.MaxHealth <= 0 ? 0 : boss.Health / boss.MaxHealth));
+            UiFactory.FillWidth(bossFill.rectTransform, bossBarWidth * Mathf.Clamp01(boss.MaxHealth <= 0 ? 0 : boss.Health / boss.MaxHealth));
         }
 
         private void ChangeMode(int nextMode)
@@ -134,7 +145,7 @@ namespace YanyiSandpan.Presentation
             bool showBoss = mode == 1;
             bossTrack.gameObject.SetActive(showBoss);
             bossFill.gameObject.SetActive(showBoss);
-            summary.rectTransform.sizeDelta = new Vector2(862, 46);
+            if (!compactInline) summary.rectTransform.sizeDelta = new Vector2(862, 46);
             cachedWaveIndex = -1;
             lastBossId = lastCount = -1;
             lastState = (BattleState)(-1);
