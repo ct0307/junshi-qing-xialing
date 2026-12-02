@@ -16,8 +16,9 @@ namespace YanyiSandpan.Presentation
 
         private void Header(Transform root, string title, string subtitle, System.Action back)
         {
-            AppTheme.Box(ui, root, "页面浅绢", 0, 0, 1920, 1080, BattlePalette.Silk);
+            UiSkin.PageBackdrop(ui, root, false);
             AppTheme.Box(ui, root, "页眉铜线", 40, 151, 1840, 2, BattlePalette.Copper);
+            AppTheme.Box(ui, root, "页眉内细线", 40, 155, 1840, 1, BattlePalette.CopperInner);
             AppTheme.Button(ui, root, "‹ 返回", 45, 36, 155, 68, back, BattlePalette.Mist, 26);
             AppTheme.Title(ui, root, title, 235, 20, 1250, 70, 44);
             AppTheme.Label(ui, root, subtitle, 239, 88, 1470, 32, 22, BattlePalette.Muted);
@@ -25,19 +26,19 @@ namespace YanyiSandpan.Presentation
 
         public void Main(RectTransform root)
         {
-            AppTheme.Box(ui, root, "主菜单浅绢", 0, 0, 1920, 1080, BattlePalette.Silk);
+            UiSkin.PageBackdrop(ui, root, true);
             if (database.Levels.Count > 0)
             {
                 Image map = ui.Picture(root, database.Levels[0].MapResource, 0, 0, 1920, 1080);
-                map.color = new Color(1, 1, 1, .18f);
+                map.color = new Color(1, 1, 1, .14f);
             }
-            AppTheme.Box(ui, root, "题字留白", 60, 130, 930, 790, new Color(.957f, .941f, .867f, .92f));
+            Image titlePanel = AppTheme.Box(ui, root, "题字留白", 60, 130, 910, 790, new Color(.968f, .958f, .928f, .88f));
+            UiSkin.DoubleFrame(ui, titlePanel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 6);
             AppTheme.Box(ui, root, "题字铜线", 120, 690, 430, 2, BattlePalette.Copper);
-            AppTheme.Box(ui, root, "题签", 113, 175, 70, 88, BattlePalette.Danger);
-            AppTheme.Label(ui, root, "令", 113, 175, 70, 88, 45, BattlePalette.Silk, TextAnchor.MiddleCenter);
-            AppTheme.Title(ui, root, "军师请下令", 110, 270, 880, 150, 96);
-            AppTheme.Label(ui, root, "三国名将 · 布阵守城", 117, 450, 830, 65, 40, BattlePalette.Jade);
-            AppTheme.Label(ui, root, "从二十五位演义名将中选出你的阵容。\n部署守将、审时升级，在重重敌阵中守住城关。", 120, 555, 900, 110, 29);
+            UiSkin.SealBadge(ui, root, "题签", "令", 113, 175, 70, 88, BattlePalette.Danger, 45);
+            AppTheme.Title(ui, root, "军师请下令", 110, 270, 840, 150, 96);
+            AppTheme.Label(ui, root, "三国名将 · 布阵守城", 117, 450, 810, 65, 40, BattlePalette.Danger);
+            AppTheme.Label(ui, root, "从二十五位演义名将中选出你的阵容。\n部署守将、审时升级，在重重敌阵中守住城关。", 120, 555, 840, 110, 29);
             AppTheme.Button(ui, root, "开始推演  ›", 120, 735, 430, 100, game.ShowLevels, null, 36);
             AppTheme.Label(ui, root, "离线单机 · 每局最多十将 · 同关敌将不可选", 123, 863, 1120, 45, 24, BattlePalette.Muted);
             string[] ids = { "guan_yu", "zhao_yun", "zhuge_liang" };
@@ -49,7 +50,7 @@ namespace YanyiSandpan.Presentation
                 float y = 350 + (i == 1 ? -70 : 20);
                 // 椭圆贴住既有立绘台座，保持人物与地图之间的接地层次。
                 ui.Circle(root, "主菜单接地阴影_" + hero.Id, x + 55, y + 294, 225, 35,
-                    new Color(.09f, .2f, .14f, .13f));
+                    new Color(.09f, .16f, .11f, .16f));
                 ui.Picture(root, hero.SpriteId, x, y, 340, 340);
                 AppTheme.Title(ui, root, hero.Name, x + 75, y + 337, 180, 55, 32, BattlePalette.Ink, TextAnchor.MiddleCenter);
             }
@@ -67,9 +68,11 @@ namespace YanyiSandpan.Presentation
             {
                 LevelDefinition level = levels[i];
                 float x = 60 + i * (width + 22);
-                UiButton card = AppTheme.Button(ui, root, "", x, 235, width, 710, () => game.ShowIntel(level), BattlePalette.Silk);
+                UiButton card = AppTheme.Button(ui, root, "", x, 235, width, 710, () => game.ShowIntel(level), BattlePalette.Card);
+                UiSkin.DoubleFrame(ui, card.Rect, BattlePalette.Copper, BattlePalette.CopperInner, true, 5);
                 // 地图铺满卡片宽度；保持等比，放大道路与城关的有效展示。
-                ui.Picture(card.Rect, level.MapResource, 0, 0, width, 248);
+                ui.Picture(card.Rect, level.MapResource, 5, 5, width - 10, 240);
+                AppTheme.Box(ui, card.Rect, "地图底线", 5, 246, width - 10, 1, BattlePalette.CopperInner);
                 string number = "第" + (i + 1) + "局" + (level.Id == "huangjin" ? " · 推荐首战" : "");
                 AppTheme.Label(ui, card.Rect, number, 25, 255, width - 50, 40, 24, BattlePalette.Danger);
                 AppTheme.Title(ui, card.Rect, level.Name, 23, 305, width - 46, 80, 42, BattlePalette.Ink);
@@ -103,14 +106,15 @@ namespace YanyiSandpan.Presentation
         public void Intel(RectTransform root, LevelDefinition level)
         {
             Header(root, level.Name + " · 敌将情报", level.Subtitle, game.ShowLevels);
-            Image map = AppTheme.Box(ui, root, "地形预览", 40, 190, 1070, 690, BattlePalette.Mist);
+            Image map = AppTheme.Box(ui, root, "地形预览", 40, 190, 1070, 690, BattlePalette.Card);
+            UiSkin.DoubleFrame(ui, map.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 5);
             ui.Picture(map.transform, level.MapResource, 8, 8, 1054, 593);
             AppTheme.Label(ui, map.transform, level.Theme + "  ·  " + level.Routes.Count + "条敌军路线  ·  " + (DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + "处阵位"),
                 25, 616, 1020, 58, 27, BattlePalette.Jade, TextAnchor.MiddleCenter);
             RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
             AppTheme.Label(ui, root, "竞速最快 " + (race == null ? "— · 全部敌将击退后建立" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0)) +
                 "\n" + level.Story, 50, 894, 1050, 135, 25, BattlePalette.Ink);
-            AppTheme.Title(ui, root, "本关敌将", 1130, 190, 720, 60, 36, BattlePalette.Jade);
+            AppTheme.Title(ui, root, "本关敌将", 1130, 190, 720, 60, 36, BattlePalette.Danger);
             float rowHeight = Mathf.Min(205, 570f / Mathf.Max(1, level.BossHeroIds.Count));
             for (int i = 0; i < level.BossHeroIds.Count; i++)
             {
@@ -118,8 +122,9 @@ namespace YanyiSandpan.Presentation
                 HeroDefinition hero = database.FindHero(id);
                 EnemyDefinition enemy = database.Enemies.Find(e => e.IsBoss && e.CharacterId == id);
                 float y = 270 + i * rowHeight;
-                AppTheme.Box(ui, root, "敌将情报", 1130, y, 720, rowHeight - 15, BattlePalette.Mist);
-                ui.Picture(root, UiFactory.PortraitPath(id), 1145, y + 12, 135, 135);
+                Image bossCard = AppTheme.Box(ui, root, "敌将情报", 1130, y, 720, rowHeight - 15, BattlePalette.Card);
+                UiSkin.DoubleFrame(ui, bossCard.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 4);
+                UiSkin.PortraitBox(ui, root, UiFactory.PortraitPath(id), 1145, y + 12, 135, 135);
                 AppTheme.Title(ui, root, hero == null ? id : hero.Name, 1305, y + 14, 500, 48, 34, BattlePalette.Ink);
                 string detail = enemy == null ? "守关强敌" : BossSkill(enemy.Skill) + "\n基础生命 " + Mathf.RoundToInt(enemy.MaxHealth) +
                     " · 抵城损失 " + enemy.CastleDamage + " 城防";
@@ -143,13 +148,17 @@ namespace YanyiSandpan.Presentation
             Dictionary<string, Text> names = new Dictionary<string, Text>();
             Dictionary<string, Text> roles = new Dictionary<string, Text>();
             Dictionary<string, UiButton> choices = new Dictionary<string, UiButton>();
+            Dictionary<string, Image> portraits = new Dictionary<string, Image>();
+            Dictionary<string, GameObject> forbiddenFrames = new Dictionary<string, GameObject>();
             Dictionary<string, Outline> focuses = new Dictionary<string, Outline>();
             Dictionary<int, UiButton> tiers = new Dictionary<int, UiButton>();
+            Image overviewPanel = AppTheme.Box(ui, root, "出阵概览纸面", 1446, 185, 412, 745, BattlePalette.Card);
+            UiSkin.DoubleFrame(ui, overviewPanel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 5);
             Text count = AppTheme.Label(ui, root, "", 1465, 196, 370, 70, 40, BattlePalette.Jade);
             Text hint = AppTheme.Label(ui, root, "可先采用推荐阵容，再按喜好调整。", 1468, 282, 350, 105, 25, BattlePalette.Muted);
             Text armyPreview = AppTheme.Label(ui, root, "", 635, 987, 710, 66, 21, BattlePalette.Muted);
             armyPreview.gameObject.name = "名单军势预览";
-            Text description = AppTheme.Label(ui, root, "点击武将查看出手节奏和三阶成长。", 1468, 480, 380, 440, 24, BattlePalette.Ink, TextAnchor.UpperLeft);
+            Text description = AppTheme.Label(ui, root, "点击武将查看出手节奏和三阶成长。", 1468, 480, 374, 435, 24, BattlePalette.Ink, TextAnchor.UpperLeft);
             description.gameObject.name = "选将详情";
             HeroDefinition inspected = null;
             int inspectedLevel = 1;
@@ -198,12 +207,18 @@ namespace YanyiSandpan.Presentation
                     if (!cards.ContainsKey(hero.Id)) continue;
                     bool excluded = level.BossHeroIds.Contains(hero.Id);
                     bool active = selected.Contains(hero.Id);
-                    cards[hero.Id].Background.color = excluded ? BattlePalette.Line : active ? BattlePalette.Mist : Color.Lerp(BattlePalette.Silk, BattlePalette.Mist, .3f);
+                    cards[hero.Id].Background.color = excluded ? Color.Lerp(BattlePalette.Mist, BattlePalette.Line, .45f)
+                        : active ? BattlePalette.Mist : BattlePalette.Card;
                     states[hero.Id].text = excluded ? "本关敌将" : active ? "已入阵容" : "饷 " + hero.Cost;
                     choices[hero.Id].Label.text = excluded ? "禁选" : active ? "✓" : "+";
-                    choices[hero.Id].Background.color = excluded ? BattlePalette.Line : active ? BattlePalette.Jade : BattlePalette.Mist;
-                    choices[hero.Id].Label.color = excluded ? BattlePalette.Muted : active ? BattlePalette.Silk : BattlePalette.Ink;
-                    states[hero.Id].color = excluded ? BattlePalette.Muted : BattlePalette.Ink;
+                    choices[hero.Id].Label.fontSize = excluded ? 24 : 36;
+                    choices[hero.Id].Label.rectTransform.localRotation = Quaternion.Euler(0, 0, excluded ? 12f : 0f);
+                    choices[hero.Id].Background.color = excluded ? Color.Lerp(BattlePalette.Mist, BattlePalette.Line, .3f)
+                        : active ? BattlePalette.Jade : BattlePalette.Mist;
+                    choices[hero.Id].Label.color = excluded ? BattlePalette.Danger : active ? BattlePalette.Silk : BattlePalette.Ink;
+                    if (forbiddenFrames.ContainsKey(hero.Id)) forbiddenFrames[hero.Id].SetActive(excluded);
+                    if (portraits.ContainsKey(hero.Id)) portraits[hero.Id].color = excluded ? new Color(.78f, .76f, .72f, .55f) : Color.white;
+                    states[hero.Id].color = excluded ? BattlePalette.Danger : BattlePalette.Muted;
                     names[hero.Id].color = excluded ? BattlePalette.Muted : BattlePalette.Ink;
                     roles[hero.Id].color = excluded ? BattlePalette.Muted : BattlePalette.Ink;
                 }
@@ -220,22 +235,26 @@ namespace YanyiSandpan.Presentation
                     inspectedLevel = 1;
                     inspect();
                     GameAudio.Button();
-                }, BattlePalette.Silk, 28, false);
+                }, BattlePalette.Card, 28, false);
                 card.Rect.name = "选将卡_" + hero.Id;
+                UiSkin.DoubleFrame(ui, card.Rect, BattlePalette.Copper, BattlePalette.CopperInner, true, 4);
                 ui.Border(card.Background, BattlePalette.Jade, 4);
                 focuses[hero.Id] = card.Background.GetComponent<Outline>();
                 focuses[hero.Id].enabled = false;
-                AppTheme.Box(ui, card.Rect, "将牌底线", 0, 133, 258, 1, BattlePalette.Line);
-                // 为88×88独立加入区留出右侧空间，正文保持完整单行。
-                ui.Picture(card.Rect, UiFactory.PortraitPath(hero.Id), 4, 13, 64, 108);
-                names[hero.Id] = AppTheme.Title(ui, card.Rect, hero.Name, 70, 3, 96, 40, 30, BattlePalette.Ink);
-                Text factionMark = AppTheme.Label(ui, card.Rect, FactionTitle(hero.Faction), 182, 4, 60, 32, 23, BattlePalette.Jade, TextAnchor.MiddleCenter);
+                // 为88×88独立加入区留出右侧空间，方形精修头像贴合纸框无底空。
+                portraits[hero.Id] = UiSkin.PortraitBox(ui, card.Rect, UiFactory.PortraitPath(hero.Id), 6, 26, 60, 62);
+                names[hero.Id] = AppTheme.Title(ui, card.Rect, hero.Name, 70, 5, 96, 38, 29, BattlePalette.Ink);
+                Color fColor = BattlePalette.FactionColor(hero.Faction);
+                Image fSeal = ui.Box(card.Rect, "阵营印_" + hero.Id, 200, 6, 46, 32,
+                    new Color(fColor.r, fColor.g, fColor.b, .14f), false);
+                UiSkin.DrawRectBorder(ui, fSeal.rectTransform, "阵营印框", 0, 0, 46, 32, 1f, fColor);
+                Text factionMark = AppTheme.Label(ui, card.Rect, FactionTitle(hero.Faction), 200, 6, 46, 32, 22, fColor, TextAnchor.MiddleCenter);
                 factionMark.gameObject.name = "阵营_" + hero.Id;
                 // 按字体实际生成的字框顺排，避免中文行高大于字号时相互覆盖。
-                float roleY = 3 + names[hero.Id].rectTransform.rect.height + 2;
-                roles[hero.Id] = AppTheme.Label(ui, card.Rect, hero.Role, 70, roleY, 96, 36, 24, BattlePalette.Ink);
+                float roleY = 5 + names[hero.Id].rectTransform.rect.height + 2;
+                roles[hero.Id] = AppTheme.Label(ui, card.Rect, hero.Role, 70, roleY, 96, 34, 23, BattlePalette.Ink);
                 float stateY = roleY + roles[hero.Id].rectTransform.rect.height + 2;
-                states[hero.Id] = AppTheme.Label(ui, card.Rect, "", 70, stateY, 96, 34, 23, BattlePalette.Ink);
+                states[hero.Id] = AppTheme.Label(ui, card.Rect, "", 70, stateY, 96, 32, 22, BattlePalette.Muted);
                 choices[hero.Id] = AppTheme.Button(ui, card.Rect, "+", 168, 44, 88, 88, () =>
                 {
                     bool rejected = false;
@@ -247,6 +266,19 @@ namespace YanyiSandpan.Presentation
                     refresh();
                 }, BattlePalette.Mist, 36, false);
                 choices[hero.Id].Rect.name = "选择_" + hero.Id;
+                RectTransform choiceLabelRect = choices[hero.Id].Label.rectTransform;
+                choiceLabelRect.pivot = new Vector2(.5f, .5f);
+                choiceLabelRect.anchoredPosition = new Vector2(44, -44);
+                Image stampBg = ui.Box(choices[hero.Id].Rect, "禁选朱砂框", 6, 18, 76, 52,
+                    new Color(BattlePalette.Danger.r, BattlePalette.Danger.g, BattlePalette.Danger.b, .92f), false);
+                Sprite stampSprite = ui.LoadSprite("Game/UiSkin/stamp_forbidden_frame");
+                if (stampSprite != null) { stampBg.sprite = stampSprite; stampBg.preserveAspect = false; }
+                stampBg.rectTransform.pivot = new Vector2(.5f, .5f);
+                stampBg.rectTransform.anchoredPosition = new Vector2(44, -44);
+                stampBg.rectTransform.localRotation = Quaternion.Euler(0, 0, 12f);
+                stampBg.transform.SetAsFirstSibling();
+                stampBg.gameObject.SetActive(false);
+                forbiddenFrames[hero.Id] = stampBg.gameObject;
                 cards[hero.Id] = card;
             }
             AppTheme.Button(ui, root, "推荐阵容", 50, 985, 275, 66, () =>

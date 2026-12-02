@@ -86,7 +86,7 @@ namespace YanyiSandpan.Presentation
             this.root = root;
             showHuangjinTutorial = level.Id == "huangjin" && (game == null || !game.Progress.IsCleared(level.Id));
             Session = new BattleSession(database, level, roster, true);
-            ui.Box(root, "战场底色", 0, 0, 1920, 1080, BattlePalette.Silk, false);
+            UiSkin.PageBackdrop(ui, root, false);
             RectTransform ground = BattleLayout.CreateGround(ui, root, level.MapResource);
             if (!DeploymentRules.Active(level)) HuangjinScenery.Create(ui, ground, level);
             RectTransform slotLayer = ui.Rect(ground, "可交互阵位", 0, 0, 1920, 1080);
@@ -129,97 +129,100 @@ namespace YanyiSandpan.Presentation
             RectTransform effectLayer = ui.Rect(ground, "战斗反馈", 0, 0, 1920, 1080);
             effects = new BattleEffects(ui, effectLayer, fieldLayer);
             labelLayer = ui.Rect(ground, "战场名签", 0, 0, 1920, 1080);
-            ui.Box(root, "上方信息栏", 0, 0, 1920, 176, BattlePalette.Silk, false);
-            // 资源与操作占第一行，敌情独占第二行；收入不再落入战况标题区域。
-            ui.Box(root, "顶栏行分隔", 24, 100, 1872, 1, BattlePalette.Line, false);
-            ui.Box(root, "独立战况带", 24, 104, 1872, 64, Color.Lerp(BattlePalette.Silk, BattlePalette.Mist, .4f), false);
-            ui.Box(root, "军饷分隔", 510, 20, 1, 56, BattlePalette.Line, false);
-            ui.Box(root, "城防分隔", 850, 20, 1, 56, BattlePalette.Line, false);
-            ui.Box(root, "用时分隔", 1220, 20, 1, 56, BattlePalette.Line, false);
-            UiButton backButton = ui.Button(root, "返回", 24, 8, 112, 80, () =>
+            ui.Box(root, "上方信息栏", 0, 0, 1920, 150, new Color(BattlePalette.Silk.r, BattlePalette.Silk.g, BattlePalette.Silk.b, .96f), false);
+            // 资源与操作占第一行，敌情紧凑占第二行，释放中间沙盘视野。
+            ui.Box(root, "顶栏行分隔", 24, 80, 1872, 1, BattlePalette.CopperInner, false);
+            ui.Box(root, "独立战况带", 24, 84, 1872, 58, Color.Lerp(BattlePalette.Silk, BattlePalette.Mist, .45f), false);
+            ui.Box(root, "军饷分隔", 510, 14, 1, 52, BattlePalette.Line, false);
+            ui.Box(root, "城防分隔", 850, 14, 1, 52, BattlePalette.Line, false);
+            ui.Box(root, "用时分隔", 1220, 14, 1, 52, BattlePalette.Line, false);
+            UiButton backButton = ui.Button(root, "‹ 返回", 24, 7, 112, 66, () =>
             {
                 if (game == null) return;
                 GameAudio.Button();
                 game.HandleBack();
-            }, BattlePalette.Mist, 26, false);
+            }, BattlePalette.Mist, 24, false);
             BattleTypography.Flat(backButton.Background);
-            ui.Border(backButton.Background, BattlePalette.Line, 1);
+            UiSkin.ButtonRim(ui, backButton, false);
             backButton.Label.color = BattlePalette.Ink;
             backButton.Rect.name = "战场返回";
             backButton.Button.interactable = game != null;
-            Text levelTitle = ui.Label(root, level.Name, 160, 10, 230, 68, 40, BattlePalette.Ink);
+            Text levelTitle = ui.Label(root, level.Name, 156, 8, 234, 62, 38, BattlePalette.Ink);
             levelTitle.gameObject.name = "关卡标题";
-            BattleTypography.Display(levelTitle, 40);
-            if (levelTitle.preferredWidth > 230) BattleTypography.Display(levelTitle, 26);
-            phaseText = ui.Label(root, "布阵中", 400, 23, 90, 42, 20, BattlePalette.Jade);
+            BattleTypography.Display(levelTitle, 38);
+            if (levelTitle.preferredWidth > 234) BattleTypography.Display(levelTitle, 26);
+            phaseText = ui.Label(root, "布阵中", 400, 18, 90, 42, 20, BattlePalette.Jade);
             phaseText.gameObject.name = "战斗阶段";
-            ui.Label(root, "军饷", 530, 16, 60, 60, 22, BattlePalette.Muted);
-            goldText = ui.Label(root, "", 602, 16, 104, 60, 34, BattlePalette.Ink);
+            ui.Label(root, "军饷", 530, 12, 60, 56, 22, BattlePalette.Muted);
+            goldText = ui.Label(root, "", 602, 12, 104, 56, 33, BattlePalette.Ink);
             goldText.gameObject.name = "军饷数值";
             goldText.fontStyle = FontStyle.Bold;
-            incomeText = ui.Label(root, "", 718, 16, 126, 60, 20, BattlePalette.Muted);
+            incomeText = ui.Label(root, "", 718, 12, 126, 56, 20, BattlePalette.Muted);
             incomeText.gameObject.name = "军饷实秒收入";
-            ui.Label(root, "城防", 874, 16, 52, 60, 22, BattlePalette.Muted);
-            castleText = ui.Label(root, "", 936, 16, 128, 60, 30, BattlePalette.Ink);
+            ui.Label(root, "城防", 874, 12, 52, 56, 22, BattlePalette.Muted);
+            castleText = ui.Label(root, "", 936, 12, 128, 56, 29, BattlePalette.Ink);
             castleText.gameObject.name = "城防数值";
-            castleStateText = ui.Label(root, "", 1076, 16, 66, 60, 18, BattlePalette.Danger);
+            castleStateText = ui.Label(root, "", 1076, 12, 66, 56, 18, BattlePalette.Danger);
             castleStateText.gameObject.name = "城防状态";
-            ui.Box(root, "城防槽", 936, 80, 128, 4, BattlePalette.Line, false);
-            castleFill = ui.Box(root, "城防", 936, 80, 128, 4, BattlePalette.Jade, false);
-            lossText = ui.Label(root, "", 1148, 16, 60, 60, 24, BattlePalette.Danger);
+            ui.Box(root, "城防槽", 936, 70, 128, 4, BattlePalette.Line, false);
+            castleFill = ui.Box(root, "城防", 936, 70, 128, 4, BattlePalette.FactionShu, false);
+            lossText = ui.Label(root, "", 1148, 12, 60, 56, 24, BattlePalette.Danger);
             lossText.gameObject.name = "城防损失";
-            ui.Label(root, "用时", 1234, 16, 48, 60, 22, BattlePalette.Muted);
-            elapsedText = ui.Label(root, "00:00", 1294, 16, 100, 60, 32, BattlePalette.Ink);
+            ui.Label(root, "用时", 1234, 12, 48, 56, 22, BattlePalette.Muted);
+            elapsedText = ui.Label(root, "00:00", 1294, 12, 100, 56, 31, BattlePalette.Ink);
             elapsedText.fontStyle = FontStyle.Bold;
             elapsedText.gameObject.name = "实际用时";
-            waveText = ui.Label(root, "", 32, 108, 142, 46, 26, BattlePalette.Ink);
+            waveText = ui.Label(root, "", 32, 92, 142, 42, 24, BattlePalette.Ink);
             waveText.gameObject.name = "波次进度";
             intel = new BattleIntelView(ui, root, database, level);
-            Text marchLabel = ui.Label(root, "进军", 1490, 8, 48, 80, 22, BattlePalette.Muted);
+            Text marchLabel = ui.Label(root, "进军", 1490, 7, 48, 66, 22, BattlePalette.Muted);
             marchLabel.name = "进军组名";
-            speedControls = new MarchSpeedControls(ui, root, 1542, 8, "进军倍率", ChangeMarchSpeed);
-            UiButton rules = ui.Button(root, "规则", 1406, 8, 72, 80, ShowBattleRules, BattlePalette.Silk, 24);
+            speedControls = new MarchSpeedControls(ui, root, 1542, 7, "进军倍率", ChangeMarchSpeed);
+            UiButton rules = ui.Button(root, "规则", 1406, 7, 72, 66, ShowBattleRules, BattlePalette.Card, 23);
             BattleTypography.Flat(rules.Background);
+            UiSkin.ButtonRim(ui, rules, false);
             rules.Label.color = BattlePalette.Jade;
             rules.Rect.name = "战斗规则";
-            pauseButton = ui.Button(root, "开战", 1778, 8, 118, 80, () =>
+            pauseButton = ui.Button(root, "开战", 1778, 7, 118, 66, () =>
             {
                 if (Session.State == BattleState.Preparation) StartBattle();
                 else if (game != null) { GameAudio.Button(); game.PauseBattle(); }
-            }, BattlePalette.Jade, 26, false);
+            }, BattlePalette.Jade, 25, false);
             BattleTypography.Flat(pauseButton.Background);
-            ui.Border(pauseButton.Background, BattlePalette.Ink, 1.5f);
+            UiSkin.ButtonRim(ui, pauseButton, true);
             pauseButton.Label.color = BattlePalette.Silk;
             pauseButton.Rect.name = "战场主操作";
-            ui.Box(root, "下方操作栏", 0, 832, 1920, 248, BattlePalette.Silk, false);
-            Text rosterTitle = ui.Label(root, "随军将册", 36, 844, 160, 40, 26, BattlePalette.Ink);
-            BattleTypography.Display(rosterTitle, 26);
-            ui.Box(root, "军令状态底", 211, 836, 1061, 64, BattlePalette.Silk, false);
-            notice = ui.Label(root, "", 223, 891, 1049, 28, 18, BattlePalette.Muted);
+            ui.Box(root, "下方操作栏", 0, 844, 1920, 236, new Color(BattlePalette.Silk.r, BattlePalette.Silk.g, BattlePalette.Silk.b, .96f), false);
+            Text rosterTitle = ui.Label(root, "随军将册", 36, 854, 160, 38, 25, BattlePalette.Ink);
+            BattleTypography.Display(rosterTitle, 25);
+            notice = ui.Label(root, "", 216, 898, 1070, 26, 18, BattlePalette.Muted);
             notice.gameObject.name = "军令通知";
             BuildFactionBar();
             cardLayer = ui.Rect(root, "五张武将卡", 0, 0, 1455, 1080);
-            ui.Box(root, "详情分隔", 1452, 844, 1, 215, BattlePalette.Line, false);
-            Image growthPanel = ui.Box(root, "成长浅玉底", 1470, 840, 408, 228, BattlePalette.Mist, false);
-            ui.Border(growthPanel, BattlePalette.Line, 1);
-            detailName = ui.Label(root, "布阵迎敌", 1486, 842, 272, 42, 28, BattlePalette.Ink);
-            BattleTypography.Display(detailName, 28);
+            ui.Box(root, "详情分隔", 1452, 854, 1, 212, BattlePalette.Line, false);
+            Image growthPanel = ui.Box(root, "成长浅玉底", 1468, 852, 420, 216, BattlePalette.Card, false);
+            UiSkin.DoubleFrame(ui, growthPanel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
+            detailName = ui.Label(root, "布阵迎敌", 1484, 858, 282, 38, 26, BattlePalette.Ink);
+            BattleTypography.Display(detailName, 26);
             detailName.gameObject.name = "成长标题";
-            detailButton = ui.Button(root, "详情", 1786, 832, 92, 88, ShowHeroDetails, BattlePalette.Mist, 22);
+            detailButton = ui.Button(root, "详情", 1788, 856, 90, 52, ShowHeroDetails, BattlePalette.Mist, 22);
             BattleTypography.Flat(detailButton.Background);
+            UiSkin.ButtonRim(ui, detailButton, false);
             detailButton.Label.color = BattlePalette.Jade;
             detailButton.Rect.name = "武将详情";
-            detailRole = ui.Label(root, "", 1486, 884, 382, 35, 20, BattlePalette.Jade);
+            detailRole = ui.Label(root, "", 1484, 896, 300, 32, 19, BattlePalette.FactionShu);
             detailRole.gameObject.name = "成长状态";
-            detailInfo = ui.Label(root, "先点武将卡，再点空阵位招募。", 1486, 923, 382, 70, 22, BattlePalette.Ink, TextAnchor.UpperLeft);
+            detailInfo = ui.Label(root, "先点武将卡，再点空阵位招募。", 1484, 928, 388, 62, 20, BattlePalette.Ink, TextAnchor.UpperLeft);
             detailInfo.gameObject.name = "成长变化";
-            actionButton = ui.Button(root, "选择武将后部署", 1486, 996, 382, 72, UsePrimaryAction, BattlePalette.Mist, 24, false);
+            actionButton = ui.Button(root, "选择武将后部署", 1484, 996, 388, 62, UsePrimaryAction, BattlePalette.Mist, 23, false);
             BattleTypography.Flat(actionButton.Background);
-            ui.Border(actionButton.Background, BattlePalette.Line, 1);
+            UiSkin.ButtonRim(ui, actionButton, false);
             actionButton.Label.color = BattlePalette.Ink;
-            ui.Box(root, "成长区青玉线", 1470, 840, 408, 2, BattlePalette.Jade, false);
-            ui.Box(root, "军令栏铜线", 24, 172, 1872, 2, BattlePalette.Copper, false);
-            ui.Box(root, "将册铜线", 24, 832, 1872, 2, BattlePalette.Copper, false);
+            ui.Box(root, "成长区青玉线", 1468, 852, 420, 2, BattlePalette.Jade, false);
+            ui.Box(root, "军令栏铜线", 24, 146, 1872, 2, BattlePalette.Copper, false);
+            ui.Box(root, "军令栏内线", 24, 149, 1872, 1, BattlePalette.CopperInner, false);
+            ui.Box(root, "将册铜线", 24, 844, 1872, 2, BattlePalette.Copper, false);
+            ui.Box(root, "将册内线", 24, 847, 1872, 1, BattlePalette.CopperInner, false);
             BuildCards();
             RefreshHud();
             SetNotice(GetTutorialHint() ?? "先选武将，再点空位部署；准备好后点击右上开战。");
@@ -318,27 +321,29 @@ namespace YanyiSandpan.Presentation
             {
                 HeroDefinition hero = database.FindHero(roster[start + i]);
                 if (hero == null) continue;
-                UiButton card = ui.Button(cardLayer, "", 36 + i * 280, 922, 266, 144, () => SelectHero(hero.Id), BattlePalette.Silk);
+                UiButton card = ui.Button(cardLayer, "", 36 + i * 280, 928, 266, 138, () => SelectHero(hero.Id), BattlePalette.Card);
                 card.Rect.name = "战斗武将卡";
                 if (DeploymentRules.Active(level)) card.Rect.gameObject.AddComponent<CardDeploymentDrag>().Configure(gridGround, this, hero.Id);
                 BattleTypography.Flat(card.Background);
+                UiSkin.DoubleFrame(ui, card.Rect, BattlePalette.Copper, BattlePalette.CopperInner, true, 4);
                 ui.Border(card.Background, BattlePalette.Line, 1.5f);
-                ui.Picture(card.Rect, UiFactory.PortraitPath(hero.Id), 6, 5, 104, 132);
+                UiSkin.PortraitBox(ui, card.Rect, UiFactory.PortraitPath(hero.Id), 8, 17, 100, 104);
                 // 状态独占上沿；姓名、定位和军饷共用左边界，避免整张卡反白抢过战场。
-                Image statePanel = ui.Box(card.Rect, "出阵状态", 154, 8, 104, 28, BattlePalette.Mist, false);
-                Text state = ui.Label(statePanel.transform, "", 0, 0, 104, 28, 18, BattlePalette.Jade, TextAnchor.MiddleCenter);
-                Text name = ui.Label(card.Rect, hero.Name, 116, 34, 142, 44, 32, BattlePalette.Ink);
-                BattleTypography.Display(name, 32);
-                Text role = ui.Label(card.Rect, hero.Role, 116, 78, 142, 29, 20, BattlePalette.Muted);
-                Text cost = ui.Label(card.Rect, "军饷 " + hero.Cost, 116, 108, 142, 31, 22, BattlePalette.Ink);
-                Image focus = ui.Box(card.Rect, "选将记号", 126, -3, 14, 6, BattlePalette.Jade, false);
+                Image statePanel = ui.Box(card.Rect, "出阵状态", 154, 8, 104, 26, BattlePalette.Mist, false);
+                Text state = ui.Label(statePanel.transform, "", 0, 0, 104, 26, 17, BattlePalette.Jade, TextAnchor.MiddleCenter);
+                Text name = ui.Label(card.Rect, hero.Name, 114, 34, 144, 42, 30, BattlePalette.Ink);
+                BattleTypography.Display(name, 30);
+                Text role = ui.Label(card.Rect, hero.Role, 114, 76, 144, 26, 18, BattlePalette.Muted);
+                Text cost = ui.Label(card.Rect, "饷 " + hero.Cost, 114, 104, 144, 28, 21, BattlePalette.Ink);
+                Image focus = ui.Box(card.Rect, "选将记号", 122, -3, 22, 6, BattlePalette.Jade, false);
                 focus.gameObject.SetActive(false);
                 cards.Add(new CardView(hero, card, name, role, cost, state, statePanel, focus));
             }
             int pages = Mathf.Max(1, Mathf.CeilToInt(roster.Count / 5f));
-            UiButton next = ui.Button(cardLayer, pages > 1 ? (cardPage + 1) + "/" + pages + "  ›" : "1/1", 1300, 832, 130, 72,
-                () => { cardPage = (cardPage + 1) % pages; BuildCards(); }, Color.clear, 22);
+            UiButton next = ui.Button(cardLayer, pages > 1 ? (cardPage + 1) + "/" + pages + "  ›" : "1/1", 1300, 852, 130, 58,
+                () => { cardPage = (cardPage + 1) % pages; BuildCards(); }, BattlePalette.Mist, 22);
             BattleTypography.Flat(next.Background);
+            UiSkin.ButtonRim(ui, next, false);
             next.Rect.name = "将册分页";
             next.Label.color = BattlePalette.Jade;
             next.Button.interactable = pages > 1;
@@ -355,25 +360,38 @@ namespace YanyiSandpan.Presentation
                 bool recruited = Session.IsRecruited(card.Definition.Id);
                 HeroUnit deployed = Session.Heroes.Find(h => h.Definition.Id == card.Definition.Id);
                 bool active = selectedHero == card.Definition.Id || (selected != null && selected.Definition.Id == card.Definition.Id);
-                card.Button.Background.color = active ? BattlePalette.Mist : BattlePalette.Silk;
-                card.Border.effectColor = active ? BattlePalette.Jade : BattlePalette.Line;
+                Color fColor = BattlePalette.FactionColor(card.Definition.Faction);
+                card.Button.Background.color = active ? BattlePalette.Mist : BattlePalette.Card;
+                card.Border.effectColor = active ? BattlePalette.Jade : BattlePalette.Copper;
                 card.Focus.gameObject.SetActive(active);
                 card.Name.color = BattlePalette.Ink;
-                card.Role.color = BattlePalette.Muted;
+                card.Role.color = fColor;
                 bool affordable = Session.CanAffordTransaction(card.Definition.Cost);
                 card.Cost.color = !affordable && !recruited ? BattlePalette.Danger : BattlePalette.Ink;
                 string state = recruited ? "已出阵 " + deployed.Level + "阶" : !affordable ? "还差 " + Session.GetTransactionShortfall(card.Definition.Cost) :
                     Session.Gold < card.Definition.Cost ? "可预支 " + (card.Definition.Cost - Session.Gold) : active ? "待部署" : "可招募";
                 if (card.State.text != state) card.State.text = state;
                 card.State.color = recruited ? BattlePalette.Silk : !affordable ? BattlePalette.Danger : BattlePalette.Jade;
-                card.StatePanel.color = recruited ? BattlePalette.Jade : BattlePalette.Mist;
+                card.StatePanel.color = recruited ? fColor : BattlePalette.Mist;
                 if (recruited && FactionPulse(card.Definition.Faction)) card.StatePanel.color = BattlePalette.Copper;
                 card.Role.text = FactionName(card.Definition.Faction) + " · " + card.Definition.Role;
                 card.Role.fontSize = 18;
-                card.Cost.fontSize = deployed != null ? 18 : 22;
-                if (deployed != null) card.Cost.text = upgrades.WaitingLevel(deployed.Definition.Id) > 0 ? "待新阶施放" :
-                    deployed.Definition.Faction == "qun" && Session.GetFactionTier("qun") > 0 ?
-                    (Session.IsFactionIsolated(deployed) ? "孤阵生效" : "近友军·未生效") : "点选查看成长";
+                card.Cost.fontSize = deployed != null ? 18 : 21;
+                if (deployed != null)
+                {
+                    if (upgrades.WaitingLevel(deployed.Definition.Id) > 0) card.Cost.text = "待新阶施放";
+                    else if (deployed.Definition.Faction == "qun" && Session.GetFactionTier("qun") > 0)
+                        card.Cost.text = Session.IsFactionIsolated(deployed) ? "孤阵生效" : "近友军·未生效";
+                    else if (deployed.Level >= BattleSession.MaxHeroLevel)
+                        card.Cost.text = "三阶圆满";
+                    else
+                        card.Cost.text = "升阶 饷 " + Session.GetUpgradeCost(deployed.SlotId);
+                    card.Cost.color = BattlePalette.Muted;
+                }
+                else
+                {
+                    card.Cost.text = "饷 " + card.Definition.Cost;
+                }
             }
         }
 

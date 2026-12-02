@@ -7,21 +7,21 @@ namespace YanyiSandpan.Presentation
     public static class BattleLayout
     {
         public const float GroundScale = .67f;
-        public const float GroundOffset = 218;
-        public const float HeaderBottom = 176;
-        public const float DockTop = 832;
+        public const float GroundOffset = 204;
+        public const float HeaderBottom = 150;
+        public const float DockTop = 844;
         public const float HeroSize = 170;
 
         public static float ScreenY(float worldY) { return GroundOffset + worldY * GroundScale; }
 
         public static RectTransform CreateGround(UiFactory ui, RectTransform parent, string mapResource)
         {
-            Image frame = ui.Box(parent, "独立沙盘边框", 24, 176, 1872, 648, BattlePalette.Silk, false);
-            ui.Border(frame, new Color(BattlePalette.Copper.r, BattlePalette.Copper.g, BattlePalette.Copper.b, .6f), 1.5f);
-            ui.Box(parent, "沙盘内侧", 32, 184, 1856, 640, UiFactory.Hex("94A47B"));
-            RectTransform viewport = ui.Rect(parent, "沙盘视口", 32, 184, 1856, 640);
+            Image frame = ui.Box(parent, "独立沙盘边框", 24, 152, 1872, 686, BattlePalette.Card, false);
+            UiSkin.DoubleFrame(ui, frame.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
+            ui.Box(parent, "沙盘内侧", 32, 160, 1856, 670, UiFactory.Hex("94A47B"));
+            RectTransform viewport = ui.Rect(parent, "沙盘视口", 32, 160, 1856, 670);
             viewport.gameObject.AddComponent<RectMask2D>();
-            RectTransform ground = ui.Rect(viewport, "战场坐标层", -32, GroundOffset - 184, 1920, 1080);
+            RectTransform ground = ui.Rect(viewport, "战场坐标层", -32, GroundOffset - 160, 1920, 1080);
             ground.localScale = new Vector3(1, GroundScale, 1);
             Sprite map = ui.LoadSprite(mapResource);
             if (map != null)

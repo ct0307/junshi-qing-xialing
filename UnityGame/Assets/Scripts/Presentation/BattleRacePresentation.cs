@@ -33,15 +33,17 @@ namespace YanyiSandpan.Presentation
         public MarchSpeedControls(UiFactory ui, Transform parent, float x, float y, string prefix, Action<int> select)
         {
             this.ui = ui;
+            float height = prefix == "进军倍率" ? 66 : 80;
             for (int index = 0; index < 3; index++)
             {
                 int targetSpeed = index + 1;
-                UiButton button = ui.Button(parent, targetSpeed + "×", x + index * 76, y, 72, 80,
-                    () => select(targetSpeed), BattlePalette.Mist, 26, false);
+                UiButton button = ui.Button(parent, targetSpeed + "×", x + index * 76, y, 72, height,
+                    () => select(targetSpeed), BattlePalette.Mist, 25, false);
                 button.Rect.name = prefix + targetSpeed;
                 BattleTypography.Flat(button.Background);
+                UiSkin.ButtonRim(ui, button, false);
                 buttons[index] = button;
-                markers[index] = ui.Box(button.Rect, "倍率选中标记", 26, 67, 20, 4, BattlePalette.Silk, false).gameObject;
+                markers[index] = ui.Box(button.Rect, "倍率选中标记", 26, height - 11, 20, 4, BattlePalette.Copper, false).gameObject;
             }
         }
         public void Refresh(int speed, bool interactable)

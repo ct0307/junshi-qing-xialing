@@ -9,6 +9,8 @@ namespace YanyiSandpan.Presentation
     {
         private readonly UpgradeFeedbackState upgrades = new UpgradeFeedbackState();
         private readonly List<Text> factionLabels = new List<Text>();
+        private readonly List<Image> factionSeals = new List<Image>();
+        private readonly List<UiButton> factionButtons = new List<UiButton>();
         private static readonly string[] factionIds = { "wei", "shu", "wu", "qun" };
         private float rangeUntil;
         private float uiClock, upgradeBannerUntilUi;
@@ -51,10 +53,23 @@ namespace YanyiSandpan.Presentation
         {
             for (int i = 0; i < factionIds.Length; i++)
             {
-                UiButton button = ui.Button(root, "", 223 + i * 204, 836, 194, 52, ShowFactionRules, BattlePalette.Mist, 20, false);
-                button.Rect.name = "军势_" + factionIds[i];
+                string fid = factionIds[i];
+                Color fColor = BattlePalette.FactionColor(fid);
+                UiButton button = ui.Button(root, "", 216 + i * 168, 854, 158, 40, ShowFactionRules, BattlePalette.Card, 19, false);
+                button.Rect.name = "军势_" + fid;
                 BattleTypography.Flat(button.Background);
-                button.Label.color = BattlePalette.Jade;
+                UiSkin.ButtonRim(ui, button, false);
+                Image seal = ui.Box(button.Rect, "军势印_" + fid, 6, 5, 30, 30, BattlePalette.Line, false);
+                Sprite stamp = ui.LoadSprite("Game/UiSkin/stamp_seal_solid");
+                if (stamp != null) { seal.sprite = stamp; seal.preserveAspect = false; }
+                Text glyph = ui.Label(seal.transform, FactionName(fid), 0, 0, 30, 30, 18, BattlePalette.Silk, TextAnchor.MiddleCenter);
+                BattleTypography.Display(glyph, 18);
+                button.Label.rectTransform.anchoredPosition = new Vector2(40, 0);
+                button.Label.rectTransform.sizeDelta = new Vector2(112, 40);
+                button.Label.alignment = TextAnchor.MiddleLeft;
+                button.Label.color = fColor;
+                factionSeals.Add(seal);
+                factionButtons.Add(button);
                 factionLabels.Add(button.Label);
             }
         }
@@ -64,13 +79,19 @@ namespace YanyiSandpan.Presentation
             string formed = "";
             for (int i = 0; i < factionIds.Length; i++)
             {
-                int count = Session.GetFactionCount(factionIds[i]), tier = Session.GetFactionTier(factionIds[i]);
-                factionLabels[i].text = FactionName(factionIds[i]) + count + (tier >= 4 ? " · 四人成势" : tier >= 2 ? " · 差" + (4 - count) + "升势" : "/2 · 待成势");
-                factionLabels[i].gameObject.name = "军势文字_" + factionIds[i];
-                factionLabels[i].color = tier > 0 ? BattlePalette.Jade : BattlePalette.Muted;
+                string fid = factionIds[i];
+                int count = Session.GetFactionCount(fid), tier = Session.GetFactionTier(fid);
+                Color fColor = BattlePalette.FactionColor(fid);
+                factionLabels[i].text = count + (tier >= 4 ? " · 四人势" : tier >= 2 ? " · 两人势" : "/2 待成");
+                factionLabels[i].gameObject.name = "军势文字_" + fid;
+                factionLabels[i].color = tier > 0 ? fColor : BattlePalette.Muted;
+                if (i < factionSeals.Count)
+                    factionSeals[i].color = tier > 0 ? fColor : Color.Lerp(BattlePalette.Line, fColor, .22f);
+                if (i < factionButtons.Count)
+                    factionButtons[i].Background.color = tier > 0 ? BattlePalette.Card : BattlePalette.Mist;
                 if (tier > previousFactionTiers[i])
                 {
-                    formed += (formed.Length > 0 ? "、" : "") + FactionName(factionIds[i]) + tier + "人";
+                    formed += (formed.Length > 0 ? "、" : "") + FactionName(fid) + tier + "人";
                     factionPulseUntil[i] = uiClock + .65f;
                 }
                 previousFactionTiers[i] = tier;

@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet('MapTopology','WindowsMapTopology','Verify','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','WindowsFactionArmy','AndroidFactionArmy','Race','WindowsRace','AndroidRace','Sensation','WindowsSensation','AndroidSensation','Audio','AudioPlayback','AudioRegressions','Android','Windows','WindowsJade','WindowsExperience')][string]$Target = 'Verify',
+    [ValidateSet('UiRedesign','WindowsUiRedesign','MapTopology','WindowsMapTopology','Verify','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','WindowsFactionArmy','AndroidFactionArmy','Race','WindowsRace','AndroidRace','Sensation','WindowsSensation','AndroidSensation','Audio','AudioPlayback','AudioRegressions','Android','Windows','WindowsJade','WindowsExperience')][string]$Target = 'Verify',
     [string]$UnityEditor = 'F:\Development\Unity\Editors\6000.3.28f1\Editor\Unity.exe',
     [string]$ProjectDirectory = ''
 )
@@ -23,6 +23,8 @@ if ($Target -eq 'Race') { $method = 'UiRaceChecks.Run' }
 if ($Target -eq 'WindowsRace') { $method = 'YanyiBuild.BuildWindowsRace' }
 if ($Target -eq 'AndroidRace') { $method = 'YanyiBuild.BuildAndroidRace' }
 if ($Target -eq 'Sensation') { $method = 'UiSensationChecks.Run' }
+if ($Target -eq 'UiRedesign') { $method = 'UiRedesignChecks.Run' }
+if ($Target -eq 'WindowsUiRedesign') { $method = 'YanyiBuild.BuildWindowsUiRedesign' }
 if ($Target -eq 'MapTopology') { $method = 'UiMapTopologyChecks.Run' }
 if ($Target -eq 'WindowsMapTopology') { $method = 'YanyiBuild.BuildWindowsMapTopology' }
 if ($Target -eq 'WindowsSensation') { $method = 'YanyiBuild.BuildWindowsSensation' }
@@ -30,7 +32,7 @@ if ($Target -eq 'AndroidSensation') { $method = 'YanyiBuild.BuildAndroidSensatio
 $arguments = @('-batchmode','-projectPath',('"' + $projectRoot + '"'),'-executeMethod',$method,'-logFile',('"' + $logFile + '"'))
 $playback = $Target -eq 'AudioPlayback' -or $Target -eq 'AudioRegressions'
 if ($playback) { $arguments += '-force-audio' } else { $arguments += '-quit' }
-if ($Target -notin @('Ui','Jade','Harmony','Header','App','Experience','FactionArmy','Race','Sensation','MapTopology') -and -not $playback) { $arguments += '-nographics' }
+if ($Target -notin @('UiRedesign','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','Race','Sensation','MapTopology') -and -not $playback) { $arguments += '-nographics' }
 if ($Target -in @('Android','AndroidFactionArmy','AndroidRace','AndroidSensation')) { $arguments += @('-buildTarget','Android') }
 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
 $startInfo.FileName = $UnityEditor

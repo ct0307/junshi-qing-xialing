@@ -26,8 +26,9 @@ namespace YanyiSandpan.Presentation
             Image shade = AppTheme.Box(ui, overlay, "结算背景遮罩", 0, 0, 1920, 1080, new Color(.025f, .085f, .065f, .72f), false);
             shade.raycastTarget = true;
             RectTransform panel = AppTheme.Box(ui, overlay, "竞速结算纸面", 340, 80, 1240, 920, BattlePalette.Silk).rectTransform;
-            AppTheme.Box(ui, panel, "结算令印", 40, 36, 70, 75, won ? BattlePalette.Jade : BattlePalette.Danger);
-            AppTheme.Title(ui, panel, won ? "捷" : "失", 40, 36, 70, 75, 38, BattlePalette.Silk, TextAnchor.MiddleCenter);
+            UiSkin.DoubleFrame(ui, panel, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
+            UiSkin.SealBadge(ui, panel, "结算令印", won ? "捷" : "失", 40, 36, 70, 75,
+                won ? BattlePalette.FactionShu : BattlePalette.Danger, 38);
             AppTheme.Title(ui, panel, won ? "守关成功" : "此局失守", 140, 30, 790, 75, 46, BattlePalette.Jade);
             AppTheme.Label(ui, panel, level.Name + " · " + (won ? "全部波次完成，城防仍存。" : (session.DefeatReason ?? "城防归零。")), 42, 118, 1156, 52, 26);
             AppTheme.Box(ui, panel, "分隔", 40, 185, 1160, 2, BattlePalette.Line, false);

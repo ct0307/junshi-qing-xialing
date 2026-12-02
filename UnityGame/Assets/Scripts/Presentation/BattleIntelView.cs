@@ -36,15 +36,15 @@ namespace YanyiSandpan.Presentation
         {
             database = db;
             this.level = level;
-            RectTransform root = ui.Rect(parent, "战况情报", 198, 108, 1698, 58);
-            title = ui.Label(root, "", 0, 0, 330, 46, 24, BattlePalette.Ink);
+            RectTransform root = ui.Rect(parent, "战况情报", 198, 92, 1698, 52);
+            title = ui.Label(root, "", 0, 0, 330, 42, 23, BattlePalette.Ink);
             title.gameObject.name = "战况标题";
-            count = ui.Label(root, "", 1242, 0, 456, 46, 26, BattlePalette.Jade, TextAnchor.MiddleRight);
+            count = ui.Label(root, "", 1242, 0, 456, 42, 24, BattlePalette.Jade, TextAnchor.MiddleRight);
             count.gameObject.name = "战况计数";
-            summary = ui.Label(root, "", 354, 0, 862, 46, 22, BattlePalette.Muted);
+            summary = ui.Label(root, "", 354, 0, 862, 42, 21, BattlePalette.Muted);
             summary.gameObject.name = "战况摘要";
-            bossTrack = ui.Box(root, "敌将生命槽", 1242, 53, 456, 4, BattlePalette.Line, false);
-            bossFill = ui.Box(root, "敌将生命", 1242, 53, 456, 4, BattlePalette.Danger, false);
+            bossTrack = ui.Box(root, "敌将生命槽", 1242, 46, 456, 4, BattlePalette.Line, false);
+            bossFill = ui.Box(root, "敌将生命", 1242, 46, 456, 4, BattlePalette.Danger, false);
             bossTrack.gameObject.SetActive(false);
             bossFill.gameObject.SetActive(false);
         }

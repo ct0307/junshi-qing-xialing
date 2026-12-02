@@ -1,0 +1,35 @@
+{
+  "portraits_refined": [
+    "cao_cao.png",
+    "diao_chan.png",
+    "guan_yu.png",
+    "guo_jia.png",
+    "huang_zhong.png",
+    "hua_tuo.png",
+    "jiang_wei.png",
+    "lu_su.png",
+    "lu_xun.png",
+    "lv_bu.png",
+    "lv_meng.png",
+    "ma_chao.png",
+    "pang_tong.png",
+    "sima_yi.png",
+    "sun_shangxiang.png",
+    "taishi_ci.png",
+    "xu_chu.png",
+    "xun_yu.png",
+    "yuan_shao.png",
+    "zhang_fei.png",
+    "zhang_jiao.png",
+    "zhang_liao.png",
+    "zhao_yun.png",
+    "zhou_yu.png",
+    "zhuge_liang.png"
+  ],
+  "ui_skin": [
+    "paper_grain.png",
+    "cover_mountain_wash.png",
+    "stamp_seal_solid.png",
+    "stamp_forbidden_frame.png"
+  ]
+}

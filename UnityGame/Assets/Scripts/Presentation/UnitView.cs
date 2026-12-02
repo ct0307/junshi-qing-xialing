@@ -36,6 +36,9 @@ namespace YanyiSandpan.Presentation
         private string skillId;
         private Color bodyTint = Color.white;
         private Vector2 bodyOrigin;
+        private float facing = 1f;
+        private bool hasLastPosition;
+        private float lastX;
 
         public UnitView(UiFactory ui, RectTransform parent, bool enemy, float verticalScale = 1, RectTransform labelParent = null)
         {
@@ -45,12 +48,15 @@ namespace YanyiSandpan.Presentation
             Root.localScale = new Vector3(1, 1 / verticalScale, 1);
             visibility = Root.gameObject.AddComponent<CanvasGroup>();
             visibility.blocksRaycasts = false;
-            contactShadow = ui.Circle(Root, "接地阴影", -48, -4, 96, 20, new Color(.045f, .12f, .075f, .22f));
+            contactShadow = ui.Circle(Root, "接地阴影", -48, -4, 96, 20,
+                enemy ? new Color(.28f, .07f, .05f, .36f) : new Color(.06f, .12f, .08f, .24f));
             enemyMarker = ui.Box(Root, "敌军识别", -6, 4, 12, 12, BattlePalette.Danger, false);
             enemyMarker.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
             enemyMarker.gameObject.SetActive(enemy);
             body = ui.Box(Root, "人物", 0, 0, 190, 190, Color.white, false);
             body.preserveAspect = true;
+            // 将枢轴锁定在768画布台座/脚底中心(360,660)，呼吸缩放与朝向镜像均围绕脚底进行。
+            body.rectTransform.pivot = new Vector2(360f / 768f, 1f - 660f / 768f);
             healthTrack = ui.Box(Root, "生命底", -29, -80, 58, 6, UiFactory.Ink);
             healthFill = ui.Box(Root, "生命", -29, -80, 58, 6, UiFactory.Red);
             healthTrack.gameObject.SetActive(enemy);
@@ -102,9 +108,10 @@ namespace YanyiSandpan.Presentation
             contactShadow.rectTransform.sizeDelta = new Vector2(width * .58f, width * .12f);
             UiFactory.Move(contactShadow.rectTransform, -width * .29f, -width * .025f);
             body.rectTransform.sizeDelta = new Vector2(width, width);
-            // 人物画布固定768方，台座中心(360,660)对齐阵位；uGUI不读取Sprite的pivot。
-            bodyOrigin = new Vector2(-width * 360f / 768f, width * 660f / 768f);
+            bodyOrigin = Vector2.zero;
             body.rectTransform.anchoredPosition = bodyOrigin;
+            facing = 1f;
+            hasLastPosition = false;
             this.displayName = displayName;
             name.text = this.displayName;
             name.transform.parent.gameObject.SetActive(false);
@@ -118,12 +125,20 @@ namespace YanyiSandpan.Presentation
             chargeAt = chargeUntil = -10;
             attackDirection = Vector2.right;
             skillId = "";
-            if (enemy) healthFill.color = boss ? UiFactory.Red : UiFactory.Hex("B89853");
+            if (enemy) healthFill.color = boss ? BattlePalette.Danger : UiFactory.Hex("B94132");
         }
 
         public void Place(Point2 position, int level, float health, bool stunned, bool slowed, float time)
         {
             if (IsRetiring) return;
+            if (enemy && hasLastPosition)
+            {
+                float dx = position.X - lastX;
+                if (dx < -.25f) facing = -1f;
+                else if (dx > .25f) facing = 1f;
+            }
+            lastX = position.X;
+            hasLastPosition = true;
             Position = position;
             UiFactory.Move(Root, position.X, position.Y);
             if (labelGroup != null) UiFactory.Move(labelGroup, position.X, position.Y);
@@ -212,7 +227,7 @@ namespace YanyiSandpan.Presentation
                 visibility.alpha = 1 - progress;
                 body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(0, -progress * 8);
                 float retiringScale = 1 - progress * .08f;
-                body.rectTransform.localScale = new Vector3(retiringScale, retiringScale, 1);
+                body.rectTransform.localScale = new Vector3(retiringScale * facing, retiringScale, 1);
                 IsRetired = progress >= 1;
                 return;
             }
@@ -233,7 +248,7 @@ namespace YanyiSandpan.Presentation
             Vector2 movement = skillActive ? attackDirection * (attack * reach) : Vector2.right * (attack * reach);
             body.rectTransform.anchoredPosition = bodyOrigin + movement + new Vector2(0, bob + attack * 4);
             float scale = 1 + attack * (skillActive ? .10f : .06f);
-            body.rectTransform.localScale = new Vector3(scale, scale, 1);
+            body.rectTransform.localScale = new Vector3(scale * facing, scale, 1);
         }
 
         public void Hide()

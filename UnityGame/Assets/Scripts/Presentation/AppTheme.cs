@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace YanyiSandpan.Presentation
 {
-    // 非战斗页面共用已确认的浅绢与青玉风格，不改变工厂默认值和战斗布局。
+    // 非战斗页面共用新中式宣纸与松墨古铜器物风格，保持按钮无旧圆角sprite与颜色语义不变。
     public static class AppTheme
     {
         public static Image Box(UiFactory ui, Transform parent, string name, float x, float y,
@@ -34,9 +34,9 @@ namespace YanyiSandpan.Presentation
             Color background = color ?? BattlePalette.Jade;
             UiButton button = ui.Button(parent, value, x, y, width, height, action, background, fontSize, playSound);
             BattleTypography.Flat(button.Background);
-            ui.Border(button.Background, BattlePalette.Line, 1);
-            button.Label.color = background == BattlePalette.Jade || background == BattlePalette.Danger ?
-                BattlePalette.Silk : BattlePalette.Ink;
+            bool primary = background == BattlePalette.Jade || background == BattlePalette.Danger;
+            UiSkin.ButtonRim(ui, button, primary);
+            button.Label.color = primary ? BattlePalette.Silk : BattlePalette.Ink;
             return button;
         }
     }

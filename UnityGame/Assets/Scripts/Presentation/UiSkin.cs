@@ -1,0 +1,167 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace YanyiSandpan.Presentation
+{
+    // 器物感装饰辅助层：全部以非射线拦截子图层实现，不改变按钮本体 sprite 或颜色语义。
+    public static class UiSkin
+    {
+        private const string PaperGrainPath = "Game/UiSkin/paper_grain";
+        private const string MountainWashPath = "Game/UiSkin/cover_mountain_wash";
+        private const string SealSolidPath = "Game/UiSkin/stamp_seal_solid";
+        private const string ForbiddenFramePath = "Game/UiSkin/stamp_forbidden_frame";
+
+        public static void PageBackdrop(UiFactory ui, Transform parent, bool withMountains = false)
+        {
+            Image baseFill = ui.Box(parent, "宣纸底色", 0, 0, 1920, 1080, BattlePalette.Silk, false);
+            Sprite grain = ui.LoadSprite(PaperGrainPath);
+            if (grain != null)
+            {
+                Image texture = ui.Box(baseFill.transform, "宣纸肌理", 0, 0, 1920, 1080, Color.white, false);
+                texture.sprite = grain;
+                texture.preserveAspect = false;
+            }
+            if (withMountains)
+            {
+                Sprite mountains = ui.LoadSprite(MountainWashPath);
+                if (mountains != null)
+                {
+                    Image wash = ui.Box(baseFill.transform, "远山淡墨", 0, 0, 1920, 1080, new Color(1, 1, 1, .92f), false);
+                    wash.sprite = mountains;
+                    wash.preserveAspect = false;
+                }
+            }
+        }
+
+        public static void DoubleFrame(UiFactory ui, RectTransform target, Color? outer = null,
+            Color? inner = null, bool dropShadow = true, float inset = 5f)
+        {
+            if (target == null) return;
+            float w = target.sizeDelta.x;
+            float h = target.sizeDelta.y;
+            if (w <= 12 || h <= 12) return;
+
+            if (dropShadow && target.parent != null)
+            {
+                Image shadow = ui.Box(target.parent, target.name + "_投影",
+                    target.anchoredPosition.x + 2, -target.anchoredPosition.y + 3,
+                    w, h, BattlePalette.CardShadow, false);
+                shadow.transform.SetSiblingIndex(target.GetSiblingIndex());
+            }
+
+            Color outerColor = outer ?? BattlePalette.Copper;
+            Color innerColor = inner ?? BattlePalette.CopperInner;
+            DrawStretchBorder(ui, target, "外框", 0, 1.5f, outerColor);
+            if (w > inset * 2 + 8 && h > inset * 2 + 8)
+                DrawStretchBorder(ui, target, "内双线", inset, 1f, innerColor);
+        }
+
+        public static void ButtonRim(UiFactory ui, UiButton button, bool primary)
+        {
+            if (button == null || button.Rect == null) return;
+            float w = button.Rect.sizeDelta.x;
+            float h = button.Rect.sizeDelta.y;
+            if (w <= 12 || h <= 12) return;
+            if (primary)
+            {
+                DrawStretchBorder(ui, button.Rect, "古铜包边", 0, 2f, BattlePalette.CopperRim);
+                if (w > 16 && h > 16)
+                    DrawStretchBorder(ui, button.Rect, "内古铜线", 4, 1f,
+                        new Color(BattlePalette.Copper.r, BattlePalette.Copper.g, BattlePalette.Copper.b, .52f));
+            }
+            else
+            {
+                DrawStretchBorder(ui, button.Rect, "器物细边", 0, 1f, BattlePalette.Copper);
+                if (w > 10 && h > 10)
+                    StretchStrip(ui, button.Rect, "纸面高光", new Vector2(0, 1), new Vector2(1, 1),
+                        new Vector2(1, -2), new Vector2(-1, -1), new Color(1, 1, 1, .45f));
+            }
+        }
+
+        public static Image PortraitBox(UiFactory ui, Transform parent, string spritePath,
+            float x, float y, float w, float h)
+        {
+            Image frame = ui.Box(parent, "头像底框", x, y, w, h, BattlePalette.Mist, false);
+            DrawRectBorder(ui, frame.rectTransform, "头像古铜框", 0, 0, w, h, 1f, BattlePalette.Copper);
+            Image portrait = ui.Picture(frame.transform, spritePath, 2, 2, w - 4, h - 4);
+            portrait.gameObject.name = "精修头像";
+            return portrait;
+        }
+
+        public static Image SealBadge(UiFactory ui, Transform parent, string name, string glyph,
+            float x, float y, float w, float h, Color sealColor, int fontSize)
+        {
+            Image seal = ui.Box(parent, name, x, y, w, h, sealColor, false);
+            Sprite stamp = ui.LoadSprite(SealSolidPath);
+            if (stamp != null)
+            {
+                seal.sprite = stamp;
+                seal.preserveAspect = false;
+            }
+            Text text = ui.Label(seal.transform, glyph, 0, 0, w, h, fontSize, BattlePalette.Silk, TextAnchor.MiddleCenter);
+            BattleTypography.Display(text, fontSize);
+            return seal;
+        }
+
+        public static RectTransform ForbiddenStamp(UiFactory ui, Transform parent, float x, float y, float w, float h)
+        {
+            RectTransform holder = ui.Rect(parent, "禁选朱砂印", x, y, w, h);
+            holder.pivot = new Vector2(.5f, .5f);
+            holder.anchoredPosition = new Vector2(x + w * .5f, -(y + h * .5f));
+            holder.localRotation = Quaternion.Euler(0, 0, 12f);
+            Image frame = ui.Box(holder, "禁选印框", 0, 0, w, h,
+                new Color(BattlePalette.Danger.r, BattlePalette.Danger.g, BattlePalette.Danger.b, .92f), false);
+            Sprite sprite = ui.LoadSprite(ForbiddenFramePath);
+            if (sprite != null)
+            {
+                frame.sprite = sprite;
+                frame.preserveAspect = false;
+            }
+            else
+            {
+                frame.color = new Color(BattlePalette.Danger.r, BattlePalette.Danger.g, BattlePalette.Danger.b, .14f);
+                DrawRectBorder(ui, frame.rectTransform, "禁选边", 0, 0, w, h, 2f, BattlePalette.Danger);
+            }
+            Text label = ui.Label(frame.transform, "禁选", 0, 0, w, h, 24, BattlePalette.Danger, TextAnchor.MiddleCenter);
+            BattleTypography.Display(label, 24);
+            return holder;
+        }
+
+        public static void DrawStretchBorder(UiFactory ui, Transform parent, string prefix,
+            float inset, float thickness, Color color)
+        {
+            StretchStrip(ui, parent, prefix + "_上", new Vector2(0, 1), new Vector2(1, 1),
+                new Vector2(inset, -(inset + thickness)), new Vector2(-inset, -inset), color);
+            StretchStrip(ui, parent, prefix + "_下", new Vector2(0, 0), new Vector2(1, 0),
+                new Vector2(inset, inset), new Vector2(-inset, inset + thickness), color);
+            StretchStrip(ui, parent, prefix + "_左", new Vector2(0, 0), new Vector2(0, 1),
+                new Vector2(inset, inset + thickness), new Vector2(inset + thickness, -(inset + thickness)), color);
+            StretchStrip(ui, parent, prefix + "_右", new Vector2(1, 0), new Vector2(1, 1),
+                new Vector2(-(inset + thickness), inset + thickness), new Vector2(-inset, -(inset + thickness)), color);
+        }
+
+        private static void StretchStrip(UiFactory ui, Transform parent, string name,
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color color)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.SetParent(parent, false);
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+            Image image = go.GetComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+        }
+
+        public static void DrawRectBorder(UiFactory ui, Transform parent, string prefix,
+            float x, float y, float w, float h, float thickness, Color color)
+        {
+            ui.Box(parent, prefix + "_上", x, y, w, thickness, color, false);
+            ui.Box(parent, prefix + "_下", x, y + h - thickness, w, thickness, color, false);
+            ui.Box(parent, prefix + "_左", x, y + thickness, thickness, Mathf.Max(0, h - thickness * 2), color, false);
+            ui.Box(parent, prefix + "_右", x + w - thickness, y + thickness, thickness, Mathf.Max(0, h - thickness * 2), color, false);
+        }
+    }
+}

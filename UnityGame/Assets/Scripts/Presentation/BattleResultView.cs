@@ -21,11 +21,11 @@ namespace YanyiSandpan.Presentation
             shade.raycastTarget = true;
             Image shadow = AppTheme.Box(ui, overlay, "结算阴影", 490, 163, 960, 780, new Color(.01f, .045f, .03f, .4f));
             Image panel = AppTheme.Box(ui, overlay, "结算弹窗", 480, 150, 960, 780, BattlePalette.Silk);
-            ui.Border(panel, BattlePalette.Copper, 2);
+            UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
             RectTransform content = panel.rectTransform;
 
-            Image stamp = AppTheme.Box(ui, content, "结算印章", 48, 39, 62, 66, won ? BattlePalette.Jade : BattlePalette.Danger);
-            AppTheme.Label(ui, stamp.transform, won ? "捷" : "失", 0, 0, 62, 66, 36, BattlePalette.Silk, TextAnchor.MiddleCenter);
+            UiSkin.SealBadge(ui, content, "结算印章", won ? "捷" : "失", 48, 39, 62, 66,
+                won ? BattlePalette.FactionShu : BattlePalette.Danger, 36);
             NamedLabel(ui, content, "结算标题", won ? "守关大捷" : "此局失守", 135, 30, 690, 75,
                 48, won ? BattlePalette.Jade : BattlePalette.Ink, TextAnchor.MiddleCenter);
             string result = won ? "全部波次结束，城防仍存。" : GetDefeatReason(session);

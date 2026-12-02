@@ -202,4 +202,15 @@ public static class YanyiBuild
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         BuildAndCheck("Builds/MapTopology-20261126/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
     }
+
+    public static void BuildWindowsUiRedesign()
+    {
+        VerifyProject();
+        var database = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-topology").text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        Directory.CreateDirectory("Builds/UiRedesign-20261201/Windows");
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck("Builds/UiRedesign-20261201/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
+    }
 }

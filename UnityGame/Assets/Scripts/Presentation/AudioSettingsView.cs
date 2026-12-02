@@ -14,7 +14,7 @@ namespace YanyiSandpan.Presentation
                 new Color(.02f, .09f, .07f, .62f), false);
             shade.raycastTarget = true;
             Image panel = AppTheme.Box(ui, root, "声音设置内容", 480, 220, 960, 640, BattlePalette.Silk);
-            ui.Border(panel, BattlePalette.Copper, 1);
+            UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
             AppTheme.Title(ui, panel.transform, "声音设置", 55, 28, 850, 70, 44, BattlePalette.Ink);
             AddRow(ui, panel.transform, "音乐", 145,
                 () => GameAudio.MusicEnabled, value => GameAudio.MusicEnabled = value,

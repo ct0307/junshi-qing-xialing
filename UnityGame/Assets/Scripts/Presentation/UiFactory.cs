@@ -122,15 +122,36 @@ namespace YanyiSandpan.Presentation
             if (string.IsNullOrEmpty(path)) return null;
             Sprite sprite;
             if (sprites.TryGetValue(path, out sprite)) return sprite;
-            sprite = Resources.Load<Sprite>(path);
-            if (sprite == null)
-            {
-                Texture2D texture = Resources.Load<Texture2D>(path);
-                if (texture != null) sprite = Sprite.Create(texture,
-                    new Rect(0, 0, texture.width, texture.height), new Vector2(.5f, .5f), 100);
-            }
+            string refined = ResolveRefinedPath(path);
+            if (refined != null) sprite = LoadRawSprite(refined);
+            if (sprite == null) sprite = LoadRawSprite(path);
+            if (sprite == null && path.StartsWith("Game/PortraitsRefined/"))
+                sprite = LoadRawSprite("Game/Portraits/" + path.Substring("Game/PortraitsRefined/".Length));
             sprites[path] = sprite;
             return sprite;
+        }
+
+        private static string ResolveRefinedPath(string path)
+        {
+            if (path.StartsWith("Game/Characters/"))
+                return "Game/CharactersRefined/" + path.Substring("Game/Characters/".Length);
+            if (path.StartsWith("Game/Enemies/"))
+                return "Game/EnemiesRefined/" + path.Substring("Game/Enemies/".Length);
+            if (path.StartsWith("Game/Bosses/"))
+                return "Game/BossesRefined/" + path.Substring("Game/Bosses/".Length);
+            if (path.StartsWith("Game/Portraits/"))
+                return "Game/PortraitsRefined/" + path.Substring("Game/Portraits/".Length);
+            return null;
+        }
+
+        private static Sprite LoadRawSprite(string path)
+        {
+            Sprite sprite = Resources.Load<Sprite>(path);
+            if (sprite != null) return sprite;
+            Texture2D texture = Resources.Load<Texture2D>(path);
+            if (texture != null)
+                return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(.5f, .5f), 100);
+            return null;
         }
 
         public void Border(Image image, Color color, float thickness = 2)
@@ -162,7 +183,7 @@ namespace YanyiSandpan.Presentation
             line.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
         }
 
-        public static string PortraitPath(string id) { return "Game/Portraits/" + id; }
+        public static string PortraitPath(string id) { return "Game/PortraitsRefined/" + id; }
 
         private static Sprite MakeShape(bool circle, bool hollow)
         {
