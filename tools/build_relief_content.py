@@ -12,7 +12,8 @@ GAME_DIR = ROOT / "UnityGame/Assets/Resources/Game"
 TOPOLOGY_DB = GAME_DIR / "database-topology.json"
 RELIEF_DB = GAME_DIR / "database-relief.json"
 SKIN_DIR = GAME_DIR / "UiSkin"
-FONT_PATH = GAME_DIR / "Fonts/Chinese.ttf"
+FONT_PATH = GAME_DIR / "Fonts/ChineseDisplay.otf"
+FALLBACK_FONT_PATH = GAME_DIR / "Fonts/Chinese.otf"
 VERSION = "relief-20261202-v1"
 
 # 方案 3.2：杂兵血量降 40~50%、盾兵降 ~35%，赏金随成批总兵力同比下调以保持总赏金守恒（±5%）；精锐/军医/Boss 保持不变。
@@ -190,7 +191,10 @@ def build_database() -> dict:
 
 def generate_stratagem_assets() -> None:
     SKIN_DIR.mkdir(parents=True, exist_ok=True)
-    font = ImageFont.truetype(str(FONT_PATH), 132) if FONT_PATH.exists() else ImageFont.load_default()
+    font_file = FONT_PATH if FONT_PATH.exists() else FALLBACK_FONT_PATH
+    if not font_file.exists():
+        raise FileNotFoundError(f"找不到中文字体文件: {FONT_PATH} / {FALLBACK_FONT_PATH}")
+    font = ImageFont.truetype(str(font_file), 136)
 
     # 1. 朱红“令”字印章（256x256 透明底）
     seal = Image.new("RGBA", (256, 256), (0, 0, 0, 0))

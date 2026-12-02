@@ -149,9 +149,9 @@ namespace YanyiSandpan.Presentation
             {
                 ui.Box(root, "上方信息栏", 0, 0, 1920, 84, new Color(BattlePalette.Silk.r, BattlePalette.Silk.g, BattlePalette.Silk.b, .96f), false);
                 ui.Box(root, "军饷分隔", 384, 14, 1, 54, BattlePalette.Line, false);
-                ui.Box(root, "城防分隔", 564, 14, 1, 54, BattlePalette.Line, false);
-                ui.Box(root, "用时分隔", 790, 14, 1, 54, BattlePalette.Line, false);
-                ui.Box(root, "波次分隔", 938, 14, 1, 54, BattlePalette.Line, false);
+                ui.Box(root, "城防分隔", 582, 14, 1, 54, BattlePalette.Line, false);
+                ui.Box(root, "用时分隔", 774, 14, 1, 54, BattlePalette.Line, false);
+                ui.Box(root, "波次分隔", 908, 14, 1, 54, BattlePalette.Line, false);
                 UiButton backButton = ui.Button(root, "‹ 返回", 16, 9, 104, 66, () =>
                 {
                     if (game == null) return;
@@ -169,26 +169,26 @@ namespace YanyiSandpan.Presentation
                 if (levelTitle.preferredWidth > 164) BattleTypography.Display(levelTitle, 22);
                 phaseText = ui.Label(root, "布阵中", 302, 18, 76, 46, 18, BattlePalette.Jade);
                 phaseText.gameObject.name = "战斗阶段";
-                ui.Label(root, "军饷", 392, 14, 46, 54, 19, BattlePalette.Muted);
-                goldText = ui.Label(root, "", 442, 10, 86, 40, 28, BattlePalette.Ink);
+                ui.Label(root, "军饷", 390, 14, 40, 54, 18, BattlePalette.Muted);
+                goldText = ui.Label(root, "", 432, 14, 68, 54, 26, BattlePalette.Ink);
                 goldText.gameObject.name = "军饷数值";
                 goldText.fontStyle = FontStyle.Bold;
-                incomeText = ui.Label(root, "", 442, 48, 116, 24, 15, BattlePalette.Muted);
+                incomeText = ui.Label(root, "", 502, 18, 74, 46, 15, BattlePalette.Muted);
                 incomeText.gameObject.name = "军饷实秒收入";
-                ui.Label(root, "城防", 572, 14, 46, 54, 19, BattlePalette.Muted);
-                castleText = ui.Label(root, "", 622, 12, 104, 46, 24, BattlePalette.Ink);
+                ui.Label(root, "城防", 588, 14, 40, 54, 18, BattlePalette.Muted);
+                castleText = ui.Label(root, "", 630, 12, 88, 46, 23, BattlePalette.Ink);
                 castleText.gameObject.name = "城防数值";
-                castleStateText = ui.Label(root, "", 730, 14, 54, 26, 16, BattlePalette.Danger);
+                castleStateText = ui.Label(root, "", 722, 14, 46, 24, 15, BattlePalette.Danger);
                 castleStateText.gameObject.name = "城防状态";
-                ui.Box(root, "城防槽", 622, 62, 104, 4, BattlePalette.Line, false);
-                castleFill = ui.Box(root, "城防", 622, 62, 104, 4, BattlePalette.FactionShu, false);
-                lossText = ui.Label(root, "", 730, 40, 54, 30, 20, BattlePalette.Danger);
+                ui.Box(root, "城防槽", 630, 62, 88, 4, BattlePalette.Line, false);
+                castleFill = ui.Box(root, "城防", 630, 62, 88, 4, BattlePalette.FactionShu, false);
+                lossText = ui.Label(root, "", 722, 42, 46, 26, 19, BattlePalette.Danger);
                 lossText.gameObject.name = "城防损失";
-                ui.Label(root, "用时", 798, 14, 46, 54, 19, BattlePalette.Muted);
-                elapsedText = ui.Label(root, "00:00", 848, 14, 84, 54, 26, BattlePalette.Ink);
+                ui.Label(root, "用时", 780, 14, 40, 54, 18, BattlePalette.Muted);
+                elapsedText = ui.Label(root, "00:00", 822, 14, 80, 54, 24, BattlePalette.Ink);
                 elapsedText.fontStyle = FontStyle.Bold;
                 elapsedText.gameObject.name = "实际用时";
-                waveText = ui.Label(root, "", 946, 14, 110, 54, 21, BattlePalette.Ink);
+                waveText = ui.Label(root, "", 914, 14, 104, 54, 20, BattlePalette.Ink);
                 waveText.gameObject.name = "波次进度";
                 intel = new BattleIntelView(ui, root, database, level, true);
                 UiButton rules = ui.Button(root, "规则", 1466, 9, 72, 66, ShowBattleRules, BattlePalette.Card, 22);
@@ -702,7 +702,7 @@ namespace YanyiSandpan.Presentation
             castleStateText.text = lowCastle ? "低城防" : "";
             castleText.color = lowCastle || Session.CastleHealth == 0 ? BattlePalette.Danger : BattlePalette.Ink;
             castleFill.color = lowCastle ? BattlePalette.Danger : BattlePalette.Jade;
-            UiFactory.FillWidth(castleFill.rectTransform, 128 * Mathf.Clamp01((float)Session.CastleHealth / Mathf.Max(1, level.CastleMaxHealth)));
+            UiFactory.FillWidth(castleFill.rectTransform, (reliefMode ? 88 : 128) * Mathf.Clamp01((float)Session.CastleHealth / Mathf.Max(1, level.CastleMaxHealth)));
             elapsedText.text = BattleResultView.FormatTime(Session.RaceElapsedSeconds);
             if (Session.Time >= lossUntil) lossText.text = "";
             waveText.text = "第" + Session.CurrentWave + " / " + Session.TotalWaves + "波";

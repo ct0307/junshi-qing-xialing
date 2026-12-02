@@ -114,6 +114,16 @@ public static class YanyiBuild
     public static void BuildAndroidSensation()
     { BuildAndroidTo("Builds/Sensation-20261119/Android"); }
 
+    public static void BuildAndroidRelief()
+    {
+        var reliefAsset = Resources.Load<TextAsset>("Game/database-relief");
+        if (reliefAsset == null) throw new InvalidOperationException("未找到 Game/database-relief.json");
+        var reliefDb = JsonUtility.FromJson<GameDatabase>(reliefAsset.text);
+        var errors = CatalogValidator.Validate(reliefDb);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        BuildAndroidTo("Builds/Relief-20261202/Android");
+    }
+
     private static void BuildAndroidTo(string output)
     {
         VerifyProject();
@@ -212,5 +222,18 @@ public static class YanyiBuild
         Directory.CreateDirectory("Builds/UiRedesign-20261201/Windows");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         BuildAndCheck("Builds/UiRedesign-20261201/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildWindowsRelief()
+    {
+        VerifyProject();
+        var reliefAsset = Resources.Load<TextAsset>("Game/database-relief");
+        if (reliefAsset == null) throw new InvalidOperationException("未找到 Game/database-relief.json");
+        var database = JsonUtility.FromJson<GameDatabase>(reliefAsset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        Directory.CreateDirectory("Builds/Relief-20261202/Windows");
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck("Builds/Relief-20261202/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
     }
 }

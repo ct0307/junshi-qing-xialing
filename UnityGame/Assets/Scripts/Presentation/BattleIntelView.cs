@@ -43,19 +43,19 @@ namespace YanyiSandpan.Presentation
             database = db;
             this.level = level;
             this.compactInline = compactInline;
-            bossBarWidth = compactInline ? 156f : 456f;
+            bossBarWidth = compactInline ? 168f : 456f;
             RectTransform root = compactInline
-                ? ui.Rect(parent, "战况情报", 1064, 12, 392, 60)
+                ? ui.Rect(parent, "战况情报", 1024, 12, 432, 60)
                 : ui.Rect(parent, "战况情报", 198, 92, 1698, 52);
-            title = ui.Label(root, "", 0, compactInline ? 6 : 0, compactInline ? 230 : 330, 42, compactInline ? 20 : 23, BattlePalette.Ink);
+            title = ui.Label(root, "", 0, compactInline ? 6 : 0, compactInline ? 258 : 330, 42, compactInline ? 20 : 23, BattlePalette.Ink);
             title.gameObject.name = "战况标题";
-            count = ui.Label(root, "", compactInline ? 236 : 1242, compactInline ? 6 : 0, compactInline ? 156 : 456, 42, compactInline ? 21 : 24, BattlePalette.Jade, TextAnchor.MiddleRight);
+            count = ui.Label(root, "", compactInline ? 264 : 1242, compactInline ? 6 : 0, compactInline ? 168 : 456, 42, compactInline ? 21 : 24, BattlePalette.Jade, TextAnchor.MiddleRight);
             count.gameObject.name = "战况计数";
             summary = ui.Label(root, "", 354, 0, 862, 42, 21, BattlePalette.Muted);
             summary.gameObject.name = "战况摘要";
             if (compactInline) summary.gameObject.SetActive(false);
-            bossTrack = ui.Box(root, "敌将生命槽", compactInline ? 236 : 1242, compactInline ? 52 : 46, bossBarWidth, 4, BattlePalette.Line, false);
-            bossFill = ui.Box(root, "敌将生命", compactInline ? 236 : 1242, compactInline ? 52 : 46, bossBarWidth, 4, BattlePalette.Danger, false);
+            bossTrack = ui.Box(root, "敌将生命槽", compactInline ? 264 : 1242, compactInline ? 54 : 46, bossBarWidth, 4, BattlePalette.Line, false);
+            bossFill = ui.Box(root, "敌将生命", compactInline ? 264 : 1242, compactInline ? 54 : 46, bossBarWidth, 4, BattlePalette.Danger, false);
             bossTrack.gameObject.SetActive(false);
             bossFill.gameObject.SetActive(false);
         }
