@@ -48,6 +48,7 @@ namespace YanyiSandpan.Domain
         }
         private float FactionMultiplier(FactionCastContext context, FactionDamageKind kind, EnemyUnit target)
         {
+            if (FactionComboEnabled) return 1f;
             return context == null ? 1 : FactionRules.GetMultiplier(context.Faction, context.Tier, kind, target != null && FactionRules.IsStrongTarget(target.Definition), context.Isolated);
         }
         private void Stamp(BattleEvent item, HeroUnit hero, FactionCastContext context, FactionDamageKind kind, EnemyUnit target)

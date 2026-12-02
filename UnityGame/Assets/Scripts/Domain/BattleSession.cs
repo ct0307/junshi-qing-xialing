@@ -253,6 +253,7 @@ namespace YanyiSandpan.Domain
             AdvanceEnemies(delta);
             if (State != BattleState.Running) return;
             AdvanceCombat(delta);
+            AdvanceFactionCombos();
             AdvanceStratagemAim(delta);
             bool earlyPacing = level.WavePacing != null && level.WavePacing.Enabled && CurrentWave < TotalWaves;
             bool canEndWaveEarly = earlyPacing && Enemies.Count <= level.WavePacing.EarlyCountdownThreshold && !HasLivingBoss();

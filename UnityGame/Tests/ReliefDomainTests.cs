@@ -203,6 +203,72 @@ internal static class ReliefDomainTests
             Require(!session.StratagemAiming && session.StratagemCastCount == 1, "3秒超时应自动释放滚石");
         });
 
+        Run("启用阵营合击后取消百分比增伤并按2/4人站位自动触发四阵营合击", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("huangjin");
+            lv.FactionCombo = new FactionComboDefinition {
+                Enabled = true, ProximityDistance = 300f, TwoHeroCooldown = 8f, FourHeroCooldown = 5f, TwoHeroScale = 1f, FourHeroScale = 1.6f
+            };
+            lv.Waves = new List<WaveDefinition> {
+                new WaveDefinition { Name = "合击测试", StartDelay = 0f, Groups = new List<SpawnGroup> {
+                    new SpawnGroup { EnemyId = "shield", RouteId = lv.Routes[0].Id, Count = 10, Interval = 0.2f, Delay = 0f, HealthScale = 5f, SpeedScale = 0.3f }
+                }}
+            };
+            var roster = new List<string> { "guan_yu", "zhang_fei", "zhao_yun", "huang_zhong" };
+            var session = new BattleSession(db, lv, roster, true);
+            SlotDefinition s1 = lv.Slots[0];
+            SlotDefinition s2 = lv.Slots.Find(s => s.Id != s1.Id &&
+                Point2.Distance(s.Position, s1.Position) <= 300f &&
+                DeploymentRules.Distance(s.Position, s1.Position, lv.Deployment.ProjectionY) >= lv.Deployment.UnitSeparation);
+            Require(s2 != null, "黄巾应存在相距<=300的合法双人阵位");
+            Require(session.TryRecruit("guan_yu", s1.Id) == null, "招募关羽失败");
+            Require(session.TryRecruit("zhang_fei", s2.Id) == null, "招募张飞失败");
+            Require(session.GetFactionComboTier("shu") == 2, "蜀应达到2人合击档");
+
+            SlotDefinition s3 = lv.Slots.Find(s => s.Id != s1.Id && s.Id != s2.Id &&
+                DeploymentRules.IsAvailable(lv, s.Position, session.Heroes, -1) &&
+                Point2.Distance(s.Position, s1.Position) <= 300f);
+            if (s3 != null)
+            {
+                List<Point2> links;
+                int previewTier = session.PreviewFactionCombo(db.FindHero("zhao_yun"), s3.Position, -1, out links);
+                Require(previewTier == 2 && links.Count >= 1, "预览应提示连线数>=1");
+            }
+
+            session.Start();
+            int comboCount = 0;
+            int factionHitCount = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                session.Tick(0.25f);
+                foreach (BattleEvent e in session.DrainEvents())
+                {
+                    if (e.Kind == "faction_combo") comboCount++;
+                    if (e.Kind == "faction_hit") factionHitCount++;
+                }
+            }
+            Require(factionHitCount == 0, "启用合击后不得再触发旧百分比增伤 faction_hit");
+            Require(comboCount >= 1, "8秒合击周期内应触发蜀桃园合击，实际=" + comboCount);
+        });
+
+        Run("群雄合击严格遵守>=220孤阵条件", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("huangjin");
+            lv.FactionCombo = new FactionComboDefinition {
+                Enabled = true, ProximityDistance = 300f, TwoHeroCooldown = 8f, FourHeroCooldown = 5f, TwoHeroScale = 1f, FourHeroScale = 1.6f
+            };
+            var session = new BattleSession(db, lv, new List<string> { "lv_bu", "diao_chan" }, true);
+            SlotDefinition s1 = lv.Slots[0];
+            SlotDefinition farSlot = lv.Slots.Find(s => Point2.Distance(s.Position, s1.Position) >= 240f);
+            SlotDefinition nearSlot = lv.Slots.Find(s => s.Id != s1.Id && Point2.Distance(s.Position, s1.Position) < 210f &&
+                DeploymentRules.Distance(s.Position, s1.Position, lv.Deployment.ProjectionY) >= lv.Deployment.UnitSeparation);
+            Require(farSlot != null && nearSlot != null, "需要远近对照阵位");
+            List<Point2> links;
+            session.TryRecruit("lv_bu", s1.Id);
+            Require(session.PreviewFactionCombo(db.FindHero("diao_chan"), nearSlot.Position, -1, out links) == 0, "过近不应激活群孤阵合击");
+            Require(session.PreviewFactionCombo(db.FindHero("diao_chan"), farSlot.Position, -1, out links) == 2, "距离>=220应激活群2人合击");
+        });
+
         Console.WriteLine("Relief领域测试：通过 {0}，失败 {1}", passed, failed);
         return failed == 0 ? 0 : 1;
     }
