@@ -100,6 +100,34 @@ internal static class ReliefMetricsTests
                text.StartsWith("轻骑先锋", StringComparison.Ordinal);
     }
 
+    private static int MaxClusterCount(List<EnemyUnit> enemies, float radius)
+    {
+        int best = 0;
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            if (enemies[i].Health <= 0) continue;
+            int count = 0;
+            Point2 center = enemies[i].Position;
+            for (int j = 0; j < enemies.Count; j++)
+                if (enemies[j].Health > 0 && Point2.Distance(center, enemies[j].Position) <= radius) count++;
+            if (count > best) best = count;
+        }
+        return best;
+    }
+
+    private static bool ShouldAutoCastStratagem(BattleSession battle)
+    {
+        if (battle.State != BattleState.Running || !battle.StratagemReady) return false;
+        int alive = battle.Enemies.Count;
+        if (alive >= 15) return true;
+        if (MaxClusterCount(battle.Enemies, 180f) >= 15) return true;
+        bool hasBoss = battle.Enemies.Exists(e => e.Definition.IsBoss);
+        if (hasBoss && alive >= 8) return true;
+        bool finalWaveSpawnsDone = battle.CurrentWave == battle.TotalWaves && battle.RemainingEnemies == alive;
+        if (finalWaveSpawnsDone && alive >= 8) return true;
+        return false;
+    }
+
     private static LevelMetrics SimulateLevel(GameDatabase db, LevelDefinition level, int speed)
     {
         var roster = new List<string>(level.RecommendedRoster);
@@ -164,6 +192,7 @@ internal static class ReliefMetricsTests
             if (battle.Enemies.Count == 0 && battle.State == BattleState.Running) emptySteps++;
             if (battle.Enemies.Count > peakAlive) peakAlive = battle.Enemies.Count;
             if (midLateStart < 0 && battle.CurrentWave >= Math.Min(4, battle.TotalWaves)) midLateStart = battle.RaceElapsedSeconds;
+            if (ShouldAutoCastStratagem(battle)) battle.TryCastStratagem(battle.FindDensestEnemyPosition());
 
             foreach (BattleEvent e in battle.DrainEvents())
             {
@@ -270,10 +299,11 @@ internal static class ReliefMetricsTests
                 LevelMetrics m = SimulateLevel(db, level, speed);
                 list.Add(m);
                 Console.WriteLine(
-                    "{0} {1}x | {2} | {3:F1}s | 空窗={4:P1} | 峰值={5} | 中后段={6:F2}/s | 杂兵击倒受击={7:F2} | 续时连破段={8}(升档={9},最大={10},旧={11}) | 赏金={12} | 城防={13} | 漏={14} | 账本={15}",
+                    "{0} {1}x | {2} | {3:F1}s | 空窗={4:P1} | 峰值={5} | 中后段={6:F2}/s | 杂兵击倒受击={7:F2} | 续时连破段={8}(升档={9},最大={10},旧={11}) | 下令={12}(均破={13:F1}) | 合击={14} | 赏金={15} | 城防={16} | 漏={17} | 资格={18} | 账本={19}",
                     m.LevelId, m.Speed, m.State, m.DurationSeconds, m.EmptyFieldRatio, m.PeakAliveEnemies,
                     m.MidLateKillsPerSecond, m.AvgHitsPerFodderKill, m.RollingComboBursts, m.RollingTierCrossings,
-                    m.MaxRollingCombo, m.FixedComboEvents, m.TotalKillGold, m.CastleHealth, m.LeakedCount, m.GoldLedgerValid);
+                    m.MaxRollingCombo, m.FixedComboEvents, m.StratagemCasts, m.AvgKillsPerStratagem, m.ComboTriggers,
+                    m.TotalKillGold, m.CastleHealth, m.LeakedCount, m.Eligible, m.GoldLedgerValid);
                 if (!m.GoldLedgerValid)
                 {
                     Console.Error.WriteLine("经济账本校验失败: " + m.LevelId + " " + m.Speed + "x");
