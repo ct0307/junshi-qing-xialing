@@ -7,6 +7,7 @@ namespace YanyiSandpan.Domain
     {
         private static readonly HashSet<string> HeroSkills = new HashSet<string>(new[] { "focus", "sniper", "duelist", "twin", "cleave", "pierce", "fire", "spread_fire", "rain", "mark", "stun", "slow", "knockback", "chain", "ambush", "buff", "vulnerable", "link", "assist", "disrupt", "execute", "splash", "adaptive", "heal", "supply" });
         private static readonly HashSet<string> EnemySkills = new HashSet<string>(new[] { "normal", "shield", "runner", "armored", "healer", "charge", "summon", "guard", "rage", "disrupt" });
+        private static readonly HashSet<string> StratagemIds = new HashSet<string>(new[] { "rolling_stone", "arrow_volley", "wuchao_fire", "east_wind", "eight_trigrams" });
         public static List<string> Validate(GameDatabase database)
         {
             List<string> errors = new List<string>();
@@ -85,6 +86,23 @@ namespace YanyiSandpan.Domain
                 }
                 if (recommended.Count > 10) errors.Add("推荐阵容超过10人：" + level.Id);
                 if (level.Routes.Count == 0 || level.Slots.Count == 0) errors.Add("关卡缺少路线或阵位：" + level.Id);
+                if (level.WavePacing != null && level.WavePacing.Enabled)
+                {
+                    if (level.WavePacing.EarlyCountdownThreshold < 0 || !Positive(level.WavePacing.CountdownSeconds))
+                        errors.Add("波次提前衔接参数无效：" + level.Id);
+                }
+                if (level.Stratagem != null && level.Stratagem.Enabled)
+                {
+                    if (string.IsNullOrEmpty(level.Stratagem.Id) || !StratagemIds.Contains(level.Stratagem.Id) ||
+                        level.Stratagem.MaxCharge <= 0 || !Positive(level.Stratagem.AutoDelaySeconds) ||
+                        !Positive(level.Stratagem.AimSlowScale) || level.Stratagem.AimSlowScale > 1f)
+                        errors.Add("计策配置无效：" + level.Id);
+                }
+                if (level.FactionCombo != null && level.FactionCombo.Enabled)
+                {
+                    if (!Positive(level.FactionCombo.ProximityDistance) || !Positive(level.FactionCombo.TwoHeroCooldown) || !Positive(level.FactionCombo.FourHeroCooldown))
+                        errors.Add("阵营合击配置无效：" + level.Id);
+                }
             }
             if (database.Heroes.Count == 0 || database.Enemies.Count == 0 || database.Levels.Count == 0) errors.Add("目录内容不能为空");
             return errors;

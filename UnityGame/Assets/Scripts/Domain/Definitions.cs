@@ -107,6 +107,52 @@ namespace YanyiSandpan.Domain
     }
 
     [Serializable]
+    public class WavePacingDefinition
+    {
+        public bool Enabled;
+        public int EarlyCountdownThreshold = 3;
+        public float CountdownSeconds = 3.5f;
+    }
+
+    [Serializable]
+    public class StratagemDefinition
+    {
+        public bool Enabled;
+        public string Id;
+        public string Name;
+        public string Description;
+        public int MaxCharge = 100;
+        public int ChargePerFodder = 2;
+        public int ChargePerShield = 3;
+        public int ChargePerElite = 5;
+        public int ChargeBossTenPercent = 5;
+        public float FinalWaveChargeMultiplier = 1f;
+        public float AutoDelaySeconds = 3f;
+        public float AimSlowScale = 0.3f;
+        public float Radius = 180f;
+        public float SegmentLength = 340f;
+        public float SegmentWidth = 90f;
+        public float DurationSeconds = 0f;
+        public float EliteCurrentHealthRatio = 0.6f;
+        public float BossMaxHealthRatio = 0.08f;
+        public float BossStunSeconds = 1f;
+        public float AreaStunSeconds = 0f;
+        public float AreaTotalDamage = 0f;
+        public float AreaDamagePerSecond = 0f;
+    }
+
+    [Serializable]
+    public class FactionComboDefinition
+    {
+        public bool Enabled;
+        public float ProximityDistance = 300f;
+        public float TwoHeroCooldown = 8f;
+        public float FourHeroCooldown = 5f;
+        public float TwoHeroScale = 1f;
+        public float FourHeroScale = 1.6f;
+    }
+
+    [Serializable]
     public class LevelDefinition
     {
         public string Id;
@@ -114,6 +160,12 @@ namespace YanyiSandpan.Domain
         public string CombatRuleVersion;
         // 为空时沿用旧固定阵位；网格编号在本地图版本内稳定。
         public DeploymentDefinition Deployment;
+        // 启用后按余敌阈值提前倒计时下一波；空值或 Enabled=false 时沿用清波等待。
+        public WavePacingDefinition WavePacing;
+        // 启用后解锁“军师下令”计策与纯 C# 充能/释放规则。
+        public StratagemDefinition Stratagem;
+        // 启用后取消百分比军势增伤，改为自动联合出手“阵营合击”。
+        public FactionComboDefinition FactionCombo;
         public string Name;
         public string Subtitle;
         public string Story;
