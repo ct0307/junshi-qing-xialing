@@ -55,6 +55,23 @@ internal static class FeedbackStateTests
             Equal(false, Value<bool>(Observe(tracker, Kill(1, .5f)), "Accepted"));
             Equal(true, Value<bool>(Observe(tracker, Kill(1, 1)), "Accepted"));
         });
+        Run("续时模式每次击退续时1秒并按5/15/30/50升档且断连可结算", delegate {
+            Type type = typeof(BattleEvent).Assembly.GetType("YanyiSandpan.Presentation.BattleFeedbackState");
+            MethodInfo factory = type.GetMethod("CreateRelief");
+            Require(factory != null, "缺少 CreateRelief 工厂方法");
+            object tracker = factory.Invoke(null, null);
+            for (int id = 1; id <= 15; id++)
+            {
+                object r = Observe(tracker, Kill(id, id * 0.8f));
+                Equal(id, Value<int>(r, "Count"));
+                Equal(id >= 50 ? 4 : id >= 30 ? 3 : id >= 15 ? 2 : id >= 5 ? 1 : 0, Value<int>(r, "Tier"));
+            }
+            MethodInfo flush = type.GetMethod("FlushExpired");
+            Require(flush != null, "缺少 FlushExpired 方法");
+            Equal(0, (int)flush.Invoke(tracker, new object[] { 12.5f }));
+            Equal(15, (int)flush.Invoke(tracker, new object[] { 13.5f }));
+            Equal(0, (int)flush.Invoke(tracker, new object[] { 14.0f }));
+        });
         Console.WriteLine("反馈状态测试：通过{0}，失败{1}", passed, failed);
         return failed == 0 ? 0 : 1;
     }
@@ -74,5 +91,6 @@ internal static class FeedbackStateTests
     private static object Observe(object tracker, BattleEvent item) { return tracker.GetType().GetMethod("Observe").Invoke(tracker, new object[] { item }); }
     private static T Value<T>(object item, string name) { return (T)item.GetType().GetField(name).GetValue(item); }
     private static void Equal<T>(T expected, T actual) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception("预期" + expected + "，实际" + actual); }
+    private static void Require(bool cond, string msg) { if (!cond) throw new Exception(msg); }
     private static void Run(string name, Action test) { try { test(); passed++; Console.WriteLine("通过：" + name); } catch (Exception error) { failed++; Console.WriteLine("失败：" + name + "：" + (error.InnerException ?? error).Message); } }
 }

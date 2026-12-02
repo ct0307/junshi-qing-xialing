@@ -9,14 +9,31 @@ namespace YanyiSandpan.Presentation
     {
         private readonly HashSet<int> defeated = new HashSet<int>();
         private readonly float window;
+        private readonly bool rolling;
+        private readonly int[] thresholds;
         private float until, lastAt = -1;
         private int count, windowId;
+        private bool expiredReported;
         private Point2 sum;
 
-        public BattleFeedbackState(float window)
+        public Point2 LastCenter
+        {
+            get { return count > 0 ? new Point2(sum.X / count, sum.Y / count) : sum; }
+        }
+
+        public BattleFeedbackState(float window) : this(window, false, new[] { 3, 6, 10 }) { }
+
+        private BattleFeedbackState(float window, bool rolling, int[] thresholds)
         {
             if (float.IsNaN(window) || float.IsInfinity(window) || window <= 0) throw new ArgumentOutOfRangeException("window");
             this.window = window;
+            this.rolling = rolling;
+            this.thresholds = thresholds;
+        }
+
+        public static BattleFeedbackState CreateRelief()
+        {
+            return new BattleFeedbackState(1.0f, true, new[] { 5, 15, 30, 50 });
         }
 
         public BattleFeedbackResult Observe(BattleEvent item)
@@ -28,6 +45,11 @@ namespace YanyiSandpan.Presentation
             {
                 count = 0; sum = new Point2(); until = item.OccurredAt + window; windowId++;
             }
+            else if (rolling)
+            {
+                until = item.OccurredAt + window;
+            }
+            expiredReported = false;
             int previousTier = Tier(count);
             count++; lastAt = item.OccurredAt;
             sum.X += item.Position.X; sum.Y += item.Position.Y;
@@ -37,11 +59,27 @@ namespace YanyiSandpan.Presentation
             };
         }
 
-        private static int Tier(int value) { return value >= 10 ? 3 : value >= 6 ? 2 : value >= 3 ? 1 : 0; }
+        public int FlushExpired(float currentTime)
+        {
+            if (float.IsNaN(currentTime) || float.IsInfinity(currentTime) || count == 0 || expiredReported || currentTime < until)
+                return 0;
+            int endedCount = count;
+            sum = new Point2(sum.X / count, sum.Y / count);
+            count = 0;
+            expiredReported = true;
+            return endedCount;
+        }
+
+        private int Tier(int value)
+        {
+            for (int i = thresholds.Length - 1; i >= 0; i--)
+                if (value >= thresholds[i]) return i + 1;
+            return 0;
+        }
 
         public void Clear()
         {
-            defeated.Clear(); until = 0; lastAt = -1; count = windowId = 0; sum = new Point2();
+            defeated.Clear(); until = 0; lastAt = -1; count = windowId = 0; expiredReported = false; sum = new Point2();
         }
     }
 
