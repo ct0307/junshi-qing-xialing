@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+
+namespace YanyiSandpan.Domain
+{
+    public sealed partial class BattleSession
+    {
+        public bool StratagemEnabled { get { return level.Stratagem != null && level.Stratagem.Enabled; } }
+        public int StratagemCharge { get; private set; }
+        public int StratagemMaxCharge { get { return StratagemEnabled ? level.Stratagem.MaxCharge : 0; } }
+        public bool StratagemReady { get { return StratagemEnabled && StratagemCharge >= StratagemMaxCharge; } }
+        public bool StratagemAiming { get; private set; }
+        public float StratagemAimRemaining { get; private set; }
+        public int StratagemCastCount { get; private set; }
+        public int StratagemTotalKills { get; private set; }
+        private bool suppressingStratagemCharge;
+
+        public string TryArmStratagem()
+        {
+            if (!StratagemEnabled) return "本关未启用军师下令";
+            if (State != BattleState.Running) return "仅交战期间可以下令";
+            if (!StratagemReady) return "军令尚未蓄满";
+            if (StratagemAiming) return null;
+            StratagemAiming = true;
+            StratagemAimRemaining = level.Stratagem.AutoDelaySeconds;
+            Emit("stratagem_armed", level.Stratagem.Id, new Point2(), new Point2(), StratagemAimRemaining, "选择军令落点");
+            return null;
+        }
+
+        public void CancelStratagemAim()
+        {
+            if (!StratagemAiming) return;
+            StratagemAiming = false;
+            StratagemAimRemaining = 0f;
+        }
+
+        public string TryCastStratagem(Point2 target)
+        {
+            if (!StratagemEnabled) return "本关未启用军师下令";
+            if (State != BattleState.Running) return "仅交战期间可以下令";
+            if (!StratagemReady) return "军令尚未蓄满";
+            if (float.IsNaN(target.X) || float.IsNaN(target.Y) || float.IsInfinity(target.X) || float.IsInfinity(target.Y))
+                return "落点无效";
+
+            StratagemDefinition cfg = level.Stratagem;
+            StratagemAiming = false;
+            StratagemAimRemaining = 0f;
+            StratagemCharge = 0;
+
+            int kills = 0;
+            Point2 castStart = target;
+            Point2 castEnd = target;
+            suppressingStratagemCharge = true;
+            try
+            {
+                if (cfg.Id == "rolling_stone")
+                    kills = ExecuteRollingStone(cfg, target, out castStart, out castEnd);
+                else
+                    kills = ExecuteAreaStratagem(cfg, target);
+            }
+            finally
+            {
+                suppressingStratagemCharge = false;
+            }
+
+            StratagemCastCount++;
+            StratagemTotalKills += kills;
+            RecordStratagemAction(cfg.Id, kills);
+
+            BattleEvent castEvent = Emit("stratagem_cast", cfg.Id, target, castEnd, kills, "一令破敌 ×" + kills);
+            castEvent.RelatedPositions = new[] { castStart, castEnd };
+            return null;
+        }
+
+        public Point2 FindDensestEnemyPosition()
+        {
+            if (Enemies.Count == 0)
+            {
+                if (level.Routes.Count > 0 && level.Routes[0].Points.Count > 0)
+                {
+                    List<Point2> pts = level.Routes[0].Points;
+                    return pts[pts.Count / 2];
+                }
+                return new Point2(960f, 540f);
+            }
+            float radius = StratagemEnabled && level.Stratagem.Radius > 0 ? level.Stratagem.Radius : 180f;
+            Point2 bestPoint = Enemies[0].Position;
+            int bestCount = -1;
+            for (int i = 0; i < Enemies.Count; i++)
+            {
+                if (Enemies[i].Health <= 0) continue;
+                Point2 center = Enemies[i].Position;
+                int count = 0;
+                for (int j = 0; j < Enemies.Count; j++)
+                    if (Enemies[j].Health > 0 && Point2.Distance(center, Enemies[j].Position) <= radius) count++;
+                if (count > bestCount) { bestCount = count; bestPoint = center; }
+            }
+            return bestPoint;
+        }
+
+        private void AdvanceStratagemAim(float realStep)
+        {
+            if (!StratagemAiming) return;
+            if (State != BattleState.Running || !StratagemReady) { CancelStratagemAim(); return; }
+            StratagemAimRemaining -= realStep;
+            if (StratagemAimRemaining <= 0.0001f)
+                TryCastStratagem(FindDensestEnemyPosition());
+        }
+
+        private void ChargeStratagemOnKill(EnemyUnit enemy)
+        {
+            if (!StratagemEnabled || suppressingStratagemCharge || StratagemReady || enemy == null || enemy.Definition == null) return;
+            StratagemDefinition cfg = level.Stratagem;
+            int gain = 0;
+            if (!enemy.Definition.IsBoss)
+            {
+                string id = enemy.Definition.Id;
+                if (id == "shield") gain = cfg.ChargePerShield;
+                else if (id == "elite" || id == "healer") gain = cfg.ChargePerElite;
+                else gain = cfg.ChargePerFodder;
+            }
+            AddStratagemCharge(gain);
+        }
+
+        private void ChargeStratagemOnBossDamage(EnemyUnit boss)
+        {
+            if (!StratagemEnabled || suppressingStratagemCharge || StratagemReady || boss == null || boss.Definition == null || !boss.Definition.IsBoss || boss.MaxHealth <= 0f) return;
+            float lostRatio = Math.Max(0f, Math.Min(1f, (boss.MaxHealth - Math.Max(0f, boss.Health)) / boss.MaxHealth));
+            int steps = (int)Math.Floor(lostRatio * 10.0 + 0.00001);
+            if (steps <= boss.BossChargeStepsAwarded) return;
+            int delta = steps - boss.BossChargeStepsAwarded;
+            boss.BossChargeStepsAwarded = steps;
+            AddStratagemCharge(delta * level.Stratagem.ChargeBossTenPercent);
+        }
+
+        private void AddStratagemCharge(int rawAmount)
+        {
+            if (rawAmount <= 0 || !StratagemEnabled || StratagemReady) return;
+            float scale = (CurrentWave == TotalWaves && level.Stratagem.FinalWaveChargeMultiplier > 0f)
+                ? level.Stratagem.FinalWaveChargeMultiplier : 1f;
+            int scaled = Math.Max(1, (int)Math.Round(rawAmount * scale));
+            bool wasReady = StratagemReady;
+            StratagemCharge = Math.Min(StratagemMaxCharge, StratagemCharge + scaled);
+            if (!wasReady && StratagemReady)
+                Emit("stratagem_ready", level.Stratagem.Id, new Point2(), new Point2(), StratagemCharge, "军令已满，点击下令");
+        }
+
+        private int ExecuteRollingStone(StratagemDefinition cfg, Point2 target, out Point2 startPos, out Point2 endPos)
+        {
+            RouteDefinition bestRoute = level.Routes[0];
+            float bestTravelled = 0f;
+            float bestDist = float.MaxValue;
+            foreach (RouteDefinition route in level.Routes)
+            {
+                float acc = 0f;
+                for (int i = 1; i < route.Points.Count; i++)
+                {
+                    Point2 a = route.Points[i - 1], b = route.Points[i];
+                    float segLen = Point2.Distance(a, b);
+                    float dx = b.X - a.X, dy = b.Y - a.Y, sq = dx * dx + dy * dy;
+                    float t = sq < 0.0001f ? 0f : Math.Max(0f, Math.Min(1f, ((target.X - a.X) * dx + (target.Y - a.Y) * dy) / sq));
+                    Point2 proj = new Point2(a.X + dx * t, a.Y + dy * t);
+                    float d = Point2.Distance(target, proj);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        bestRoute = route;
+                        bestTravelled = acc + segLen * t;
+                    }
+                    acc += segLen;
+                }
+            }
+            float halfLen = Math.Max(120f, cfg.SegmentLength * 0.5f);
+            float minT = Math.Max(0f, bestTravelled - halfLen);
+            float maxT = bestTravelled + halfLen;
+            startPos = SampleRoutePoint(bestRoute, minT);
+            endPos = SampleRoutePoint(bestRoute, maxT);
+
+            int kills = 0;
+            foreach (EnemyUnit enemy in Enemies.ToArray())
+            {
+                if (enemy.Health <= 0) continue;
+                bool hit = (enemy.Route == bestRoute && enemy.Travelled >= minT && enemy.Travelled <= maxT) ||
+                           Point2.Distance(enemy.Position, target) <= cfg.SegmentWidth;
+                if (!hit) continue;
+                if (ApplyStratagemHit(cfg, enemy)) kills++;
+            }
+            return kills;
+        }
+
+        private int ExecuteAreaStratagem(StratagemDefinition cfg, Point2 target)
+        {
+            int kills = 0;
+            float radius = Math.Max(80f, cfg.Radius);
+            foreach (EnemyUnit enemy in Enemies.ToArray())
+            {
+                if (enemy.Health <= 0) continue;
+                if (Point2.Distance(enemy.Position, target) > radius) continue;
+                if (ApplyStratagemHit(cfg, enemy)) kills++;
+            }
+            return kills;
+        }
+
+        private bool ApplyStratagemHit(StratagemDefinition cfg, EnemyUnit enemy)
+        {
+            if (enemy.Definition.IsBoss)
+            {
+                float dmg = enemy.MaxHealth * cfg.BossMaxHealthRatio;
+                enemy.Health = Math.Max(0f, enemy.Health - dmg);
+                enemy.StunUntil = Math.Max(enemy.StunUntil, Time + cfg.BossStunSeconds);
+                Emit("hit", null, enemy.Position, enemy.Position, dmg, "军令重创", enemy.Id);
+                Emit("stun", null, enemy.Position, enemy.Position, cfg.BossStunSeconds, "军令定身", enemy.Id);
+                if (enemy.Health <= 0f) { Kill(enemy); return true; }
+                return false;
+            }
+            if (enemy.Definition.Id == "elite")
+            {
+                float dmg = enemy.Health * cfg.EliteCurrentHealthRatio;
+                enemy.Health = Math.Max(0f, enemy.Health - dmg);
+                Emit("hit", null, enemy.Position, enemy.Position, dmg, "军令破甲", enemy.Id);
+                if (enemy.Health <= 0f) { Kill(enemy); return true; }
+                return false;
+            }
+            // 杂兵与盾兵直接击倒（军医同按非精锐非Boss常规兵种处理直接击倒）
+            float lethal = enemy.Health;
+            enemy.Health = 0f;
+            Emit("hit", null, enemy.Position, enemy.Position, lethal, "一令破敌", enemy.Id);
+            Kill(enemy);
+            return true;
+        }
+
+        private static Point2 SampleRoutePoint(RouteDefinition route, float targetDist)
+        {
+            if (route == null || route.Points.Count == 0) return new Point2();
+            float rem = Math.Max(0f, targetDist);
+            for (int i = 1; i < route.Points.Count; i++)
+            {
+                Point2 a = route.Points[i - 1], b = route.Points[i];
+                float d = Point2.Distance(a, b);
+                if (rem <= d && d > 0.001f)
+                {
+                    float t = rem / d;
+                    return new Point2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
+                }
+                rem -= d;
+            }
+            return route.Points[route.Points.Count - 1];
+        }
+    }
+}

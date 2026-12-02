@@ -59,6 +59,7 @@ namespace YanyiSandpan.Domain
         internal LinkGroup Links;
         internal ReplacementBudget MarkBudget, VulnerableBudget;
         internal FactionCastContext MarkContext;
+        internal int BossChargeStepsAwarded;
     }
 
     internal sealed class FireSpreadBudget

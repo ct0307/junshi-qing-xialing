@@ -227,7 +227,8 @@ namespace YanyiSandpan.Domain
             {
                 ClockSlice slice = clockSlices.Peek(); double used = Math.Min(seconds, slice.Remaining);
                 RecordRaceTime(used, slice.Speed);
-                march += used * slice.Speed; seconds -= used; slice.Remaining -= used;
+                float aimFactor = StratagemAiming && StratagemEnabled ? level.Stratagem.AimSlowScale : 1f;
+                march += used * slice.Speed * aimFactor; seconds -= used; slice.Remaining -= used;
                 if (slice.Remaining < .000000001) clockSlices.Dequeue();
             }
             // 原固定步容差可提前消费不足十万分之一秒；只校正摘要，不改变进军算法。
@@ -252,6 +253,7 @@ namespace YanyiSandpan.Domain
             AdvanceEnemies(delta);
             if (State != BattleState.Running) return;
             AdvanceCombat(delta);
+            AdvanceStratagemAim(delta);
             bool earlyPacing = level.WavePacing != null && level.WavePacing.Enabled && CurrentWave < TotalWaves;
             bool canEndWaveEarly = earlyPacing && Enemies.Count <= level.WavePacing.EarlyCountdownThreshold && !HasLivingBoss();
             if (waveActive && pending.Count == 0 && (Enemies.Count == 0 || canEndWaveEarly))

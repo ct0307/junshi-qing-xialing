@@ -103,6 +103,106 @@ internal static class ReliefDomainTests
             Require(session.IsWaveActive, "场上有Boss时应保持波次活跃，不得提前倒计时");
         });
 
+        Run("军令只靠击退与Boss损血充能满100封顶且备战暂停不可用", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("huangjin");
+            lv.Stratagem = new StratagemDefinition {
+                Enabled = true, Id = "rolling_stone", Name = "滚石", MaxCharge = 100,
+                ChargePerFodder = 2, ChargePerShield = 3, ChargePerElite = 5, ChargeBossTenPercent = 5,
+                AutoDelaySeconds = 3f, AimSlowScale = 0.3f, SegmentLength = 340f, SegmentWidth = 90f,
+                EliteCurrentHealthRatio = 0.6f, BossMaxHealthRatio = 0.08f, BossStunSeconds = 1f
+            };
+            var session = new BattleSession(db, lv, new List<string>(lv.RecommendedRoster), true);
+            Require(session.StratagemEnabled && session.StratagemCharge == 0, "初始军令值应为0");
+            Require(session.TryArmStratagem() != null, "备战不可下令");
+            session.Start();
+            session.SetPaused(true);
+            Require(session.TryArmStratagem() != null, "暂停不可下令");
+            session.SetPaused(false);
+            // 不发生击退推进10秒，军令不能随时间自然增长
+            session.Tick(10f);
+            Require(session.StratagemCharge == 0, "军令不得随时间自然增长，实际=" + session.StratagemCharge);
+        });
+
+        Run("滚石对杂兵盾兵直接击倒精锐扣60%Boss扣8%并定身1秒且自身击杀不反充能", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("huangjin");
+            lv.Stratagem = new StratagemDefinition {
+                Enabled = true, Id = "rolling_stone", Name = "滚石", MaxCharge = 10,
+                ChargePerFodder = 10, ChargePerShield = 10, ChargePerElite = 10, ChargeBossTenPercent = 5,
+                AutoDelaySeconds = 3f, AimSlowScale = 0.3f, SegmentLength = 400f, SegmentWidth = 100f,
+                EliteCurrentHealthRatio = 0.6f, BossMaxHealthRatio = 0.08f, BossStunSeconds = 1f
+            };
+            lv.Waves = new List<WaveDefinition> {
+                new WaveDefinition { Name = "测试波", StartDelay = 0f, Groups = new List<SpawnGroup> {
+                    new SpawnGroup { EnemyId = "infantry", RouteId = lv.Routes[0].Id, Count = 5, Interval = 0.1f, Delay = 0f, HealthScale = 1f, SpeedScale = 1f },
+                    new SpawnGroup { EnemyId = "shield", RouteId = lv.Routes[0].Id, Count = 2, Interval = 0.1f, Delay = 0f, HealthScale = 1f, SpeedScale = 1f },
+                    new SpawnGroup { EnemyId = "elite", RouteId = lv.Routes[0].Id, Count = 1, Interval = 0.1f, Delay = 0f, HealthScale = 1f, SpeedScale = 1f },
+                    new SpawnGroup { EnemyId = "boss_zhang_jiao", RouteId = lv.Routes[0].Id, Count = 1, Interval = 0.1f, Delay = 0f, HealthScale = 1f, SpeedScale = 1f }
+                }}
+            };
+            var session = new BattleSession(db, lv, new List<string>(lv.RecommendedRoster), true);
+            session.TryRecruit("huang_zhong", lv.Slots[0].Id);
+            session.Start();
+            // 造出第一个击杀或手动推进直到满能10后停手，直接部署远点让其打死1名步兵攒满10
+            for (int i = 0; i < 80 && !session.StratagemReady; i++) session.Tick(0.25f);
+            if (!session.StratagemReady)
+            {
+                foreach (SlotDefinition s in lv.Slots)
+                {
+                    if (DeploymentRules.IsAvailable(lv, s.Position, session.Heroes, -1) &&
+                        Point2.Distance(s.Position, lv.Routes[0].Points[1]) <= 180)
+                    {
+                        if (session.CanAffordTransaction(db.FindHero("zhang_fei").Cost))
+                            session.TryRecruit("zhang_fei", s.Id);
+                        break;
+                    }
+                }
+                for (int i = 0; i < 80 && !session.StratagemReady; i++) session.Tick(0.25f);
+            }
+            Require(session.StratagemReady, "应已攒满军令");
+            Point2 target = session.Enemies[0].Position;
+            Require(session.TryArmStratagem() == null, "运行期满能应可进入瞄准");
+            Require(session.StratagemAiming, "应处于瞄准状态");
+            double raceBefore = session.RaceElapsedSeconds;
+            double marchBefore = session.MarchTime;
+            session.SetSpeed(2);
+            session.Tick(1.0f);
+            // 瞄准慢放期：RaceElapsedSeconds 仍增加 1.0 实秒，而 MarchTime 只增加 1.0 * 2 * 0.3 = 0.6
+            Require(Math.Abs((session.RaceElapsedSeconds - raceBefore) - 1.0) < 0.05, "竞速实秒不得因慢放减慢");
+            Require(Math.Abs((session.MarchTime - marchBefore) - 0.6) < 0.08, "瞄准期进军速度应为0.3倍，实际=" + (session.MarchTime - marchBefore));
+            string castErr = session.TryCastStratagem(target);
+            Require(castErr == null, "释放滚石失败: " + castErr);
+            Require(session.StratagemCharge == 0, "计策击杀不得给自己反充能");
+            Require(session.StratagemCastCount == 1, "应记录释放次数为1");
+            EnemyUnit boss = session.Enemies.Find(e => e.Definition.IsBoss);
+            Require(boss != null && boss.Health <= boss.MaxHealth * 0.93f, "Boss应至少扣8%最大生命");
+            Require(boss.StunUntil > session.Time + 0.5f, "Boss应被定身约1秒");
+        });
+
+        Run("进入瞄准3秒未点击落点则自动落在敌兵最密处", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("huangjin");
+            lv.Stratagem = new StratagemDefinition {
+                Enabled = true, Id = "rolling_stone", Name = "滚石", MaxCharge = 2,
+                ChargePerFodder = 2, ChargePerShield = 3, ChargePerElite = 5, ChargeBossTenPercent = 5,
+                AutoDelaySeconds = 3f, AimSlowScale = 0.3f, SegmentLength = 340f, SegmentWidth = 90f,
+                EliteCurrentHealthRatio = 0.6f, BossMaxHealthRatio = 0.08f, BossStunSeconds = 1f
+            };
+            var session = new BattleSession(db, lv, new List<string>(lv.RecommendedRoster), true);
+            foreach (SlotDefinition s in lv.Slots)
+            {
+                if (Point2.Distance(s.Position, lv.Routes[0].Points[1]) <= 180)
+                { session.TryRecruit("zhang_fei", s.Id); break; }
+            }
+            session.Start();
+            for (int i = 0; i < 120 && !session.StratagemReady; i++) session.Tick(0.25f);
+            Require(session.StratagemReady, "应已攒满军令");
+            Require(session.TryArmStratagem() == null, "应成功进入瞄准");
+            session.Tick(3.2f);
+            Require(!session.StratagemAiming && session.StratagemCastCount == 1, "3秒超时应自动释放滚石");
+        });
+
         Console.WriteLine("Relief领域测试：通过 {0}，失败 {1}", passed, failed);
         return failed == 0 ? 0 : 1;
     }

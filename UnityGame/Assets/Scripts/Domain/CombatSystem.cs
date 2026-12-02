@@ -455,6 +455,7 @@ namespace YanyiSandpan.Domain
             RecordDiagnostic(CombatDiagnosticKind.Damage, source, enemy, healthBefore, enemy.Health, 0, 0);
             if (enemy.Health <= 0) RecordDiagnostic(CombatDiagnosticKind.Kill, source, enemy, healthBefore, enemy.Health, 0, 0);
             if (raw >= .8f) Emit("hit", owner == null ? null : owner.Definition.Id, enemy.Position, enemy.Position, amount, "命中", enemy.Id);
+            if (enemy.Definition.IsBoss) ChargeStratagemOnBossDamage(enemy);
             if (enemy.Health <= 0) Kill(enemy);
             foreach (EnemyUnit other in linked)
             {
@@ -474,6 +475,7 @@ namespace YanyiSandpan.Domain
             if (!Enemies.Remove(enemy)) return;
             RegisterBossDefeat(enemy);
             Gold += enemy.Definition.GoldReward; Emit("kill", null, enemy.Position, enemy.Position, enemy.Definition.GoldReward, enemy.Definition.Name + "被击退", enemy.Id);
+            ChargeStratagemOnKill(enemy);
             if (enemy.MarkAt > 0) ExplodeMark(enemy);
             if (enemy.BurnBudget != null && enemy.BurnUntil > Time) SpreadBurn(enemy);
             if (enemy.VulnerableCanSpread && Time < enemy.VulnerableUntil && enemy.VulnerableOwner != null)

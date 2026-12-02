@@ -38,6 +38,11 @@ namespace YanyiSandpan.Domain
             if (raceActions.Count < 64) raceActions.Add(new RaceAction(kind, hero.Definition.Id, hero.SlotId, hero.Level, Gold, RaceElapsedSeconds));
             else raceSummaryTruncated = true;
         }
+        private void RecordStratagemAction(string stratagemId, int killedCount)
+        {
+            if (raceActions.Count < 64) raceActions.Add(new RaceAction("stratagem", stratagemId, killedCount, 0, Gold, RaceElapsedSeconds));
+            else raceSummaryTruncated = true;
+        }
         private void RegisterBossSpawn(EnemyUnit enemy) { if (enemy.Definition.IsBoss) spawnedBossIds.Add(enemy.Id); }
         private void RegisterBossDefeat(EnemyUnit enemy)
         {
