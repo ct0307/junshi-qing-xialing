@@ -26,6 +26,27 @@ namespace YanyiSandpan.Presentation
             if (isolationGuide == null) return;
             isolationGuide.gameObject.SetActive(visible && definition != null);
             if (!visible || definition == null) return;
+            if (Session.FactionComboEnabled)
+            {
+                List<Point2> partners;
+                int tier = Session.PreviewFactionCombo(definition, position, selected == null ? -1 : selected.SlotId, out partners);
+                Color fColor = BattlePalette.FactionColor(definition.Faction);
+                float prox = level.FactionCombo != null ? level.FactionCombo.ProximityDistance : 300f;
+                isolationGuide.ShowComboPreview(position, partners, definition.Faction == "qun", fColor, prox);
+                if (selected == null || previewing || (definition.Faction == "qun" && upgrades.WaitingLevel(selected.Definition.Id) == 0))
+                {
+                    string comboTitle = BattleSession.GetFactionComboTitle(definition.Faction);
+                    if (tier >= 2)
+                        detailInfo.text = comboTitle + " · " + tier + "人档就绪（每" + (tier >= 4 ? "5" : "8") + "秒）\n当前位置可与 " + partners.Count + " 名同营武将连线";
+                    else if (definition.Faction == "qun")
+                        detailInfo.text = (FactionRules.IsIsolated(new HeroUnit { Definition = definition, Position = position }, Session.Heroes)
+                            ? "孤阵条件满足（≥220），再增1名孤阵群雄触发"
+                            : "附近220内有友军，未满足群雄孤阵条件");
+                    else
+                        detailInfo.text = comboTitle + " · 300内尚无同营连线\n部署2名及以上同营相距≤300触发合击";
+                }
+                return;
+            }
             bool qun = definition.Faction == "qun", isolated = true;
             int affected = 0;
             foreach (HeroUnit other in Session.Heroes)
@@ -107,16 +128,21 @@ namespace YanyiSandpan.Presentation
             for (int i = 0; i < factionIds.Length; i++)
             {
                 string fid = factionIds[i];
-                int count = Session.GetFactionCount(fid), tier = Session.GetFactionTier(fid);
+                int count = Session.FactionComboEnabled ? Session.GetFactionComboMembers(fid).Count : Session.GetFactionCount(fid);
+                int tier = Session.FactionComboEnabled ? Session.GetFactionComboTier(fid) : Session.GetFactionTier(fid);
                 Color fColor = BattlePalette.FactionColor(fid);
-                factionLabels[i].text = count + (tier >= 4 ? " · 四人势" : tier >= 2 ? " · 两人势" : "/2 待成");
+                factionLabels[i].text = Session.FactionComboEnabled
+                    ? count + (tier >= 4 ? " · 4人5s" : tier >= 2 ? " · 2人8s" : "/2 合击")
+                    : count + (tier >= 4 ? " · 四人势" : tier >= 2 ? " · 两人势" : "/2 待成");
                 factionLabels[i].gameObject.name = "军势文字_" + fid;
                 factionLabels[i].color = tier > 0 ? fColor : BattlePalette.Muted;
                 if (i < factionSeals.Count)
                     factionSeals[i].color = tier > 0 ? fColor : Color.Lerp(BattlePalette.Line, fColor, .22f);
                 if (i < collapsedFactionLabels.Count)
                 {
-                    collapsedFactionLabels[i].text = count + (tier >= 4 ? "·4人" : tier >= 2 ? "·2人" : "/2");
+                    collapsedFactionLabels[i].text = Session.FactionComboEnabled
+                        ? count + (tier >= 4 ? "·5s" : tier >= 2 ? "·8s" : "/2")
+                        : count + (tier >= 4 ? "·4人" : tier >= 2 ? "·2人" : "/2");
                     collapsedFactionLabels[i].color = factionLabels[i].color;
                 }
                 if (i < collapsedFactionSeals.Count)
@@ -130,7 +156,7 @@ namespace YanyiSandpan.Presentation
                 }
                 previousFactionTiers[i] = tier;
             }
-            if (formed.Length > 0 && SetNotice("军势已成：" + formed + " · 方向示意，实际朝敌军"))
+            if (formed.Length > 0 && SetNotice((Session.FactionComboEnabled ? "阵营合击已成：" : "军势已成：") + formed + (Session.FactionComboEnabled ? " · 自动联合出手" : " · 方向示意，实际朝敌军")))
             { noticeUntil = Session.Time + 1.5f; upgradeBannerUntilUi = uiClock + 1.5f; }
         }
 
@@ -156,17 +182,34 @@ namespace YanyiSandpan.Presentation
             Image shade = ui.Box(detailOverlay, "军势遮罩", 0, 0, 1920, 1080, new Color(.02f, .08f, .06f, .85f), false);
             shade.raycastTarget = true;
             RectTransform panel = ui.Box(detailOverlay, "军势面板", 360, 180, 1200, 720, BattlePalette.Silk, false).rectTransform;
-            ui.Label(panel, "同营成势 · 两人成势，四人升势", 48, 28, 1104, 64, 34, BattlePalette.Jade);
-            ui.Label(panel, "只统计已招募的不同武将；四人档替代两人档，仅惠及本阵营。", 48, 104, 1104, 56, 26, BattlePalette.Ink);
-            string[] rules = {
-                "魏 · 普攻伤害 +6% / +12%，含号令额外普攻；不含协射。",
-                "蜀 · 对强敌的普攻与特色直击 +6% / +12%。强敌为精锐与Boss。",
-                "吴 · 特色直击与持续伤害 +6% / +12%；不增加控制、箭数或火区时长。",
-                "群 · 孤阵直击 +8% / +16%。距任意其他友军至少220才生效。"
-            };
-            for (int i = 0; i < rules.Length; i++)
-                ui.Label(panel, rules[i], 48, 190 + i * 86, 1104, 72, 25, BattlePalette.Ink);
-            ui.Label(panel, "群是玩法分类；华佗只计入群。军势版成绩单独记录。", 48, 536, 1104, 56, 24, BattlePalette.Muted);
+            if (Session.FactionComboEnabled)
+            {
+                ui.Label(panel, "阵营合击 · 两人8秒，四人5秒", 48, 28, 1104, 64, 34, BattlePalette.Jade);
+                ui.Label(panel, "满足站位条件自动亮起连线并联合出手；合击击倒同样积攒军令。", 48, 104, 1104, 56, 26, BattlePalette.Ink);
+                string[] comboRules = {
+                    "蜀 · 桃园合击（彼此≤300）：对场上生命最高的敌人发动强力重击。",
+                    "魏 · 虎豹骑（彼此≤300）：沿最近道路冲出一道直线，伤害线上全部敌军。",
+                    "吴 · 火船（彼此≤300）：在敌兵最密处留下一片持续火场。",
+                    "群 · 乱世惊雷（孤阵≥220）：在孤阵群雄之间劈出闪电，伤害连线经过敌军。"
+                };
+                for (int i = 0; i < comboRules.Length; i++)
+                    ui.Label(panel, comboRules[i], 48, 190 + i * 86, 1104, 72, 25, BattlePalette.Ink);
+                ui.Label(panel, "布阵预览会实时标出当前位置可触发的连线与合击档位。", 48, 536, 1104, 56, 24, BattlePalette.Muted);
+            }
+            else
+            {
+                ui.Label(panel, "同营成势 · 两人成势，四人升势", 48, 28, 1104, 64, 34, BattlePalette.Jade);
+                ui.Label(panel, "只统计已招募的不同武将；四人档替代两人档，仅惠及本阵营。", 48, 104, 1104, 56, 26, BattlePalette.Ink);
+                string[] rules = {
+                    "魏 · 普攻伤害 +6% / +12%，含号令额外普攻；不含协射。",
+                    "蜀 · 对强敌的普攻与特色直击 +6% / +12%。强敌为精锐与Boss。",
+                    "吴 · 特色直击与持续伤害 +6% / +12%；不增加控制、箭数或火区时长。",
+                    "群 · 孤阵直击 +8% / +16%。距任意其他友军至少220才生效。"
+                };
+                for (int i = 0; i < rules.Length; i++)
+                    ui.Label(panel, rules[i], 48, 190 + i * 86, 1104, 72, 25, BattlePalette.Ink);
+                ui.Label(panel, "群是玩法分类；华佗只计入群。军势版成绩单独记录。", 48, 536, 1104, 56, 24, BattlePalette.Muted);
+            }
             UiButton close = ui.Button(panel, "返回战场", 48, 618, 1104, 76, () => CloseDetails(true), BattlePalette.Jade, 28, false);
             close.Label.color = BattlePalette.Silk;
             RefreshHud();

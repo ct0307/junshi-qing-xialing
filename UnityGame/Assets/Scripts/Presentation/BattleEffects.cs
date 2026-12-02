@@ -110,6 +110,9 @@ namespace YanyiSandpan.Presentation
                 case "stratagem_cast":
                     EmitStratagemCast(item);
                     break;
+                case "faction_combo":
+                    EmitFactionCombo(item);
+                    break;
                 case "leak":
                     if (AllowCue("leak", item.Position, .65f)) Floating(item.Position, "城防 -" + Mathf.RoundToInt(item.Amount), UiFactory.Red, 1.2f, true);
                     break;
@@ -332,6 +335,35 @@ namespace YanyiSandpan.Presentation
                 banner.Label.rectTransform.sizeDelta = new Vector2(300, 68);
                 banner.Pop = .22f;
                 UiFactory.Move(banner.Label.rectTransform, -150, -120);
+            }
+        }
+
+        private void EmitFactionCombo(BattleEvent item)
+        {
+            if (item == null) return;
+            string faction = item.HeroId ?? "";
+            Color color = BattlePalette.FactionColor(faction);
+            if (item.RelatedPositions != null && item.RelatedPositions.Length >= 2)
+            {
+                for (int i = 0; i < item.RelatedPositions.Length; i++)
+                {
+                    Ring(item.RelatedPositions[i], 68f, .45f, color, true);
+                    for (int j = i + 1; j < item.RelatedPositions.Length; j++)
+                        Streak(item.RelatedPositions[i], item.RelatedPositions[j], color, .52f, faction == "qun" ? 6f : 4f);
+                    if (faction != "qun")
+                        Streak(item.RelatedPositions[i], item.Target, new Color(color.r, color.g, color.b, .72f), .38f, 3.5f);
+                }
+            }
+            Ring(item.Target, item.FactionTier >= 4 ? 190f : 140f, .48f, color, true);
+            if (faction == "wu") Sequence("fire", item.Target, .64f, 150f, true);
+            else if (faction == "shu") Sequence("slash", item.Target, .36f, 160f, true);
+            Point2 textPos = new Point2(Mathf.Clamp(item.Target.X, 180, 1740), Mathf.Clamp(item.Target.Y, 200, 860));
+            Effect label = Floating(textPos, item.Text, color, 1.05f, true);
+            if (label != null)
+            {
+                label.Label.fontSize = 27;
+                label.Label.rectTransform.sizeDelta = new Vector2(260, 56);
+                label.Pop = .14f;
             }
         }
 
