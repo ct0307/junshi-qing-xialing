@@ -62,6 +62,7 @@ namespace YanyiSandpan.Domain
         private float stepMarchDelta;
         private readonly Queue<ClockSlice> clockSlices = new Queue<ClockSlice>();
         private bool waveActive;
+        private int waveBenefitsPaidForWave;
         private float nextWaveAt;
         private int nextEnemyId;
         private int nextEffectId;
@@ -251,10 +252,21 @@ namespace YanyiSandpan.Domain
             AdvanceEnemies(delta);
             if (State != BattleState.Running) return;
             AdvanceCombat(delta);
-            if (waveActive && pending.Count == 0 && Enemies.Count == 0)
+            bool earlyPacing = level.WavePacing != null && level.WavePacing.Enabled && CurrentWave < TotalWaves;
+            bool canEndWaveEarly = earlyPacing && Enemies.Count <= level.WavePacing.EarlyCountdownThreshold && !HasLivingBoss();
+            if (waveActive && pending.Count == 0 && (Enemies.Count == 0 || canEndWaveEarly))
             {
-                waveActive = false; WaveBenefits();
-                if (CurrentWave < TotalWaves) nextWaveAt = MarchTime + level.Waves[CurrentWave].StartDelay;
+                waveActive = false;
+                if (waveBenefitsPaidForWave != CurrentWave)
+                {
+                    waveBenefitsPaidForWave = CurrentWave;
+                    WaveBenefits();
+                }
+                if (CurrentWave < TotalWaves)
+                {
+                    float delay = earlyPacing ? level.WavePacing.CountdownSeconds : level.Waves[CurrentWave].StartDelay;
+                    nextWaveAt = MarchTime + delay;
+                }
             }
             if (CurrentWave == TotalWaves && !waveActive && Enemies.Count == 0) Finish(BattleState.Victory);
         }
@@ -364,6 +376,12 @@ namespace YanyiSandpan.Domain
                 enemy.WarningUntil = Time + 1.5f;
                 Emit("boss_warning", null, enemy.Position, enemy.Position, 1.5f, enemy.Definition.Name + "即将施展技能", enemy.Id);
             }
+        }
+        private bool HasLivingBoss()
+        {
+            for (int i = 0; i < Enemies.Count; i++)
+                if (Enemies[i].Health > 0 && Enemies[i].Definition.IsBoss) return true;
+            return false;
         }
         private void WaveBenefits()
         {
