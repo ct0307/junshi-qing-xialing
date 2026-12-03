@@ -165,12 +165,17 @@ def verify(db,base):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--verify-only",action="store_true")
+    parser.add_argument("--data-only",action="store_true")
     options=parser.parse_args()
     base=json.loads((GAME/"database.json").read_text("utf-8-sig"))
     db=build(base);verify(db,base)
     target=GAME/"database-topology.json"
     if options.verify_only:
         assert json.loads(target.read_text("utf-8-sig"))==db,"生成数据与源配置不一致"
+        for level in db["Levels"]:
+            with Image.open(OUTPUT/(level["Id"]+".png")) as image: assert image.size==(1920,1080)
+    elif options.data_only:
+        target.write_text(json.dumps(db,ensure_ascii=False,indent=2)+"\n","utf-8")
         for level in db["Levels"]:
             with Image.open(OUTPUT/(level["Id"]+".png")) as image: assert image.size==(1920,1080)
     else:

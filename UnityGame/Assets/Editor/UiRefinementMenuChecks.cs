@@ -19,9 +19,10 @@ public static class UiRefinementMenuChecks
             Require(available.Length == 2, "选将验收至少需要两名可用武将");
             VerifyFocusAndMembership(scene, level, available[0], available[1]);
             VerifyTierActivation(scene, level, available[0], available[1]);
+            VerifyTraitDetails(scene, level, database);
             VerifyTouchAreas(scene, level, database);
         }
-        Debug.Log("菜单精修检查通过：查看描边与入队独立、三阶激活、25卡88×88热区、文字边界及相邻射线");
+        Debug.Log("菜单精修检查通过：查看描边与入队独立、三阶激活、25将特点与数值首屏可读、25卡88×88热区、文字边界及相邻射线");
     }
 
     private static void VerifyFocusAndMembership(MenuScene scene, LevelDefinition level,
@@ -75,11 +76,60 @@ public static class UiRefinementMenuChecks
             CheckActiveTier(scene.Root, tier);
             Text detail = scene.Root.GetComponentsInChildren<Text>().First(text => text.name == "选将详情");
             Require(detail.text.StartsWith(first.Name + " · ", StringComparison.Ordinal) && detail.text.Contains(first.Role + " · " + tier + "阶") &&
-                detail.text.Contains(BattleSession.GetGrowthDescription(first, tier)), "激活阶数与实际成长详情不一致");
+                NamedText(scene.Root, "选将成长说明").text.Contains(BattleSession.GetGrowthDescription(first, tier)), "激活阶数与实际成长详情不一致");
             Require(HasCount(scene.Root, 0) && Focused(card), "查看成长错误改变了阵容或武将焦点");
         }
         NamedButton(scene.Root, "选将卡_" + second.Id).onClick.Invoke();
         CheckActiveTier(scene.Root, 1);
+    }
+
+    private static void VerifyTraitDetails(MenuScene scene, LevelDefinition level, GameDatabase database)
+    {
+        scene.Flow.ShowRoster(level);
+        RectTransform viewport = NamedRect(scene.Root, "选将详情视口");
+        ScrollRect scroll = viewport.GetComponent<ScrollRect>();
+        Require(scroll != null && scroll.vertical && !scroll.horizontal && scroll.content != null &&
+            scroll.content.rect.height > viewport.rect.height, "选将详情必须可纵向滚动且保留完整成长内容");
+        RectTransform overview = NamedRect(scene.Root, "出阵概览纸面");
+        Rect detailBoxBounds = BoundsIn(NamedRect(scene.Root, "选将详情底"), overview);
+        Require(Contains(overview.rect, detailBoxBounds), "选将详情底框超出右侧出阵概览纸面");
+        foreach (HeroDefinition hero in database.Heroes)
+        {
+            Button card = NamedButton(scene.Root, "选将卡_" + hero.Id);
+            card.onClick.Invoke();
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                NamedButton(scene.Root, "选将成长" + tier).onClick.Invoke();
+                CheckActiveTier(scene.Root, tier);
+                Text identity = NamedText(scene.Root, "选将详情");
+                Text feature = NamedText(scene.Root, "选将特点");
+                Text metrics = NamedText(scene.Root, "选将数值");
+                Text note = NamedText(scene.Root, "选将数值口径");
+                Text strength = NamedText(scene.Root, "选将优点");
+                Text limitation = NamedText(scene.Root, "选将局限");
+                Text useCase = NamedText(scene.Root, "选将适合");
+                Text timing = NamedText(scene.Root, "选将出手节奏");
+                Text growth = NamedText(scene.Root, "选将成长说明");
+                Require(identity.text.StartsWith(hero.Name + " · ", StringComparison.Ordinal) && identity.text.Contains(tier + "阶"), hero.Name + "详情身份或阶位错误");
+                Require(feature.text == "特点  " + hero.SelectionFeature && strength.text == "优点  " + hero.SelectionStrength &&
+                    limitation.text == "局限  " + hero.SelectionLimitation && useCase.text == "适合  " + hero.SelectionUseCase,
+                    hero.Name + "特点、优点、局限或适合情形未显示真实配置");
+                Require(metrics.text.Contains("招募 " + hero.Cost) && metrics.text.Contains("射界 " + Mathf.RoundToInt(BattleSession.GetMaximumRange(hero, tier))) &&
+                    metrics.text.Contains("普攻单击 ") && metrics.text.Contains("特色伤害基准 "), hero.Name + "数值缺少费用、动态射界或攻击预览");
+                Require(note.text.Contains("护甲") && note.text.Contains("军势") && note.text.Contains("易伤"), hero.Name + "伤害口径提示缺失");
+                Require(timing.text.Contains(BattleSession.GetAttackTimingDescription(hero, tier)) &&
+                    growth.text.Contains(BattleSession.GetGrowthDescription(hero, tier)), hero.Name + "出手节奏或升阶说明与领域规则不一致");
+                foreach (Text label in new[] { identity, feature, metrics, note, strength, limitation, useCase, timing, growth })
+                    UiTypographyChecks.Check(label, hero.Name + label.name);
+                Rect useCaseBounds = BoundsIn(useCase.rectTransform, viewport);
+                Require(viewport.rect.Contains(useCaseBounds.min) && viewport.rect.Contains(useCaseBounds.max), hero.Name + "首屏适用情形被裁切或需要先滚动");
+                Require(HasCount(scene.Root, 0) && Focused(card), hero.Name + "查看说明改变了阵容或选将焦点");
+            }
+        }
+        HeroDefinition boss = database.FindHero(level.BossHeroIds[0]);
+        NamedButton(scene.Root, "选将卡_" + boss.Id).onClick.Invoke();
+        Require(NamedText(scene.Root, "选将特点").text == "特点  " + boss.SelectionFeature &&
+            ChoiceText(NamedButton(scene.Root, "选择_" + boss.Id)) == "禁选", "同关敌将应可查看特点但继续保持禁选");
     }
 
     private static void CheckActiveTier(RectTransform root, int activeTier)
@@ -173,6 +223,12 @@ public static class UiRefinementMenuChecks
 
     private static bool Focused(Button button)
     { Outline outline = button.GetComponent<Outline>(); return outline != null && outline.enabled && outline.effectColor.a > .5f; }
+
+    private static Text NamedText(RectTransform root, string name)
+    { return root.GetComponentsInChildren<Text>().First(text => text.name == name); }
+
+    private static RectTransform NamedRect(RectTransform root, string name)
+    { return root.GetComponentsInChildren<RectTransform>().First(rect => rect.name == name); }
 
     private static bool HasCount(RectTransform root, int count)
     { return root.GetComponentsInChildren<Text>().Any(text => text.text == "已选 " + count + " / 10"); }

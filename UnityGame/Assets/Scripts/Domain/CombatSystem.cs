@@ -6,6 +6,35 @@ namespace YanyiSandpan.Domain
     public sealed partial class BattleSession
     {
         private const float AssistCooldown = 1.5f;
+        private const float FocusStackDamageBonus = .22f;
+        private const float SniperDirectDamageMultiplier = 1.3f;
+        private const float DuelistSingleDamageMultiplier = 2f;
+        private const float DuelistSweepDamageMultiplier = .8f;
+        private const float CleaveDamageMultiplier = 3.5f;
+        private const float FireDirectDamageMultiplier = .5f;
+        private const float FireAreaDamageMultiplier = .5f;
+        private const float SpreadFireDirectDamageMultiplier = .6f;
+        private const float SpreadFireDamageMultiplier = .5f;
+        private const float RainTargetDamageMultiplier = .55f;
+        private const float MarkDetonationDamageMultiplier = 2.2f;
+        private const float MarkDirectDamageMultiplier = .35f;
+        private const float StunCoreDamageMultiplier = .6f;
+        private const float StunOuterDamageMultiplier = .2f;
+        private const float SlowDamageMultiplier = .3f;
+        private const float KnockbackDamageMultiplier = 1.4f;
+        private const float ChainDamageDecayPerTarget = .1f;
+        private const float ChainMinimumDamageMultiplier = .4f;
+        private const float AmbushDamageMultiplier = 2.1f;
+        private const float BuffDirectDamageMultiplier = .45f;
+        private const float VulnerableDirectDamageMultiplier = .55f;
+        private const float LinkDirectDamageMultiplier = .5f;
+        private const float AssistDamageMultiplier = .8f;
+        private const float DisruptDirectDamageMultiplier = .7f;
+        private const float ExecuteLowHealthDamageMultiplier = 1.8f;
+        private const float AdaptiveMeleeDamageMultiplier = 1.1f;
+        private const float AdaptiveBowDamageMultiplier = 1.25f;
+        private const float HealDirectDamageMultiplier = .5f;
+        private const float SupplyDirectDamageMultiplier = .5f;
         private static float GetAttackCharge(HeroDefinition definition)
         { return definition.Skill == "cleave" ? 1 : definition.Skill == "knockback" ? .55f : 0; }
         private static float LegacyCooldown(HeroDefinition definition)
@@ -32,6 +61,46 @@ namespace YanyiSandpan.Domain
             float newCycle = GetAttackCooldown(definition) + GetAttackCharge(definition);
             // 快普攻与特色技能共用原输出预算，避免直接叠加旧全量技能输出。
             return Math.Max(.35f, newCycle / oldCycle * .72f);
+        }
+        public static float GetBasicDamagePreview(HeroDefinition definition, int heroLevel)
+        {
+            if (definition == null) throw new ArgumentNullException("definition");
+            return definition.Damage * HeroGrowth.Resolve(definition, heroLevel).DamageMultiplier * BasicScale(definition);
+        }
+        public static float GetPrimarySkillDamagePreview(HeroDefinition definition, int heroLevel)
+        {
+            if (definition == null) throw new ArgumentNullException("definition");
+            float skillScale = definition.Skill == "assist" ? 1 : SkillScale(definition);
+            return definition.Damage * HeroGrowth.Resolve(definition, heroLevel).DamageMultiplier *
+                skillScale * PrimarySkillDamageMultiplier(definition.Skill);
+        }
+        private static float PrimarySkillDamageMultiplier(string skill)
+        {
+            switch (skill)
+            {
+                case "focus": return 1 + FocusStackDamageBonus;
+                case "sniper": return SniperDirectDamageMultiplier;
+                case "duelist": return DuelistSingleDamageMultiplier;
+                case "twin": case "pierce": case "chain": case "execute": case "splash": return 1;
+                case "cleave": return CleaveDamageMultiplier;
+                case "fire": return FireDirectDamageMultiplier;
+                case "spread_fire": return SpreadFireDirectDamageMultiplier;
+                case "rain": return RainTargetDamageMultiplier;
+                case "mark": return MarkDetonationDamageMultiplier;
+                case "stun": return StunCoreDamageMultiplier;
+                case "slow": return SlowDamageMultiplier;
+                case "knockback": return KnockbackDamageMultiplier;
+                case "ambush": return AmbushDamageMultiplier;
+                case "buff": return BuffDirectDamageMultiplier;
+                case "vulnerable": return VulnerableDirectDamageMultiplier;
+                case "link": return LinkDirectDamageMultiplier;
+                case "assist": return AssistDamageMultiplier;
+                case "disrupt": return DisruptDirectDamageMultiplier;
+                case "adaptive": return AdaptiveMeleeDamageMultiplier;
+                case "heal": return HealDirectDamageMultiplier;
+                case "supply": return SupplyDirectDamageMultiplier;
+                default: return 1;
+            }
         }
         private sealed class FireArea
         {
@@ -134,7 +203,7 @@ namespace YanyiSandpan.Domain
                     case "focus":
                         hero.FocusStacks = hero.LastTargetId == target.Id ? Math.Min(5, hero.FocusStacks + 1) : Math.Min(growth.FocusRetainedStacks, hero.FocusStacks);
                         hero.LastTargetId = target.Id;
-                        float slash = damage * (1 + hero.FocusStacks * .22f);
+                        float slash = damage * (1 + hero.FocusStacks * FocusStackDamageBonus);
                         if (hero.Level >= 3 && hero.FocusStacks == 5)
                         {
                             Shot(hero, target, slash * .6f, true);
@@ -144,7 +213,7 @@ namespace YanyiSandpan.Domain
                         else Shot(hero, target, slash, true);
                         break;
                     case "sniper":
-                        Shot(hero, target, damage * 1.3f, true);
+                        Shot(hero, target, damage * SniperDirectDamageMultiplier, true);
                         if (growth.FollowupOnKill && target.Health <= 0)
                         {
                             EnemyUnit follow = FirstAlive(Targets(hero, GetMaximumRange(hero.Definition, hero.Level)), growth.CrossRoute ? null : target.Route);
@@ -152,8 +221,8 @@ namespace YanyiSandpan.Domain
                         }
                         break;
                     case "duelist":
-                        if (targets.Count == 1) { Shot(hero, target, damage * 2, true); if (hero.Level >= 2 && target.Health > 0) ApplyControl(target, .45f); }
-                        else foreach (EnemyUnit enemy in targets) if (Point2.Distance(enemy.Position, growth.FullCircle ? hero.Position : target.Position) < growth.AreaRadius) Shot(hero, enemy, damage * .8f, true);
+                        if (targets.Count == 1) { Shot(hero, target, damage * DuelistSingleDamageMultiplier, true); if (hero.Level >= 2 && target.Health > 0) ApplyControl(target, .45f); }
+                        else foreach (EnemyUnit enemy in targets) if (Point2.Distance(enemy.Position, growth.FullCircle ? hero.Position : target.Position) < growth.AreaRadius) Shot(hero, enemy, damage * DuelistSweepDamageMultiplier, true);
                         break;
                     case "twin":
                         HashSet<int> arrowed = new HashSet<int>();
@@ -166,7 +235,7 @@ namespace YanyiSandpan.Domain
                         }
                         break;
                     case "cleave":
-                        foreach (EnemyUnit enemy in targets) if (growth.FullCircle || InCone(hero.Position, target.Position, enemy.Position, hero.Level >= 2 ? 0 : .3f)) Shot(hero, enemy, damage * 3.5f, true);
+                        foreach (EnemyUnit enemy in targets) if (growth.FullCircle || InCone(hero.Position, target.Position, enemy.Position, hero.Level >= 2 ? 0 : .3f)) Shot(hero, enemy, damage * CleaveDamageMultiplier, true);
                         break;
                     case "pierce":
                         HashSet<int> pierced = new HashSet<int>(); bool killed = Pierce(hero, target.Position, targets, growth.LineWidth, damage, pierced);
@@ -177,33 +246,33 @@ namespace YanyiSandpan.Domain
                         }
                         break;
                     case "fire":
-                        Shot(hero, target, damage * .5f, true);
+                        Shot(hero, target, damage * FireDirectDamageMultiplier, true);
                         int fireId = ++nextEffectId;
-                        fires.Add(new FireArea { Id = fireId, DiagnosticSource = DiagnosticSource(hero, SkillContext(hero), CombatDamageKind.FireArea, fireId, CombatTriggerKind.PersistentArea), Position = target.Position, Owner = hero, Damage = PeriodicDamage(hero, damage * .5f), Until = Time + 2.5f, Route = hero.Level >= 2 ? target.Route : null, Start = target.Travelled - 75, End = target.Travelled + 115, Embers = growth.FireEmbers });
+                        fires.Add(new FireArea { Id = fireId, DiagnosticSource = DiagnosticSource(hero, SkillContext(hero), CombatDamageKind.FireArea, fireId, CombatTriggerKind.PersistentArea), Position = target.Position, Owner = hero, Damage = PeriodicDamage(hero, damage * FireAreaDamageMultiplier), Until = Time + 2.5f, Route = hero.Level >= 2 ? target.Route : null, Start = target.Travelled - 75, End = target.Travelled + 115, Embers = growth.FireEmbers });
                         Emit("fire", hero.Definition.Id, target.Position, target.Position, 2.5f, "火攻持续燃烧", target.Id); break;
                     case "spread_fire":
                         FireSpreadBudget budget = new FireSpreadBudget { Maximum = growth.FireBudget, Generations = growth.FireGenerations };
                         int seeds = 0;
-                        foreach (EnemyUnit enemy in targets) if (enemy.BurnUntil <= Time && seeds < growth.FireSeeds) { Ignite(hero, enemy, PeriodicDamage(hero, damage * .5f), budget, 0); seeds++; }
-                        if (seeds == 0) Ignite(hero, target, PeriodicDamage(hero, damage * .5f), budget, 0);
-                        Shot(hero, target, damage * .6f, true); break;
+                        foreach (EnemyUnit enemy in targets) if (enemy.BurnUntil <= Time && seeds < growth.FireSeeds) { Ignite(hero, enemy, PeriodicDamage(hero, damage * SpreadFireDamageMultiplier), budget, 0); seeds++; }
+                        if (seeds == 0) Ignite(hero, target, PeriodicDamage(hero, damage * SpreadFireDamageMultiplier), budget, 0);
+                        Shot(hero, target, damage * SpreadFireDirectDamageMultiplier, true); break;
                     case "rain":
                         RainRound(hero, damage, true);
                         if (growth.Rounds > 1) delayedSkills.Add(new DelayedSkill { Kind = "rain", Owner = hero, At = Time + .6f, Damage = damage, Context = SkillContext(hero) }); break;
                     case "mark":
                         int marks = 0; ReplacementBudget markBudget = new ReplacementBudget { Remaining = growth.RenewMark ? 1 : 0 };
-                        foreach (EnemyUnit enemy in targets) if (enemy.MarkAt == 0 && marks < growth.TargetLimit) { PlaceMark(hero, enemy, damage * 2.2f, markBudget); marks++; }
-                        Shot(hero, target, damage * .35f, true); break;
+                        foreach (EnemyUnit enemy in targets) if (enemy.MarkAt == 0 && marks < growth.TargetLimit) { PlaceMark(hero, enemy, damage * MarkDetonationDamageMultiplier, markBudget); marks++; }
+                        Shot(hero, target, damage * MarkDirectDamageMultiplier, true); break;
                     case "stun":
                         DelayedSkill echo = new DelayedSkill { Kind = "echo", Owner = hero, At = Time + .65f, Position = hero.Position, Radius = growth.OuterControlRadius };
                         foreach (EnemyUnit enemy in Targets(hero, growth.OuterControlRadius))
                         {
                             bool core = Point2.Distance(enemy.Position, hero.Position) <= hero.Definition.Range;
-                            ApplyControl(enemy, core ? 1.1f : .45f); echo.Visited.Add(enemy.Id); Shot(hero, enemy, damage * (core ? .6f : .2f), true);
+                            ApplyControl(enemy, core ? 1.1f : .45f); echo.Visited.Add(enemy.Id); Shot(hero, enemy, damage * (core ? StunCoreDamageMultiplier : StunOuterDamageMultiplier), true);
                         }
                         if (growth.DelayedEcho) delayedSkills.Add(echo); break;
                     case "slow":
-                        foreach (EnemyUnit enemy in targets) { SlowEnemy(hero, enemy, 1.3f); Shot(hero, enemy, damage * .3f, true); }
+                        foreach (EnemyUnit enemy in targets) { SlowEnemy(hero, enemy, 1.3f); Shot(hero, enemy, damage * SlowDamageMultiplier, true); }
                         MakeWinds(hero, growth, targets); break;
                     case "knockback":
                         HashSet<int> pushed = new HashSet<int>(); int pushedCount = 0;
@@ -217,12 +286,12 @@ namespace YanyiSandpan.Domain
                             if (!pushed.Add(enemy.Id)) continue;
                             if (!enemy.Definition.IsBoss) { enemy.Travelled = Math.Max(0, enemy.Travelled - 85); Place(enemy); pushedCount++; }
                             else ApplyControl(enemy, .5f);
-                            Shot(hero, enemy, damage * 1.4f, true);
+                            Shot(hero, enemy, damage * KnockbackDamageMultiplier, true);
                         }
                         break;
                     case "chain": CastChain(hero, target, damage, growth.ChainLimit, hero.Level >= 3); break;
                     case "buff":
-                        Shot(hero, target, damage * .45f, true); Emit("notice", hero.Definition.Id, hero.Position, hero.Position, .18f, "号令增伤");
+                        Shot(hero, target, damage * BuffDirectDamageMultiplier, true); Emit("notice", hero.Definition.Id, hero.Position, hero.Position, .18f, "号令增伤");
                         if (growth.BuffExtraAttacks)
                         {
                             int extra = 0; foreach (HeroUnit ally in Beneficiaries(hero)) { EnemyUnit aim = FirstAlive(Targets(ally, GetMaximumRange(ally.Definition, ally.Level)), null); if (aim == null) continue; BasicShot(ally, aim, false); if (++extra == 3) break; }
@@ -231,21 +300,21 @@ namespace YanyiSandpan.Domain
                     case "vulnerable":
                         ReplacementBudget vulnerableBudget = new ReplacementBudget { Remaining = growth.VulnerableSpread ? 2 : 0 };
                         for (int n = 0; n < Math.Min(growth.TargetLimit, targets.Count); n++) { EnemyUnit enemy = targets[n]; enemy.VulnerableUntil = Math.Max(enemy.VulnerableUntil, Time + 2.5f); enemy.VulnerableOwner = hero; enemy.VulnerableCanSpread = growth.VulnerableSpread; enemy.VulnerableBudget = vulnerableBudget; }
-                        Shot(hero, target, damage * .55f, true); break;
+                        Shot(hero, target, damage * VulnerableDirectDamageMultiplier, true); break;
                     case "link":
                         LinkGroup group = new LinkGroup { Id = ++nextEffectId, Owner = hero, Until = Time + 3 };
                         for (int n = 0; n < Math.Min(growth.TargetLimit, targets.Count); n++) { group.Members.Add(targets[n].Id); targets[n].Links = group; targets[n].LinkUntil = group.Until; }
                         if (group.Members.Count > 1) { target.LinkId = group.Members[1]; Emit("notice", hero.Definition.Id, target.Position, targets[1].Position, .3f, "连环传伤", targets[1].Id); }
                         EmitLinkLifecycle("link_created", group, target.Position, target.Position, target.Id, 0);
-                        Shot(hero, target, damage * .5f, true); break;
+                        Shot(hero, target, damage * LinkDirectDamageMultiplier, true); break;
                     case "disrupt":
                         foreach (EnemyUnit enemy in targets) Disrupt(hero, enemy, true);
-                        Shot(hero, target, damage * .7f, true); break;
+                        Shot(hero, target, damage * DisruptDirectDamageMultiplier, true); break;
                     case "execute":
                         HashSet<int> executed = new HashSet<int>(); EnemyUnit execution = target;
                         for (int n = 0; n < growth.TargetLimit && execution != null; n++)
                         {
-                            executed.Add(execution.Id); Shot(hero, execution, damage * (execution.Health < execution.MaxHealth * .3f ? 1.8f : 1), n == 0);
+                            executed.Add(execution.Id); Shot(hero, execution, damage * (execution.Health < execution.MaxHealth * .3f ? ExecuteLowHealthDamageMultiplier : 1), n == 0);
                             if (execution.Health > 0) break;
                             List<EnemyUnit> follow = Targets(hero, growth.CrossRoute ? GetMaximumRange(hero.Definition, hero.Level) : range); SortByHealth(follow);
                             execution = FindUnvisited(follow, executed, growth.CrossRoute ? null : target.Route);
@@ -267,7 +336,8 @@ namespace YanyiSandpan.Domain
                         hero.AdaptiveBow = !hero.AdaptiveBow; hero.AdaptiveRelay = true;
                         if (growth.AdaptiveRelay && switched) CastAdaptive(hero, Targets(hero, hero.AdaptiveBow ? GetMaximumRange(hero.Definition, hero.Level) : hero.Definition.Range), damage * .5f, hero.AdaptiveBow, false);
                         break;
-                    case "heal": case "supply": Shot(hero, target, damage * .5f, true); break;
+                    case "heal": Shot(hero, target, damage * HealDirectDamageMultiplier, true); break;
+                    case "supply": Shot(hero, target, damage * SupplyDirectDamageMultiplier, true); break;
                     default: Shot(hero, target, damage, true); break;
                 }
             }
@@ -337,7 +407,7 @@ namespace YanyiSandpan.Domain
         }
         private void AdvanceAmbush(HeroUnit hero, HeroGrowthProfile growth)
         {
-            foreach (EnemyUnit enemy in Targets(hero, hero.Definition.Range)) if (hero.Ambushed.Add(enemy.Id)) { BeginSkill(hero, enemy, true); Shot(hero, enemy, Power(hero) * SkillScale(hero.Definition) * 2.1f, true); if (enemy.Health > 0) ApplyControl(enemy, .35f); }
+            foreach (EnemyUnit enemy in Targets(hero, hero.Definition.Range)) if (hero.Ambushed.Add(enemy.Id)) { BeginSkill(hero, enemy, true); Shot(hero, enemy, Power(hero) * SkillScale(hero.Definition) * AmbushDamageMultiplier, true); if (enemy.Health > 0) ApplyControl(enemy, .35f); }
             if (!growth.Backstab) return;
             foreach (EnemyUnit enemy in Enemies.ToArray()) if (hero.Ambushed.Contains(enemy.Id) && !hero.Backstabbed.Contains(enemy.Id) && Point2.Distance(enemy.Position, hero.Position) > hero.Definition.Range)
             {
@@ -351,7 +421,7 @@ namespace YanyiSandpan.Domain
             foreach (EnemyUnit center in targets)
             {
                 if (hit.Contains(center.Id)) continue;
-                foreach (EnemyUnit enemy in targets) if (Point2.Distance(center.Position, enemy.Position) < 55 && hit.Add(enemy.Id)) Shot(hero, enemy, damage * .55f, triggerAssist && hit.Count == 1);
+                foreach (EnemyUnit enemy in targets) if (Point2.Distance(center.Position, enemy.Position) < 55 && hit.Add(enemy.Id)) Shot(hero, enemy, damage * RainTargetDamageMultiplier, triggerAssist && hit.Count == 1);
                 if (++centers >= growth.TargetLimit) break;
             }
         }
@@ -364,15 +434,15 @@ namespace YanyiSandpan.Domain
             Queue<EnemyUnit> frontier = new Queue<EnemyUnit>(); frontier.Enqueue(target); HashSet<int> visited = new HashSet<int>(); visited.Add(target.Id); int hits = 0;
             while (frontier.Count > 0 && hits < limit)
             {
-                EnemyUnit current = frontier.Dequeue(); ApplyControl(current, .2f); Shot(hero, current, damage * Math.Max(.4f, 1 - hits * .1f), hits == 0); hits++;
+                EnemyUnit current = frontier.Dequeue(); ApplyControl(current, .2f); Shot(hero, current, damage * Math.Max(ChainMinimumDamageMultiplier, 1 - hits * ChainDamageDecayPerTarget), hits == 0); hits++;
                 int added = 0; List<EnemyUnit> nearby = new List<EnemyUnit>(Enemies); nearby.Sort(delegate(EnemyUnit a, EnemyUnit b) { return Point2.Distance(a.Position, current.Position).CompareTo(Point2.Distance(b.Position, current.Position)); });
                 foreach (EnemyUnit next in nearby) if (visited.Count < limit && Point2.Distance(next.Position, current.Position) < 180 && visited.Add(next.Id)) { frontier.Enqueue(next); if (++added >= (branches ? 2 : 1)) break; }
             }
         }
         private void CastAdaptive(HeroUnit hero, List<EnemyUnit> targets, float damage, bool bow, bool triggerAssist)
         {
-            if (bow) { if (targets.Count > 0) Shot(hero, targets[0], damage * 1.25f, triggerAssist); }
-            else foreach (EnemyUnit enemy in targets) if (Point2.Distance(enemy.Position, hero.Position) < hero.Definition.Range) { Shot(hero, enemy, damage * 1.1f, triggerAssist); triggerAssist = false; }
+            if (bow) { if (targets.Count > 0) Shot(hero, targets[0], damage * AdaptiveBowDamageMultiplier, triggerAssist); }
+            else foreach (EnemyUnit enemy in targets) if (Point2.Distance(enemy.Position, hero.Position) < hero.Definition.Range) { Shot(hero, enemy, damage * AdaptiveMeleeDamageMultiplier, triggerAssist); triggerAssist = false; }
         }
         private List<EnemyUnit> Targets(HeroUnit hero, float range)
         {
@@ -429,7 +499,7 @@ namespace YanyiSandpan.Domain
                 assist.AssistReadyAt = Time + AssistCooldown; HashSet<int> shot = new HashSet<int>();
                 for (int n = 0; n < growth.TargetLimit && target != null; n++)
                 {
-                    shot.Add(target.Id); float damage = Power(assist) * .8f;
+                    shot.Add(target.Id); float damage = Power(assist) * AssistDamageMultiplier;
                     BattleEvent arrow = Emit("attack", assist.Definition.Id, assist.Position, target.Position, damage * FactionMultiplier(context, FactionDamageKind.SkillDirect, target), "协同箭击", target.Id); arrow.TriggerHeroId = source.Definition.Id;
                     Stamp(arrow, assist, context, FactionDamageKind.SkillDirect, target); DirectDamage(assist, target, damage, context, FactionDamageKind.SkillDirect);
                     target = FindUnvisited(Targets(assist, GetMaximumRange(assist.Definition, assist.Level)), shot);

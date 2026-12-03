@@ -57,7 +57,12 @@ class WavePacingTests(unittest.TestCase):
         expected["Enemies"] = [dict(enemy, CastleDamage=15) if enemy["IsBoss"] else enemy
                                for enemy in self.old["Enemies"]]
         current = {key: value for key, value in self.current.items() if key != "Levels"}
-        growth_fields = {"BasicAttackInterval", "BasicDamageScale", "SkillCooldown", "SkillDamageScale", "Faction"}
+        selection_fields = {"SelectionFeature", "SelectionStrength", "SelectionLimitation", "SelectionUseCase"}
+        for hero in current["Heroes"]:
+            for field in selection_fields:
+                self.assertTrue(hero.get(field, "").strip(), (hero["Id"], field))
+                self.assertLessEqual(len(hero[field]), 32, (hero["Id"], field))
+        growth_fields = {"BasicAttackInterval", "BasicDamageScale", "SkillCooldown", "SkillDamageScale", "Faction"} | selection_fields
         current["Heroes"] = [{key: value for key, value in hero.items() if key not in growth_fields}
                              for hero in current["Heroes"]]
         expected["Heroes"] = [dict(hero, Description="持续普攻并独立蓄力，挥动画戟发动近距重斩。")

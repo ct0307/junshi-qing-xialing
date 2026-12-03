@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 using YanyiSandpan.Domain;
@@ -158,8 +159,31 @@ namespace YanyiSandpan.Presentation
             Text hint = AppTheme.Label(ui, root, "可先采用推荐阵容，再按喜好调整。", 1468, 282, 350, 105, 25, BattlePalette.Muted);
             Text armyPreview = AppTheme.Label(ui, root, "", 635, 987, 710, 66, 21, BattlePalette.Muted);
             armyPreview.gameObject.name = "名单军势预览";
-            Text description = AppTheme.Label(ui, root, "点击武将查看出手节奏和三阶成长。", 1468, 480, 374, 435, 24, BattlePalette.Ink, TextAnchor.UpperLeft);
-            description.gameObject.name = "选将详情";
+            Image detailBox = AppTheme.Box(ui, root, "选将详情底", 1460, 476, 384, 416, BattlePalette.Silk);
+            UiSkin.DrawRectBorder(ui, detailBox.rectTransform, "选将详情框", 0, 0, 384, 416, 1.5f, BattlePalette.CopperInner);
+            RectTransform detailViewport = ui.Rect(root, "选将详情视口", 1464, 480, 376, 408);
+            Image detailHitSurface = detailViewport.gameObject.AddComponent<Image>();
+            detailHitSurface.color = new Color(1, 1, 1, 0);
+            detailHitSurface.raycastTarget = true;
+            detailViewport.gameObject.AddComponent<RectMask2D>();
+            ScrollRect detailScroll = detailViewport.gameObject.AddComponent<ScrollRect>();
+            detailScroll.viewport = detailViewport;
+            detailScroll.horizontal = false;
+            detailScroll.vertical = true;
+            detailScroll.movementType = ScrollRect.MovementType.Clamped;
+            detailScroll.scrollSensitivity = 36;
+            RectTransform detailContent = ui.Rect(detailViewport, "选将详情内容", 0, 0, 376, 624);
+            detailScroll.content = detailContent;
+            Text detail = RosterText(detailContent, "选将详情", "点击武将查看特点、数值与三阶成长", 6, 30, 18, BattlePalette.Muted);
+            Text feature = RosterText(detailContent, "选将特点", "", 38, 52, 17, BattlePalette.Ink);
+            Text metrics = RosterText(detailContent, "选将数值", "", 92, 96, 16, BattlePalette.Ink);
+            Text damageNote = RosterText(detailContent, "选将数值口径", "", 190, 40, 14, BattlePalette.Muted);
+            Text strength = RosterText(detailContent, "选将优点", "", 240, 48, 16, BattlePalette.Jade);
+            Text limitation = RosterText(detailContent, "选将局限", "", 292, 48, 16, BattlePalette.Danger);
+            Text useCase = RosterText(detailContent, "选将适合", "", 344, 48, 16, BattlePalette.Ink);
+            Text timing = RosterText(detailContent, "选将出手节奏", "", 406, 84, 16, BattlePalette.Ink);
+            Text growth = RosterText(detailContent, "选将成长说明", "", 496, 116, 16, BattlePalette.Muted);
+            AppTheme.Label(ui, root, "上滑查看出手节奏与三阶成长", 1460, 896, 384, 24, 15, BattlePalette.Muted, TextAnchor.MiddleCenter);
             HeroDefinition inspected = null;
             int inspectedLevel = 1;
             System.Action inspect = () =>
@@ -174,17 +198,28 @@ namespace YanyiSandpan.Presentation
                     tier.Value.Label.color = active ? BattlePalette.Silk : BattlePalette.Ink;
                 }
                 if (inspected == null) return;
-                description.text = inspected.Name + " · " + FactionTitle(inspected.Faction) + " · " + inspected.Role + " · " + inspectedLevel + "阶\n" +
-                    "招募 " + inspected.Cost + " · 最大射界 " + Mathf.RoundToInt(BattleSession.GetMaximumRange(inspected, inspectedLevel)) +
-                    "\n基础威力 " + Mathf.RoundToInt(inspected.Damage) + "\n" +
-                    BattleSession.GetAttackTimingDescription(inspected, inspectedLevel) + "\n\n" +
-                    BattleSession.GetGrowthDescription(inspected, inspectedLevel);
+                detail.color = BattlePalette.Ink;
+                detail.text = inspected.Name + " · " + FactionTitle(inspected.Faction) + " · " + inspected.Role + " · " + inspectedLevel + "阶";
+                feature.text = "特点  " + (inspected.SelectionFeature ?? inspected.Description);
+                string timingText = inspected.Skill == "ambush" ? "入区触发/每敌1次" :
+                    inspected.SkillCooldown.ToString("0.##", CultureInfo.InvariantCulture) + "秒特色冷却";
+                metrics.text = "招募 " + inspected.Cost + " · 射界 " + Mathf.RoundToInt(BattleSession.GetMaximumRange(inspected, inspectedLevel)) +
+                    "\n普攻单击 " + FormatPreviewDamage(BattleSession.GetBasicDamagePreview(inspected, inspectedLevel)) +
+                    " · 间隔 " + inspected.BasicAttackInterval.ToString("0.###", CultureInfo.InvariantCulture) + "秒" +
+                    "\n特色伤害基准 " + FormatPreviewDamage(BattleSession.GetPrimarySkillDamagePreview(inspected, inspectedLevel)) +
+                    "\n技能触发 " + timingText;
+                damageNote.text = "单目标原始估值；不含护甲、军势、易伤及友军增益；多段总伤害另看技能特点。";
+                strength.text = "优点  " + (inspected.SelectionStrength ?? "");
+                limitation.text = "局限  " + (inspected.SelectionLimitation ?? "");
+                useCase.text = "适合  " + (inspected.SelectionUseCase ?? "");
+                timing.text = "出手节奏  " + BattleSession.GetAttackTimingDescription(inspected, inspectedLevel);
+                growth.text = inspectedLevel + "阶成长  " + BattleSession.GetGrowthDescription(inspected, inspectedLevel);
             };
             for (int tier = 1; tier <= 3; tier++)
             {
                 int capturedTier = tier;
                 UiButton preview = AppTheme.Button(ui, root, tier + "阶", 1468 + (tier - 1) * 122, 398, 108, 72,
-                    () => { inspectedLevel = capturedTier; inspect(); }, BattlePalette.Mist, 25);
+                    () => { inspectedLevel = capturedTier; detailScroll.verticalNormalizedPosition = 1; inspect(); }, BattlePalette.Mist, 25);
                 preview.Rect.name = "选将成长" + tier;
                 tiers[tier] = preview;
             }
@@ -233,6 +268,7 @@ namespace YanyiSandpan.Presentation
                 {
                     inspected = hero;
                     inspectedLevel = 1;
+                    detailScroll.verticalNormalizedPosition = 1;
                     inspect();
                     GameAudio.Button();
                 }, BattlePalette.Card, 28, false);
@@ -296,6 +332,17 @@ namespace YanyiSandpan.Presentation
             begin = AppTheme.Button(ui, root, "进入沙盘  ›", 1450, 968, 400, 80, () => game.BeginBattle(level, selected));
             refresh();
         }
+
+        private Text RosterText(RectTransform parent, string name, string value, float y, float height, int size, Color color)
+        {
+            Text label = AppTheme.Label(ui, parent, value, 10, y, 356, height, size, color, TextAnchor.UpperLeft);
+            label.gameObject.name = name;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            return label;
+        }
+
+        private static string FormatPreviewDamage(float amount)
+        { return amount.ToString("0.#", CultureInfo.InvariantCulture); }
 
         private string BossNames(LevelDefinition level)
         {

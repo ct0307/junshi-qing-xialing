@@ -967,6 +967,33 @@ internal static class DomainTests
             Check(CatalogValidator.Validate(null).Count > 0); GameDatabase db = Fixture(); db.Heroes[0].Damage = float.NaN; db.Enemies[0].Armor = float.PositiveInfinity; db.Levels[0].Waves[0].Groups[0].Interval = -1; db.Levels[0].Routes[0].Points.Clear();
             Check(CatalogValidator.Validate(db).Count >= 4); db.Levels[0].Waves = null; Check(CatalogValidator.Validate(db).Count > 0);
         });
+        if (args.Length > 0 && File.Exists(args[0])) Run("选将伤害预览随阶位并读取真实狙击系数", delegate {
+            GameDatabase db = new JavaScriptSerializer { MaxJsonLength = 16777216 }.Deserialize<GameDatabase>(File.ReadAllText(args[0]));
+            HeroDefinition huang = db.FindHero("huang_zhong");
+            Near(12f, BattleSession.GetBasicDamagePreview(huang, 1));
+            Near(80.73f, BattleSession.GetPrimarySkillDamagePreview(huang, 1), .01f);
+            Near(90.4176f, BattleSession.GetPrimarySkillDamagePreview(huang, 2), .02f);
+            Near(100.1052f, BattleSession.GetPrimarySkillDamagePreview(huang, 3), .02f);
+            Near(429f, BattleSession.GetMaximumRange(huang, 1));
+            Near(429f, BattleSession.GetMaximumRange(huang, 2));
+            Near(495f, BattleSession.GetMaximumRange(huang, 3));
+            Near(9.6f, BattleSession.GetPrimarySkillDamagePreview(db.FindHero("xun_yu"), 1));
+        });
+        if (args.Length > 0 && File.Exists(args[0])) Run("正式武将选将说明字段必填", delegate {
+            GameDatabase db = new JavaScriptSerializer { MaxJsonLength = 16777216 }.Deserialize<GameDatabase>(File.ReadAllText(args[0]));
+            HeroDefinition hero = db.Heroes[0];
+            string original = hero.SelectionFeature; hero.SelectionFeature = "";
+            Check(CatalogValidator.Validate(db).Any(issue => issue.Contains(hero.Id) && issue.Contains("特点")), "空特点字段必须报告角色与字段");
+            hero.SelectionFeature = original;
+            original = hero.SelectionStrength; hero.SelectionStrength = "";
+            Check(CatalogValidator.Validate(db).Any(issue => issue.Contains(hero.Id) && issue.Contains("优点")), "空优点字段必须报告角色与字段");
+            hero.SelectionStrength = original;
+            original = hero.SelectionLimitation; hero.SelectionLimitation = "";
+            Check(CatalogValidator.Validate(db).Any(issue => issue.Contains(hero.Id) && issue.Contains("局限")), "空局限字段必须报告角色与字段");
+            hero.SelectionLimitation = original;
+            hero.SelectionUseCase = "";
+            Check(CatalogValidator.Validate(db).Any(issue => issue.Contains(hero.Id) && issue.Contains("适合")), "空适用字段必须报告角色与字段");
+        });
         if (args.Length > 0 && File.Exists(args[0])) Run("生成的25人5关目录通过规则校验", delegate {
             GameDatabase db = new JavaScriptSerializer { MaxJsonLength = 16777216 }.Deserialize<GameDatabase>(File.ReadAllText(args[0]));
             Equal(25, db.Heroes.Count); Equal(5, db.Levels.Count); List<string> issues = CatalogValidator.Validate(db); Check(issues.Count == 0, string.Join("；", issues.ToArray()));

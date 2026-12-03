@@ -15,10 +15,20 @@ namespace YanyiSandpan.Domain
             if (database.SchemaVersion != 1) errors.Add("不支持的目录版本");
             if (database.Heroes == null || database.Enemies == null || database.Levels == null) { errors.Add("角色、敌军与关卡列表不能为空"); return errors; }
             HashSet<string> heroes = new HashSet<string>(), enemies = new HashSet<string>(), levels = new HashSet<string>();
+            bool hasSelectionTraits = database.Heroes.Exists(hero => hero != null &&
+                (!string.IsNullOrWhiteSpace(hero.SelectionFeature) || !string.IsNullOrWhiteSpace(hero.SelectionStrength) ||
+                 !string.IsNullOrWhiteSpace(hero.SelectionLimitation) || !string.IsNullOrWhiteSpace(hero.SelectionUseCase)));
             foreach (HeroDefinition hero in database.Heroes)
             {
                 if (hero == null) { errors.Add("角色条目为空"); continue; }
                 Unique(heroes, hero.Id, "角色", errors);
+                if (hasSelectionTraits)
+                {
+                    if (string.IsNullOrWhiteSpace(hero.SelectionFeature)) errors.Add("选将特点为空：" + hero.Id);
+                    if (string.IsNullOrWhiteSpace(hero.SelectionStrength)) errors.Add("选将优点为空：" + hero.Id);
+                    if (string.IsNullOrWhiteSpace(hero.SelectionLimitation)) errors.Add("选将局限为空：" + hero.Id);
+                    if (string.IsNullOrWhiteSpace(hero.SelectionUseCase)) errors.Add("选将适合情形为空：" + hero.Id);
+                }
                 if (!string.IsNullOrEmpty(hero.Faction) && !FactionRules.IsKnown(hero.Faction)) errors.Add("角色阵营未知：" + hero.Id);
                 if (!HeroSkills.Contains(hero.Skill ?? "")) errors.Add("角色技能未知：" + hero.Id);
                 if (hero.Cost <= 0 || !Positive(hero.Range) || !Positive(hero.Damage) || !Positive(hero.AttackInterval)) errors.Add("角色价格、射程、伤害与攻速必须大于零：" + hero.Id);

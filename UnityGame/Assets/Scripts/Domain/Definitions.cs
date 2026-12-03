@@ -22,6 +22,10 @@ namespace YanyiSandpan.Domain
         public string Title;
         public string Role;
         public string Description;
+        public string SelectionFeature;
+        public string SelectionStrength;
+        public string SelectionLimitation;
+        public string SelectionUseCase;
         public string Skill;
         public string SpriteId;
         public string Accent;

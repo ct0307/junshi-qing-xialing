@@ -26,12 +26,20 @@ public static class UiReliefChecks
         if (Resources.Load<Texture2D>("Game/UiSkin/stratagem_rolling_stone") == null)
             throw new InvalidOperationException("缺少 Game/UiSkin/stratagem_rolling_stone");
 
+        // 0. 同步校验选将界面 25 将四段特点说明、动态阶位数值、首屏可见与热区
+        UiRefinementMenuChecks.Verify(db);
+
         BattleView.SuppressStratagemHintPersistence = true;
         try
         {
             using (var scene = new UiRefinementChecks.Scene(db))
             {
                 LevelDefinition hj = db.FindLevel("huangjin");
+                scene.Flow.ShowRoster(hj);
+                scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "选将卡_huang_zhong").onClick.Invoke();
+                scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "选将成长2").onClick.Invoke();
+                CaptureThree(scene, output, "huangjin-roster-traits");
+
                 scene.Flow.BeginBattle(hj, new List<string>(hj.RecommendedRoster));
                 BattleSession battle = scene.Flow.CurrentSession;
 

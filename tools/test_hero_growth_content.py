@@ -8,6 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 NEW_FIELDS = {"BasicAttackInterval", "BasicDamageScale", "SkillCooldown", "SkillDamageScale"}
+SELECTION_FIELDS = {"SelectionFeature", "SelectionStrength", "SelectionLimitation", "SelectionUseCase"}
 
 
 class HeroGrowthContentTests(unittest.TestCase):
@@ -30,6 +31,15 @@ class HeroGrowthContentTests(unittest.TestCase):
                 self.assertLessEqual(hero["SkillCooldown"], 6)
                 self.assertLessEqual(hero["BasicDamageScale"], 1)
                 self.assertLessEqual(hero["SkillDamageScale"], 6)
+
+    def test_all_heroes_have_concise_selection_traits(self):
+        self.assertEqual(25, len(self.database["Heroes"]))
+        for hero in self.database["Heroes"]:
+            with self.subTest(hero=hero["Id"]):
+                self.assertTrue(SELECTION_FIELDS <= set(hero), "缺少选将特点字段")
+                for field in SELECTION_FIELDS:
+                    self.assertTrue(hero[field].strip(), field)
+                    self.assertLessEqual(len(hero[field]), 32, field)
 
     def test_identity_prices_and_routes_are_preserved(self):
         identity = ("Id", "Name", "Title", "Role", "Skill", "SpriteId", "Accent", "Cost", "Range", "Damage", "AttackInterval")

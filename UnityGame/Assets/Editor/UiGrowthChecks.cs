@@ -61,8 +61,10 @@ public static class UiGrowthChecks
                 {
                     NamedButton(scene.Root, "选将成长" + tier).onClick.Invoke();
                     Text detail = NamedText(scene.Root, "选将详情");
-                    Require(detail.text.Contains(BattleSession.GetGrowthDescription(hero, tier)), "选将成长未读取实际等级：" + hero.Name + tier);
+                    Text growthText = scene.Root.GetComponentsInChildren<Text>().FirstOrDefault(t => t.name == "选将成长说明") ?? detail;
+                    Require(growthText.text.Contains(BattleSession.GetGrowthDescription(hero, tier)), "选将成长未读取实际等级：" + hero.Name + tier);
                     UiTypographyChecks.Check(detail, hero.Name + tier + "阶选将详情");
+                    if (growthText != detail) UiTypographyChecks.Check(growthText, hero.Name + tier + "阶选将成长说明");
                 }
             }
             Require(scene.Root.GetComponentsInChildren<Text>().Any(t => t.text == "已选 1 / 10"), "查看25将三阶成长时更改了阵容");

@@ -82,6 +82,35 @@ HERO_ROWS = [
     ("lu_su", "鲁肃", "江东粮台", "灵活补位", "supply", 90, 225, 12, 1.15, "#B19C74", "每波结束补充少量军饷，整局收益设有上限。"),
 ]
 
+# 选将说明四段：特点、优点、局限、适合情形（每条非空且不超过32字，与实际技能条件一致）。
+HERO_SELECTION_TRAITS = {
+    "guan_yu": ("持续锁定一名敌人叠加刀势", "锁定不转火时伤害逐层提高", "转火会失去多数刀势层数", "拦截高血量且持续可攻击的目标"),
+    "huang_zhong": ("超远程点射，优先攻击最接近城门的敌人", "射界远；击退目标后能追射一次", "主要打单体；追射须先击退目标", "远路守点并补击逼近城门的敌军"),
+    "xu_chu": ("单敌重击，多敌时挥锤横扫", "单敌时特色攻击伤害更集中", "射界较短；群战横扫单目标伤害较低", "部署在敌群汇聚的近路"),
+    "taishi_ci": ("每轮双箭，分射不同目标", "每轮2箭；三阶增至3箭，可集火", "敌人少时多目标优势难发挥", "并行路线或小股敌军交会处"),
+    "lv_bu": ("持续普攻之外，独立蓄力发动重斩", "扇形内每名敌人都受高额重斩", "重斩需蓄力1秒；敌人离开扇面会落空", "近路拦截密集敌群或强敌"),
+    "zhao_yun": ("枪势沿目标方向贯穿直线敌人", "敌人成列时一次可命中多名", "伤害受敌人排布和枪线方向影响", "直路或敌群纵向重叠处"),
+    "zhou_yu": ("火攻直击并留下2.5秒燃烧区域", "火区持续2.5秒，适合压制慢速敌群", "散开或快速离开火区时收益降低", "慢速密集敌群和道路长直段"),
+    "lu_xun": ("点燃敌人；击退后火种可向附近传播", "燃烧3秒；传播最多4/6/8名敌人", "传播要求目标靠近且受每次技能预算限制", "相邻敌群密集的路线"),
+    "yuan_shao": ("周期箭雨；三阶每次发动两轮", "每轮覆盖3或4个落点；三阶落两轮", "冷却较长；箭雨受落点密度和射界限制", "多路敌军同时进入射界"),
+    "guo_jia": ("延迟1.8秒爆裂，主目标受2.2倍伤害", "引爆还可波及附近目标", "爆裂有延迟；目标被击退前可能继续移动", "耐打敌人或紧密敌群"),
+    "zhang_fei": ("周期怒喝控制附近敌群", "核心范围震慑普通兵1.1秒；Boss最多0.3秒", "Boss硬控最多0.3秒；控制存在抗性间隔", "敌人靠近交汇处或Boss经过路线"),
+    "zhuge_liang": ("降低移速；高阶风眼持续2.5秒", "普通敌速降至55%，Boss降至80%", "自身伤害低；减速效果不叠加", "队友火力覆盖且路线交汇处"),
+    "ma_chao": ("蓄力枪击并击退普通敌人", "二阶起一轮最多击退3名普通兵", "Boss不会被击退；枪线和蓄力需对准目标", "高威胁普通兵接近城门的路线"),
+    "zhang_jiao": ("雷链在相邻敌人之间跳跃", "每轮最多连击4/5/7名，逐跳衰减", "敌人间距过大时雷链提前中断", "密集敌群或路线合流处"),
+    "lv_meng": ("敌人首次进入伏击区时发动额外袭击", "每名敌人进入区域都可触发一次", "同一敌人不会重复触发入区伏击", "敌军必经且覆盖连续的路线"),
+    "cao_cao": ("提升范围内友军伤害", "范围友军伤害提高18%至24%", "自身伤害低；友军需在指挥范围内", "与多名主力守将集中布阵"),
+    "diao_chan": ("对强敌施加2.5秒易伤", "2.5秒内队友对目标多造成25%伤害", "需有队友集火；同类易伤不叠加", "配合主力集火Boss或精英"),
+    "pang_tong": ("连接3秒，转移目标所受伤害的30%", "多名连接目标可共享伤害", "连环持续3秒且只传递一层", "敌人靠近、队友能同时攻击时"),
+    "xun_yu": ("友军命中时触发独立协射", "协射冷却1.5秒；三阶每轮双箭", "需友军在协射范围内命中目标", "部署在多名主力射程交叠处"),
+    "sima_yi": ("干扰Boss或敌方军医的技能", "Boss延后最多0.7秒；高阶延长破绽并可接力", "不影响普通敌人；效果受免疫和上限约束", "针对Boss或军医出场波次"),
+    "sun_shangxiang": ("优先攻击残血目标并快速追击", "目标低于30%生命时造成1.8倍伤害", "目标血量较高时斩杀加成不触发", "补刀并清理残血敌军"),
+    "zhang_liao": ("攻击队首，并向其身后扇形溅射", "一阶次目标不设人数上限；二阶起限3名", "散开或不在队首后方时收益降低", "敌人沿道路聚集成列时"),
+    "jiang_wei": ("按敌距交替枪阵与弓阵", "射程内可攻击，三阶换阵后额外接力", "输出方式随敌距切换，依赖阵位覆盖", "路线距离变化大或多路兼顾"),
+    "hua_tuo": ("波末恢复城防，每波最多2点", "整局最多恢复8点城防", "城防已满时无收益；不能挽回零城防", "预计会漏兵且仍保有城防的阵容"),
+    "lu_su": ("波次间补充军饷，整局最多100", "高阶可预支当前波补给补足交易差额", "收益受波次、等级和100军饷上限限制", "需要尽早部署或升级跨过军饷缺口"),
+}
+
 # 固定游戏归属的唯一来源；不随关卡历史时间变化。
 FACTION_HEROES = {
     "wei": ("xu_chu", "guo_jia", "cao_cao", "xun_yu", "sima_yi", "zhang_liao"),
@@ -635,7 +664,14 @@ def make_database():
                    SpriteId=f"Game/Characters/{slug}", Accent=accent, Cost=cost, Range=reach,
                    Damage=damage, AttackInterval=interval)
               for slug, name, title, role, skill, cost, reach, damage, interval, accent, description in HERO_ROWS]
+    if set(HERO_SELECTION_TRAITS) != {hero["Id"] for hero in heroes}:
+        raise ValueError("每名武将必须恰有一份选将特点文案")
     for hero in heroes:
+        feature, strength, limitation, use_case = HERO_SELECTION_TRAITS[hero["Id"]]
+        if any(not value.strip() or len(value) > 32 for value in (feature, strength, limitation, use_case)):
+            raise ValueError("选将特点文案必须非空且每条不超过32字：" + hero["Id"])
+        hero.update(SelectionFeature=feature, SelectionStrength=strength,
+                    SelectionLimitation=limitation, SelectionUseCase=use_case)
         interval, basic_scale, cooldown, skill_scale = HERO_COMBAT_BUDGETS[hero["Id"]]
         hero.update(BasicAttackInterval=interval, BasicDamageScale=basic_scale,
                     SkillCooldown=cooldown, SkillDamageScale=skill_scale)
@@ -881,7 +917,7 @@ def verify_database(database):
                 "RouteDefinition": {"Points": "Point2"}, "SlotDefinition": {"Position": "Point2"},
                 "WaveDefinition": {"Groups": "SpawnGroup"}}
     def check_keys(value, schema):
-        optional = {"CombatRuleVersion", "Deployment"} if schema == "LevelDefinition" else set()
+        optional = {"CombatRuleVersion", "Deployment", "WavePacing", "Stratagem", "FactionCombo"} if schema == "LevelDefinition" else set()
         if set(value) - schemas[schema] or schemas[schema] - set(value) - optional:
             errors.append(f"{schema}字段不同：{set(value) ^ schemas[schema]}")
         for key, next_schema in children.get(schema, {}).items():
@@ -897,6 +933,10 @@ def verify_database(database):
         for field in ("BasicAttackInterval", "BasicDamageScale", "SkillCooldown", "SkillDamageScale"):
             if not math.isfinite(hero[field]) or hero[field] <= 0:
                 errors.append("角色独立节奏预算非法：" + hero["Id"] + "/" + field)
+        for field in ("SelectionFeature", "SelectionStrength", "SelectionLimitation", "SelectionUseCase"):
+            text = hero.get(field, "")
+            if not isinstance(text, str) or not text.strip() or len(text) > 32:
+                errors.append("角色选将说明非法：" + hero["Id"] + "/" + field)
     for level in database["Levels"]:
         if not 30 <= len(level["Slots"]) <= 40 or len({s["Id"] for s in level["Slots"]}) != len(level["Slots"]):
             errors.append("阵位数量或ID错误：" + level["Id"])
