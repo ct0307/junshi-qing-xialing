@@ -308,14 +308,18 @@ namespace YanyiSandpan.Presentation
                 {
                     Point2 a = item.RelatedPositions[0];
                     Point2 b = item.RelatedPositions[1];
-                    Streak(a, b, new Color(0.84f, 0.34f, 0.22f, 0.85f), .45f, 18f);
+                    Streak(a, b, new Color(0.92f, 0.36f, 0.16f, 0.78f), .52f, 26f);
+                    Streak(a, b, new Color(1.0f, 0.72f, 0.28f, 0.65f), .40f, 10f);
                     Sprite stone = ui.LoadSprite("Game/UiSkin/stratagem_rolling_stone");
-                    for (int step = 0; step <= 4; step++)
+                    float[] stops = { 0.08f, 0.50f, 0.92f };
+                    float[] sizes = { 96f, 114f, 130f };
+                    float[] angles = { 18f, -24f, 42f };
+                    for (int step = 0; step < stops.Length; step++)
                     {
-                        float t = step / 4f;
+                        float t = stops[step];
                         Point2 p = new Point2(Mathf.Lerp(a.X, b.X, t), Mathf.Lerp(a.Y, b.Y, t));
-                        Ring(p, 118f, .38f + step * .05f, BattlePalette.Copper, true);
-                        SpawnStratagemBadge(stone, p, 76f, .42f + step * .04f, 4);
+                        Ring(p, sizes[step] * 1.15f, .42f + step * .08f, BattlePalette.Copper, true);
+                        SpawnStratagemBadge(stone, p, sizes[step], .48f + step * .08f, 4, angles[step]);
                     }
                 }
             }
@@ -382,18 +386,19 @@ namespace YanyiSandpan.Presentation
                 : stratagemId == "east_wind" ? "东风连营 · 破敌 ×" + count
                 : stratagemId == "arrow_volley" ? "万箭齐发 · 破敌 ×" + count
                 : "一令破敌 ×" + count;
-            Point2 bannerPos = new Point2(Mathf.Clamp(center.X, 220f, 1700f), Mathf.Clamp(center.Y, 200f, 840f));
+            Point2 bannerPos = new Point2(Mathf.Clamp(center.X, 240f, 1680f), Mathf.Clamp(center.Y, 210f, 840f));
             Effect banner = Floating(bannerPos, headline, stratagemId == "eight_trigrams" ? BattlePalette.Jade : BattlePalette.Danger, 1.35f, true);
             if (banner != null)
             {
-                banner.Label.fontSize = 34;
-                banner.Label.rectTransform.sizeDelta = new Vector2(380, 68);
+                banner.Label.fontSize = 36;
+                banner.Label.rectTransform.sizeDelta = new Vector2(400, 72);
                 banner.Pop = .22f;
-                UiFactory.Move(banner.Label.rectTransform, -190, -120);
+                UiFactory.Move(banner.Label.rectTransform, -200, -155);
+                banner.Root.SetAsLastSibling();
             }
         }
 
-        private void SpawnStratagemBadge(Sprite sprite, Point2 position, float size, float duration, int priority)
+        private void SpawnStratagemBadge(Sprite sprite, Point2 position, float size, float duration, int priority, float angleDegrees = 0f)
         {
             if (sprite == null) return;
             Effect badge = Take(duration, true, priority);
@@ -404,8 +409,10 @@ namespace YanyiSandpan.Presentation
             badge.Image.color = Color.white;
             badge.Color = Color.white;
             badge.Pop = .25f;
+            badge.Image.rectTransform.pivot = new Vector2(.5f, .5f);
             badge.Image.rectTransform.sizeDelta = new Vector2(size, size);
-            UiFactory.Move(badge.Image.rectTransform, -size * .5f, -size * .5f);
+            badge.Image.rectTransform.localRotation = Quaternion.Euler(0, 0, angleDegrees);
+            badge.Image.rectTransform.anchoredPosition = Vector2.zero;
             UiFactory.Move(badge.Root, position.X, position.Y);
         }
 

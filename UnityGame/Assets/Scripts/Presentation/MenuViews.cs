@@ -29,12 +29,7 @@ namespace YanyiSandpan.Presentation
         public void Main(RectTransform root)
         {
             UiSkin.PageBackdrop(ui, root, true);
-            if (database.Levels.Count > 0)
-            {
-                Image map = ui.Picture(root, database.Levels[0].MapResource, 0, 0, 1920, 1080);
-                map.color = new Color(1, 1, 1, .14f);
-            }
-            Image titlePanel = AppTheme.Box(ui, root, "题字留白", 60, 130, 910, 790, new Color(.968f, .958f, .928f, .88f));
+            Image titlePanel = AppTheme.Box(ui, root, "题字留白", 60, 130, 910, 790, new Color(.98f, .965f, .925f, .90f));
             UiSkin.DoubleFrame(ui, titlePanel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 6);
             AppTheme.Box(ui, root, "题字铜线", 120, 690, 430, 2, BattlePalette.Copper);
             UiSkin.SealBadge(ui, root, "题签", "令", 113, 175, 70, 88, BattlePalette.Danger, 45);
@@ -50,13 +45,17 @@ namespace YanyiSandpan.Presentation
                 if (hero == null) continue;
                 float x = 1005 + i * 210;
                 float y = 350 + (i == 1 ? -70 : 20);
-                // 椭圆贴住既有立绘台座，保持人物与地图之间的接地层次。
+                // 椭圆贴住既有立绘台座，保持人物与山水之间的接地层次。
                 ui.Circle(root, "主菜单接地阴影_" + hero.Id, x + 55, y + 294, 225, 35,
-                    new Color(.09f, .16f, .11f, .16f));
+                    new Color(.09f, .16f, .11f, .22f));
                 ui.Picture(root, hero.SpriteId, x, y, 340, 340);
-                AppTheme.Title(ui, root, hero.Name, x + 75, y + 337, 180, 55, 32, BattlePalette.Ink, TextAnchor.MiddleCenter);
+                Image plaque = AppTheme.Box(ui, root, "主菜单名将铭牌_" + hero.Id, x + 98, y + 340, 144, 48, new Color(.98f, .96f, .91f, .90f));
+                UiSkin.DrawRectBorder(ui, plaque.rectTransform, "铭牌铜边_" + hero.Id, 0, 0, 144, 48, 1.5f, BattlePalette.Copper);
+                AppTheme.Title(ui, root, hero.Name, x + 98, y + 338, 144, 50, 30, BattlePalette.Ink, TextAnchor.MiddleCenter);
             }
-            AppTheme.Label(ui, root, "军师一声令，名将守山河。", 1190, 800, 620, 65, 33, BattlePalette.Muted, TextAnchor.MiddleCenter);
+            Image sloganPlaque = AppTheme.Box(ui, root, "宣传语底牌", 1195, 804, 520, 56, new Color(.98f, .96f, .91f, .88f));
+            UiSkin.DrawRectBorder(ui, sloganPlaque.rectTransform, "宣传语铜边", 0, 0, 520, 56, 1.5f, BattlePalette.Copper);
+            AppTheme.Label(ui, root, "军师一声令，名将守山河。", 1195, 804, 520, 56, 30, BattlePalette.Ink, TextAnchor.MiddleCenter);
             AppTheme.Button(ui, root, "声音设置", 1560, 958, 275, 66, game.ShowAudioSettings, BattlePalette.Mist, 26);
         }
 

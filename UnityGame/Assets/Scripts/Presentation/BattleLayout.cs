@@ -13,8 +13,8 @@ namespace YanyiSandpan.Presentation
         public const float HeroSize = 170;
         public const float ReliefHeaderBottom = 84f;
         public const float ReliefDockCollapsedTop = 1002f;
-        public const float ReliefGroundScale = .80f;
-        public const float ReliefGroundOffset = 133f;
+        public const float ReliefGroundScale = .828f;
+        public const float ReliefGroundOffset = 94f;
 
         public static float ScreenY(float worldY) { return GroundOffset + worldY * GroundScale; }
 
@@ -42,8 +42,8 @@ namespace YanyiSandpan.Presentation
             Sprite map = ui.LoadSprite(mapResource);
             if (map != null)
             {
-                // 原图内侧为地形，道路与建筑仍与原始坐标一致；独立边框为上排角色留白。
-                bool gridMap = mapResource != null && mapResource.StartsWith("Game/MapsTopology/");
+                // 原图内侧为地形，道路与建筑仍与原始坐标一致；拓扑/手绘整幅图铺满全画框。
+                bool gridMap = mapResource != null && (mapResource.StartsWith("Game/MapsTopology/") || mapResource.StartsWith("Game/MapsRelief/"));
                 RawImage image = ui.Rect(ground, "地图内侧", gridMap ? 0 : 38, gridMap ? 0 : 144, gridMap ? 1920 : 1844, gridMap ? 1080 : 698).gameObject.AddComponent<RawImage>();
                 image.texture = map.texture;
                 image.uvRect = gridMap ? new Rect(0, 0, 1, 1) : new Rect(38f / 1920, 238f / 1080, 1844f / 1920, 698f / 1080);

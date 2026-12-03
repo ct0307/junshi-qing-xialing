@@ -55,9 +55,8 @@ public static class UiReliefChecks
                 Require(guideText != null && guideText.gameObject.activeInHierarchy && guideText.text.Contains("1/3"),
                     "黄巾首玩应显示第1步部署引导");
 
-                // 1. 备战期间先部署关羽+张飞+黄忠触发蜀合击，并升阶推进三步引导，再继续布阵
+                // 1. 备战期间先部署关羽+黄忠触发蜀合击，并升阶推进三步引导
                 RecruitNearStart(db, hj, battle, "guan_yu");
-                RecruitNearStart(db, hj, battle, "zhang_fei");
                 RecruitNearStart(db, hj, battle, "huang_zhong");
                 scene.Flow.Tick(0);
 
@@ -66,8 +65,6 @@ public static class UiReliefChecks
                 Require(battle.TryUpgrade(firstHero.SlotId) == null, "初始军饷应足以升阶首位守将");
                 scene.Flow.Tick(0);
                 Require(guideText.text.Contains("3/3"), "升阶守将后首玩引导应自动推进到第3步下令");
-                RecruitNearStart(db, hj, battle, "zhou_yu");
-                scene.Flow.Tick(0);
 
                 VerifySingleRowHeader(scene.Root, "黄巾备战");
                 VerifyViewportRatio(scene.Root, 0.78f);
@@ -85,13 +82,40 @@ public static class UiReliefChecks
                     "开战后窄条应可见");
                 VerifySingleRowHeader(scene.Root, "黄巾开战");
 
-                // 手动展开再收起
+                // 手动展开将册，验证展开后继续部署武将不会强行自动收起，再由玩家手动收起
                 scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "展开将册").onClick.Invoke();
                 Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
                     "点击展开将册应恢复展开面板");
+                for (int w = 0; w < 600 && battle.Gold < db.FindHero("lu_su").Cost; w++) scene.Flow.Tick(1f / 30f);
+                Button luSuCard = scene.Root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == "战斗武将卡" && b.GetComponentInChildren<Text>().text.Contains("鲁肃"));
+                if (luSuCard == null)
+                {
+                    Button pageBtn = scene.Root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.GetComponentInChildren<Text>() != null && b.GetComponentInChildren<Text>().text.Contains("1/2"));
+                    if (pageBtn != null) pageBtn.onClick.Invoke();
+                    luSuCard = scene.Root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == "战斗武将卡" && b.GetComponentInChildren<Text>().text.Contains("鲁肃"));
+                }
+                if (luSuCard != null && battle.CanAffordTransaction(db.FindHero("lu_su").Cost))
+                {
+                    luSuCard.onClick.Invoke();
+                    SlotDefinition freeSlot = hj.Slots.FirstOrDefault(s => DeploymentRules.IsAvailable(hj, s.Position, battle.Heroes, -1));
+                    if (freeSlot != null)
+                    {
+                        Require(battle.TryRecruit("lu_su", freeSlot.Id) == null, "交战中补将失败");
+                        scene.Flow.Tick(0);
+                        Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
+                            "交战中部署武将后将册应保持展开，不得强制自动收起");
+                    }
+                }
                 scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "收起将册").onClick.Invoke();
                 Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方收起窄条" && r.gameObject.activeInHierarchy),
                     "点击收起将册应回到窄条");
+
+                // 额外采集新版明快青绿山水主菜单截图
+                using (var menuPreview = new UiRefinementChecks.Scene(db))
+                {
+                    menuPreview.Flow.ShowMainMenu();
+                    CaptureSingle1920(menuPreview, Path.Combine(output, "main-menu-handpainted-1920.png"));
+                }
 
                 // 3. 推进黄巾进入中后段密集人海，直到攒满军令且敌兵聚集（继续补将保证过波与清兵）
                 int step = 0;

@@ -435,7 +435,6 @@ namespace YanyiSandpan.Presentation
                     selectedHero = null;
                     SyncUnits();
                     HandleEvents();
-                    if (reliefMode && Session.State == BattleState.Running) SetRosterExpanded(false);
                 }
             }
             else if (Session.Heroes.Exists(h => h.SlotId == selectedSlot))

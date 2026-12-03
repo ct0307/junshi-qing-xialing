@@ -39,6 +39,10 @@ namespace YanyiSandpan.Presentation
         private float facing = 1f;
         private bool hasLastPosition;
         private float lastX;
+        private float lastY;
+        private float marchPhase;
+        private bool stunnedState;
+        private float upgradePulseAt = -10f;
         private Vector2 retireVelocity;
         private float retireSpin;
 
@@ -117,6 +121,10 @@ namespace YanyiSandpan.Presentation
             retireSpin = 0f;
             facing = 1f;
             hasLastPosition = false;
+            lastY = 0f;
+            marchPhase = (displayName != null ? displayName.GetHashCode() & 0xFF : 0) * 0.05f;
+            stunnedState = false;
+            upgradePulseAt = -10f;
             this.displayName = displayName;
             name.text = this.displayName;
             name.transform.parent.gameObject.SetActive(false);
@@ -139,11 +147,17 @@ namespace YanyiSandpan.Presentation
             if (enemy && hasLastPosition)
             {
                 float dx = position.X - lastX;
+                float dy = position.Y - lastY;
                 if (dx < -.25f) facing = -1f;
                 else if (dx > .25f) facing = 1f;
+                float moved = Mathf.Sqrt(dx * dx + dy * dy);
+                if (!stunned && moved > 0.01f)
+                    marchPhase += moved * (IsBoss ? 0.09f : 0.17f);
             }
             lastX = position.X;
+            lastY = position.Y;
             hasLastPosition = true;
+            stunnedState = stunned;
             Position = position;
             UiFactory.Move(Root, position.X, position.Y);
             if (labelGroup != null) UiFactory.Move(labelGroup, position.X, position.Y);
@@ -154,6 +168,7 @@ namespace YanyiSandpan.Presentation
             status.text = stunned ? "眩晕" : slowed ? "减速" : "";
             if (!enemy && displayedLevel != level)
             {
+                if (displayedLevel > 0 && level > displayedLevel) upgradePulseAt = time;
                 displayedLevel = level;
                 levelText.text = level > 0 ? level.ToString() : "";
                 levelText.transform.parent.gameObject.SetActive(false);
@@ -238,14 +253,14 @@ namespace YanyiSandpan.Presentation
             // 致命一击也先亮起，再随同一实秒时钟淡出；暂停时两者一起冻结。
             float hitElapsed = time - hitAt;
             float flash = hitElapsed >= 0 && hitElapsed < .12f ? 1 - hitElapsed / .12f : 0;
-            body.color = body.sprite == null ? Color.clear : Color.Lerp(bodyTint, new Color(1, .91f, .69f, 1), flash * .82f);
+            body.color = body.sprite == null ? Color.clear : Color.Lerp(bodyTint, new Color(1, .94f, .76f, 1), flash * .88f);
             if (IsRetiring)
             {
                 float progress = Mathf.Clamp01((time - retireAt) / .24f);
                 visibility.alpha = 1 - progress;
                 if (enemy && !IsBoss)
                 {
-                    float arc = Mathf.Sin(progress * Mathf.PI) * 28f;
+                    float arc = Mathf.Sin(progress * Mathf.PI) * 34f;
                     body.rectTransform.anchoredPosition = bodyOrigin + retireVelocity * progress + new Vector2(0, arc);
                     body.rectTransform.localRotation = Quaternion.Euler(0, 0, retireSpin * progress);
                 }
@@ -253,29 +268,58 @@ namespace YanyiSandpan.Presentation
                 {
                     body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(0, -progress * 8);
                 }
-                float retiringScale = 1 - progress * .12f;
+                float retiringScale = 1 - progress * .14f;
                 body.rectTransform.localScale = new Vector3(retiringScale * facing, retiringScale, 1);
+                contactShadow.rectTransform.localScale = Vector3.one * (1f - progress * 0.5f);
                 IsRetired = progress >= 1;
                 return;
             }
-            bool skillActive = time - skillAt >= 0 && time - skillAt < .3f;
+            bool skillActive = time - skillAt >= 0 && time - skillAt < .32f;
             if (!enemy && time >= chargeAt && time < chargeUntil)
             {
                 float charge = Mathf.Clamp01((time - chargeAt) / Mathf.Max(.01f, chargeUntil - chargeAt));
-                body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(-6 * charge, -3 * charge);
-                body.rectTransform.localScale = Vector3.one * (1 - .035f * charge);
-                body.color = Color.Lerp(bodyTint, new Color(1, .81f, .49f, 1), charge * .35f);
+                body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(-7 * charge, -3 * charge);
+                body.rectTransform.localRotation = Quaternion.Euler(0, 0, 5f * charge * facing);
+                float chargeScale = 1f - .03f * charge;
+                body.rectTransform.localScale = new Vector3(chargeScale * facing, chargeScale, 1f);
+                body.color = Color.Lerp(bodyTint, new Color(1, .84f, .52f, 1), charge * .42f);
+                return;
+            }
+            if (enemy)
+            {
+                // 手绘塔防踏步弹跳 + 轻微摇摆 + 受击弹性挤压
+                float hop = stunnedState ? 0f : Mathf.Abs(Mathf.Sin(marchPhase)) * (IsBoss ? 4.5f : 6.5f);
+                float tilt = stunnedState
+                    ? Mathf.Sin(time * 28f) * 3.2f
+                    : Mathf.Sin(marchPhase) * (IsBoss ? 2.4f : 4.6f);
+                float squashX = 1f + flash * 0.14f;
+                float squashY = 1f - flash * 0.11f;
+                body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(0, hop);
+                body.rectTransform.localRotation = Quaternion.Euler(0, 0, tilt);
+                body.rectTransform.localScale = new Vector3(squashX * facing, squashY, 1f);
+                float shadowScale = Mathf.Clamp(1f - hop * 0.028f, 0.78f, 1.05f);
+                contactShadow.rectTransform.localScale = new Vector3(shadowScale, shadowScale, 1f);
                 return;
             }
             float elapsed = time - (skillActive ? skillAt : attackAt);
-            float duration = skillActive ? .3f : .18f;
+            float duration = skillActive ? .32f : .20f;
             float attack = elapsed >= 0 && elapsed < duration ? Mathf.Sin(elapsed / duration * Mathf.PI) : 0;
-            float bob = Mathf.Sin(time * 2.3f + Position.X * .025f) * 1.4f;
-            float reach = skillActive ? (skillId == "cleave" ? 22 : skillId == "rain" ? 5 : skillId == "fire" ? 8 : 17) : 7;
+            float breath = Mathf.Sin(time * 2.6f + Position.X * .025f);
+            float bob = breath * 1.4f;
+            float upgradeElapsed = time - upgradePulseAt;
+            float upgradePulse = upgradeElapsed >= 0 && upgradeElapsed < .42f ? Mathf.Sin(upgradeElapsed / .42f * Mathf.PI) : 0f;
+            if (upgradePulse > 0.01f)
+                body.color = Color.Lerp(body.color, new Color(1f, 0.92f, 0.52f, 1f), upgradePulse * 0.72f);
+            float reach = skillActive ? (skillId == "cleave" ? 24 : skillId == "rain" ? 6 : skillId == "fire" ? 9 : 19) : 8;
             Vector2 movement = skillActive ? attackDirection * (attack * reach) : Vector2.right * (attack * reach);
-            body.rectTransform.anchoredPosition = bodyOrigin + movement + new Vector2(0, bob + attack * 4);
-            float scale = 1 + attack * (skillActive ? .10f : .06f);
-            body.rectTransform.localScale = new Vector3(scale * facing, scale, 1);
+            body.rectTransform.anchoredPosition = bodyOrigin + movement + new Vector2(0, bob + attack * 4f);
+            float lean = skillActive ? -attack * 6.0f * facing : 0f;
+            body.rectTransform.localRotation = Quaternion.Euler(0, 0, lean);
+            // 友军保持严格等比缩放并严守顶栏安全边界；升阶以金光闪烁与阴影扩散表达。
+            float idleBreathScale = attack < 0.05f ? breath * 0.012f : 0f;
+            float uniformScale = 1f + idleBreathScale + attack * (skillActive ? .10f : .06f);
+            body.rectTransform.localScale = new Vector3(uniformScale * facing, uniformScale, 1f);
+            contactShadow.rectTransform.localScale = Vector3.one * (1f + attack * 0.06f + upgradePulse * 0.14f);
         }
 
         public void Hide()
