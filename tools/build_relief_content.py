@@ -548,10 +548,12 @@ def build_database() -> dict:
         lv["CombatRuleVersion"] = VERSION
         lv["WavePacing"] = copy.deepcopy(common_pacing)
         lv["FactionCombo"] = copy.deepcopy(common_combo)
+        relief_map = ROOT / "UnityGame" / "Assets" / "Resources" / "Game" / "MapsRelief" / f"{lid}.png"
+        if relief_map.exists():
+            lv["MapResource"] = f"Game/MapsRelief/{lid}"
 
         if lid == "huangjin":
             lv["InitialGold"] = 355
-            lv["MapResource"] = "Game/MapsRelief/huangjin"
             lv["Waves"] = build_huangjin_waves(routes[0])
             lv["Stratagem"] = {
                 "Enabled": True,
@@ -696,50 +698,54 @@ def generate_stratagem_assets() -> None:
         sd.arc((12, 12, 244, 244), start=200, end=330, fill=(212, 86, 56, 235), width=10)
         stone.save(SKIN_DIR / "stratagem_rolling_stone.png")
 
-    # 3. 万箭齐发徽章（虎牢）
-    arrow = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    ad = ImageDraw.Draw(arrow)
-    ad.ellipse((18, 18, 238, 238), fill=(164, 122, 62, 48), outline=(176, 128, 60, 220), width=6)
-    for ox, oy in [(-46, -24), (0, -40), (46, -24), (-24, 22), (28, 18)]:
-        sx, sy = 100 + ox, 84 + oy
-        ex, ey = 160 + ox, 188 + oy
-        ad.line([(sx, sy), (ex, ey)], fill=(72, 52, 34, 255), width=7)
-        ad.polygon([(ex, ey), (ex - 16, ey - 10), (ex - 4, ey - 22)], fill=(176, 46, 36, 255))
-        ad.line([(sx - 8, sy - 6), (sx + 4, sy + 14)], fill=(238, 226, 198, 255), width=5)
-    arrow.save(SKIN_DIR / "stratagem_arrow_volley.png")
+    # 3. 万箭齐发徽章（虎牢）：若已落地手绘贴图则保留
+    if not (SKIN_DIR / "stratagem_arrow_volley.png").exists():
+        arrow = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+        ad = ImageDraw.Draw(arrow)
+        ad.ellipse((18, 18, 238, 238), fill=(164, 122, 62, 48), outline=(176, 128, 60, 220), width=6)
+        for ox, oy in [(-46, -24), (0, -40), (46, -24), (-24, 22), (28, 18)]:
+            sx, sy = 100 + ox, 84 + oy
+            ex, ey = 160 + ox, 188 + oy
+            ad.line([(sx, sy), (ex, ey)], fill=(72, 52, 34, 255), width=7)
+            ad.polygon([(ex, ey), (ex - 16, ey - 10), (ex - 4, ey - 22)], fill=(176, 46, 36, 255))
+            ad.line([(sx - 8, sy - 6), (sx + 4, sy + 14)], fill=(238, 226, 198, 255), width=5)
+        arrow.save(SKIN_DIR / "stratagem_arrow_volley.png")
 
-    # 4. 火烧乌巢徽章（官渡）
-    wuchao = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    wd = ImageDraw.Draw(wuchao)
-    wd.ellipse((18, 18, 238, 238), fill=(196, 68, 36, 55), outline=(188, 56, 32, 235), width=7)
-    wd.polygon([(128, 32), (186, 118), (168, 206), (88, 206), (70, 118)], fill=(214, 78, 34, 255))
-    wd.polygon([(128, 76), (162, 134), (150, 194), (106, 194), (94, 134)], fill=(244, 166, 62, 255))
-    wd.ellipse((104, 152, 152, 198), fill=(252, 226, 152, 255))
-    wuchao.save(SKIN_DIR / "stratagem_wuchao_fire.png")
+    # 4. 火烧乌巢徽章（官渡）：若已落地手绘贴图则保留
+    if not (SKIN_DIR / "stratagem_wuchao_fire.png").exists():
+        wuchao = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+        wd = ImageDraw.Draw(wuchao)
+        wd.ellipse((18, 18, 238, 238), fill=(196, 68, 36, 55), outline=(188, 56, 32, 235), width=7)
+        wd.polygon([(128, 32), (186, 118), (168, 206), (88, 206), (70, 118)], fill=(214, 78, 34, 255))
+        wd.polygon([(128, 76), (162, 134), (150, 194), (106, 194), (94, 134)], fill=(244, 166, 62, 255))
+        wd.ellipse((104, 152, 152, 198), fill=(252, 226, 152, 255))
+        wuchao.save(SKIN_DIR / "stratagem_wuchao_fire.png")
 
-    # 5. 东风火攻徽章（赤壁）
-    east = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    ed = ImageDraw.Draw(east)
-    ed.ellipse((18, 18, 238, 238), fill=(208, 86, 42, 48), outline=(212, 92, 44, 230), width=6)
-    for y in (84, 128, 172):
-        ed.arc((36, y - 34, 210, y + 34), start=190, end=350, fill=(236, 136, 54, 240), width=10)
-    ed.polygon([(176, 64), (222, 118), (192, 178), (146, 124)], fill=(212, 62, 34, 245))
-    east.save(SKIN_DIR / "stratagem_east_wind.png")
+    # 5. 东风火攻徽章（赤壁）：若已落地手绘贴图则保留
+    if not (SKIN_DIR / "stratagem_east_wind.png").exists():
+        east = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+        ed = ImageDraw.Draw(east)
+        ed.ellipse((18, 18, 238, 238), fill=(208, 86, 42, 48), outline=(212, 92, 44, 230), width=6)
+        for y in (84, 128, 172):
+            ed.arc((36, y - 34, 210, y + 34), start=190, end=350, fill=(236, 136, 54, 240), width=10)
+        ed.polygon([(176, 64), (222, 118), (192, 178), (146, 124)], fill=(212, 62, 34, 245))
+        east.save(SKIN_DIR / "stratagem_east_wind.png")
 
-    # 6. 八阵图徽章（终局）
-    trigrams = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
-    td = ImageDraw.Draw(trigrams)
-    import math
-    oct_pts = [(128 + 104 * math.cos(math.radians(i * 45 + 22.5)), 128 + 104 * math.sin(math.radians(i * 45 + 22.5))) for i in range(8)]
-    td.polygon(oct_pts, fill=(44, 114, 98, 62), outline=(44, 114, 98, 245))
-    td.line(oct_pts + [oct_pts[0]], fill=(184, 146, 76, 255), width=7)
-    td.ellipse((74, 74, 182, 182), fill=(246, 239, 224, 230), outline=(44, 114, 98, 255), width=6)
-    td.pieslice((78, 78, 178, 178), start=90, end=270, fill=(44, 114, 98, 255))
-    td.ellipse((103, 78, 153, 128), fill=(44, 114, 98, 255))
-    td.ellipse((103, 128, 153, 178), fill=(246, 239, 224, 255))
-    td.ellipse((120, 95, 136, 111), fill=(246, 239, 224, 255))
-    td.ellipse((120, 145, 136, 161), fill=(44, 114, 98, 255))
-    trigrams.save(SKIN_DIR / "stratagem_eight_trigrams.png")
+    # 6. 八阵图徽章（终局）：若已落地手绘贴图则保留
+    if not (SKIN_DIR / "stratagem_eight_trigrams.png").exists():
+        trigrams = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+        td = ImageDraw.Draw(trigrams)
+        import math
+        oct_pts = [(128 + 104 * math.cos(math.radians(i * 45 + 22.5)), 128 + 104 * math.sin(math.radians(i * 45 + 22.5))) for i in range(8)]
+        td.polygon(oct_pts, fill=(44, 114, 98, 62), outline=(44, 114, 98, 245))
+        td.line(oct_pts + [oct_pts[0]], fill=(184, 146, 76, 255), width=7)
+        td.ellipse((74, 74, 182, 182), fill=(246, 239, 224, 230), outline=(44, 114, 98, 255), width=6)
+        td.pieslice((78, 78, 178, 178), start=90, end=270, fill=(44, 114, 98, 255))
+        td.ellipse((103, 78, 153, 128), fill=(44, 114, 98, 255))
+        td.ellipse((103, 128, 153, 178), fill=(246, 239, 224, 255))
+        td.ellipse((120, 95, 136, 111), fill=(246, 239, 224, 255))
+        td.ellipse((120, 145, 136, 161), fill=(44, 114, 98, 255))
+        trigrams.save(SKIN_DIR / "stratagem_eight_trigrams.png")
 
 
 STRATAGEM_ASSETS = (
