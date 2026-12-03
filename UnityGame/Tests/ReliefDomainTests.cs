@@ -269,6 +269,118 @@ internal static class ReliefDomainTests
             Require(session.PreviewFactionCombo(db.FindHero("diao_chan"), farSlot.Position, -1, out links) == 2, "距离>=220应激活群2人合击");
         });
 
+        Run("火烧乌巢持续4秒火场灼烧并打断火场内军医回血", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("guandu");
+            lv.Stratagem = new StratagemDefinition {
+                Enabled = true, Id = "wuchao_fire", Name = "火烧乌巢", MaxCharge = 2,
+                ChargePerFodder = 2, ChargePerShield = 3, ChargePerElite = 5, ChargeBossTenPercent = 5,
+                AutoDelaySeconds = 3f, AimSlowScale = 0.3f, Radius = 220f, DurationSeconds = 4f, AreaDamagePerSecond = 40f,
+                EliteCurrentHealthRatio = 0.6f, BossMaxHealthRatio = 0.08f, BossStunSeconds = 1f
+            };
+            lv.Waves = new List<WaveDefinition> {
+                new WaveDefinition { Name = "乌巢测试", StartDelay = 0f, Groups = new List<SpawnGroup> {
+                    new SpawnGroup { EnemyId = "infantry", RouteId = lv.Routes[0].Id, Count = 2, Interval = 0.1f, Delay = 0f, HealthScale = 0.3f, SpeedScale = 0.2f },
+                    new SpawnGroup { EnemyId = "elite", RouteId = lv.Routes[0].Id, Count = 1, Interval = 0.1f, Delay = 0f, HealthScale = 2.0f, SpeedScale = 0.05f },
+                    new SpawnGroup { EnemyId = "healer", RouteId = lv.Routes[0].Id, Count = 1, Interval = 0.1f, Delay = 0f, HealthScale = 3.0f, SpeedScale = 0.05f }
+                }}
+            };
+            var session = new BattleSession(db, lv, new List<string>(lv.RecommendedRoster), true);
+            foreach (SlotDefinition s in lv.Slots)
+            {
+                if (Point2.Distance(s.Position, lv.Routes[0].Points[1]) <= 220) { session.TryRecruit("huang_zhong", s.Id); break; }
+            }
+            session.Start();
+            for (int i = 0; i < 80 && !session.StratagemReady; i++) session.Tick(0.25f);
+            Require(session.StratagemReady, "应攒满乌巢军令");
+            EnemyUnit elite = session.Enemies.Find(e => e.Definition.Id == "elite");
+            Require(elite != null, "精锐应在场等待乌巢火场灼烧");
+            Point2 fireCenter = elite.Position;
+            Require(session.TryCastStratagem(fireCenter) == null, "施放火烧乌巢失败");
+            session.DrainEvents();
+            float hpAfterCast = elite.Health;
+            session.Tick(2.5f);
+            Require(elite.Health < hpAfterCast - 20f, "乌巢4秒火场应对范围内敌人持续造成灼烧伤害");
+            bool healerHealed = false;
+            foreach (BattleEvent e in session.DrainEvents())
+                if (e.Kind == "notice" && e.Text == "军医恢复附近敌军") healerHealed = true;
+            Require(!healerHealed, "火烧乌巢持续火场期间应打断火场内军医回血");
+        });
+
+        Run("东风火攻点燃外围连营并向同伴传播且不自充能", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("chibi");
+            lv.Stratagem = new StratagemDefinition {
+                Enabled = true, Id = "east_wind", Name = "东风火攻", MaxCharge = 2,
+                ChargePerFodder = 2, ChargePerShield = 3, ChargePerElite = 5, ChargeBossTenPercent = 5,
+                AutoDelaySeconds = 3f, AimSlowScale = 0.3f, Radius = 120f, AreaDamagePerSecond = 35f,
+                EliteCurrentHealthRatio = 0.6f, BossMaxHealthRatio = 0.08f, BossStunSeconds = 1f
+            };
+            lv.Waves = new List<WaveDefinition> {
+                new WaveDefinition { Name = "连营测试", StartDelay = 0f, Groups = new List<SpawnGroup> {
+                    new SpawnGroup { EnemyId = "infantry", RouteId = lv.Routes[0].Id, Count = 2, Interval = 0.1f, Delay = 0f, HealthScale = 0.3f, SpeedScale = 0.3f },
+                    new SpawnGroup { EnemyId = "elite", RouteId = lv.Routes[0].Id, Count = 4, Interval = 0.15f, Delay = 0f, HealthScale = 2.0f, SpeedScale = 0.2f }
+                }}
+            };
+            var session = new BattleSession(db, lv, new List<string>(lv.RecommendedRoster), true);
+            foreach (SlotDefinition s in lv.Slots)
+            {
+                if (Point2.Distance(s.Position, lv.Routes[0].Points[1]) <= 240) { session.TryRecruit("huang_zhong", s.Id); break; }
+            }
+            session.Start();
+            for (int i = 0; i < 80 && (!session.StratagemReady || session.Enemies.Count < 4); i++) session.Tick(0.25f);
+            Require(session.StratagemReady && session.Enemies.Count >= 2, "应攒满东风军令且有多名敌军在场");
+            session.DrainEvents();
+            Point2 target = session.Enemies[0].Position;
+            Require(session.TryCastStratagem(target) == null, "施放东风火攻失败");
+            int eastFireEvents = 0;
+            foreach (BattleEvent e in session.DrainEvents())
+                if (e.Kind == "fire" && e.Text == "东风传火") eastFireEvents++;
+            for (int i = 0; i < 12; i++)
+            {
+                session.Tick(0.25f);
+                foreach (BattleEvent e in session.DrainEvents())
+                    if (e.Kind == "fire" && e.Text == "东风传火") eastFireEvents++;
+            }
+            Require(eastFireEvents >= 2, "东风火攻应点燃并传播连营火种，实际=" + eastFireEvents);
+        });
+
+        Run("八阵图对范围内精锐与Boss定身2秒且终局末波军令充能加50%", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("finale");
+            lv.Stratagem = new StratagemDefinition {
+                Enabled = true, Id = "eight_trigrams", Name = "八阵图", MaxCharge = 100,
+                ChargePerFodder = 10, ChargePerShield = 10, ChargePerElite = 10, ChargeBossTenPercent = 5,
+                FinalWaveChargeMultiplier = 1.5f,
+                AutoDelaySeconds = 3f, AimSlowScale = 0.3f, Radius = 280f, AreaStunSeconds = 2f,
+                EliteCurrentHealthRatio = 0.6f, BossMaxHealthRatio = 0.08f, BossStunSeconds = 2f
+            };
+            lv.Waves = new List<WaveDefinition> {
+                new WaveDefinition { Name = "决战测试", StartDelay = 0f, Groups = new List<SpawnGroup> {
+                    new SpawnGroup { EnemyId = "infantry", RouteId = lv.Routes[0].Id, Count = 8, Interval = 0.1f, Delay = 0f, HealthScale = 0.3f, SpeedScale = 0.4f },
+                    new SpawnGroup { EnemyId = "elite", RouteId = lv.Routes[0].Id, Count = 1, Interval = 0.1f, Delay = 0.2f, HealthScale = 1.5f, SpeedScale = 0.2f },
+                    new SpawnGroup { EnemyId = "boss_lv_bu", RouteId = lv.Routes[0].Id, Count = 1, Interval = 0.1f, Delay = 0.3f, HealthScale = 0.8f, SpeedScale = 0.2f }
+                }}
+            };
+            var session = new BattleSession(db, lv, new List<string>(lv.RecommendedRoster), true);
+            foreach (SlotDefinition s in lv.Slots)
+            {
+                if (Point2.Distance(s.Position, lv.Routes[0].Points[1]) <= 220) { session.TryRecruit("huang_zhong", s.Id); break; }
+            }
+            session.Start();
+            Require(session.CurrentWave == 0, "初始波次应为0");
+            session.Tick(0.25f);
+            Require(session.IsFinalWaveChargeBoosted, "进入最后一波后应激活决战充能+50%");
+            for (int i = 0; i < 120 && !session.StratagemReady; i++) session.Tick(0.25f);
+            Require(session.StratagemReady, "末波+50%充能下应更快攒满八阵图");
+            EnemyUnit boss = session.Enemies.Find(e => e.Definition.IsBoss);
+            EnemyUnit elite = session.Enemies.Find(e => e.Definition.Id == "elite");
+            Require(boss != null && elite != null, "需要Boss与精锐在场");
+            Require(session.TryCastStratagem(boss.Position) == null, "施放八阵图失败");
+            Require(boss.StunUntil >= session.Time + 1.9f, "八阵图应定身Boss约2秒");
+            Require(elite.StunUntil >= session.Time + 1.9f, "八阵图应定身精锐约2秒");
+        });
+
         Console.WriteLine("Relief领域测试：通过 {0}，失败 {1}", passed, failed);
         return failed == 0 ? 0 : 1;
     }

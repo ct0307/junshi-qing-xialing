@@ -8,6 +8,7 @@ namespace YanyiSandpan.Presentation
 {
     public sealed class MenuViews
     {
+        public static bool SuppressFirstPlayAutoFill;
         private readonly GameFlow game;
         private readonly UiFactory ui;
         private readonly GameDatabase database;
@@ -141,9 +142,18 @@ namespace YanyiSandpan.Presentation
         {
             Header(root, "战前选将", "点击卡片查看详情，右下勾选加入或移出；每局最多10人，同关全部敌将不可选。", () => game.ShowIntel(level));
             List<string> selected = new List<string>();
+            bool autoFilledFirstPlay = false;
             if (previousRoster != null)
+            {
                 foreach (string id in previousRoster)
                     if (selected.Count < 10 && !selected.Contains(id) && database.FindHero(id) != null && !level.BossHeroIds.Contains(id)) selected.Add(id);
+            }
+            else if (!SuppressFirstPlayAutoFill && level.Id == "huangjin" && level.Stratagem != null && level.Stratagem.Enabled && !game.Progress.IsCleared("huangjin"))
+            {
+                foreach (string id in level.RecommendedRoster)
+                    if (selected.Count < 10 && !selected.Contains(id) && database.FindHero(id) != null && !level.BossHeroIds.Contains(id)) selected.Add(id);
+                autoFilledFirstPlay = selected.Count > 0;
+            }
             Dictionary<string, UiButton> cards = new Dictionary<string, UiButton>();
             Dictionary<string, Text> states = new Dictionary<string, Text>();
             Dictionary<string, Text> names = new Dictionary<string, Text>();
@@ -156,7 +166,9 @@ namespace YanyiSandpan.Presentation
             Image overviewPanel = AppTheme.Box(ui, root, "出阵概览纸面", 1446, 185, 412, 745, BattlePalette.Card);
             UiSkin.DoubleFrame(ui, overviewPanel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 5);
             Text count = AppTheme.Label(ui, root, "", 1465, 196, 370, 70, 40, BattlePalette.Jade);
-            Text hint = AppTheme.Label(ui, root, "可先采用推荐阵容，再按喜好调整。", 1468, 282, 350, 105, 25, BattlePalette.Muted);
+            Text hint = AppTheme.Label(ui, root,
+                autoFilledFirstPlay ? "已默认带入黄巾推荐阵容，可直接开战或自由调整。" : "可先采用推荐阵容，再按喜好调整。",
+                1468, 282, 350, 105, 25, BattlePalette.Muted);
             Text armyPreview = AppTheme.Label(ui, root, "", 635, 987, 710, 66, 21, BattlePalette.Muted);
             armyPreview.gameObject.name = "名单军势预览";
             Image detailBox = AppTheme.Box(ui, root, "选将详情底", 1460, 476, 384, 416, BattlePalette.Silk);

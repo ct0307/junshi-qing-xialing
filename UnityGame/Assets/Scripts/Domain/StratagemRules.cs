@@ -13,7 +13,20 @@ namespace YanyiSandpan.Domain
         public float StratagemAimRemaining { get; private set; }
         public int StratagemCastCount { get; private set; }
         public int StratagemTotalKills { get; private set; }
+        public string StratagemId { get { return StratagemEnabled ? (level.Stratagem.Id ?? "") : ""; } }
+        public bool IsFinalWaveChargeBoosted { get { return StratagemEnabled && CurrentWave == TotalWaves && level.Stratagem.FinalWaveChargeMultiplier >= 1.49f; } }
         private bool suppressingStratagemCharge;
+        private readonly List<StratagemZone> stratagemZones = new List<StratagemZone>();
+
+        private sealed class StratagemZone
+        {
+            public string Id;
+            public Point2 Center;
+            public float Radius;
+            public float DamagePerSecond;
+            public float Until;
+            public bool InterruptHealer;
+        }
 
         public string GetStratagemDisplayName()
         {
@@ -65,11 +78,18 @@ namespace YanyiSandpan.Domain
             int kills = 0;
             Point2 castStart = target;
             Point2 castEnd = target;
+            List<Point2> relatedPoints = null;
             suppressingStratagemCharge = true;
             try
             {
                 if (cfg.Id == "rolling_stone")
                     kills = ExecuteRollingStone(cfg, target, out castStart, out castEnd);
+                else if (cfg.Id == "wuchao_fire")
+                    kills = ExecuteWuchaoFire(cfg, target);
+                else if (cfg.Id == "east_wind")
+                    kills = ExecuteEastWind(cfg, target, out relatedPoints);
+                else if (cfg.Id == "eight_trigrams")
+                    kills = ExecuteEightTrigrams(cfg, target);
                 else
                     kills = ExecuteAreaStratagem(cfg, target);
             }
@@ -83,7 +103,12 @@ namespace YanyiSandpan.Domain
             RecordStratagemAction(cfg.Id, kills);
 
             BattleEvent castEvent = Emit("stratagem_cast", cfg.Id, target, castEnd, kills, "一令破敌 ×" + kills);
-            castEvent.RelatedPositions = new[] { castStart, castEnd };
+            castEvent.SkillRange = GetStratagemRadius();
+            if (cfg.DurationSeconds > 0f) castEvent.ExpiresAt = Time + cfg.DurationSeconds;
+            if (relatedPoints != null && relatedPoints.Count > 0)
+                castEvent.RelatedPositions = relatedPoints.ToArray();
+            else
+                castEvent.RelatedPositions = new[] { castStart, castEnd };
             return null;
         }
 
@@ -206,7 +231,7 @@ namespace YanyiSandpan.Domain
         private int ExecuteAreaStratagem(StratagemDefinition cfg, Point2 target)
         {
             int kills = 0;
-            float radius = Math.Max(80f, cfg.Radius);
+            float radius = GetStratagemRadius();
             foreach (EnemyUnit enemy in Enemies.ToArray())
             {
                 if (enemy.Health <= 0) continue;
@@ -214,6 +239,97 @@ namespace YanyiSandpan.Domain
                 if (ApplyStratagemHit(cfg, enemy)) kills++;
             }
             return kills;
+        }
+
+        private int ExecuteWuchaoFire(StratagemDefinition cfg, Point2 target)
+        {
+            int kills = ExecuteAreaStratagem(cfg, target);
+            float duration = cfg.DurationSeconds > 0f ? cfg.DurationSeconds : 4f;
+            float dps = cfg.AreaDamagePerSecond > 0f ? cfg.AreaDamagePerSecond : 36f;
+            float radius = GetStratagemRadius();
+            stratagemZones.Add(new StratagemZone
+            {
+                Id = cfg.Id,
+                Center = target,
+                Radius = radius,
+                DamagePerSecond = dps,
+                Until = Time + duration,
+                InterruptHealer = true
+            });
+            Emit("fire", null, target, target, duration, "火烧乌巢持续火场");
+            return kills;
+        }
+
+        private int ExecuteEastWind(StratagemDefinition cfg, Point2 target, out List<Point2> ignitedPositions)
+        {
+            int kills = ExecuteAreaStratagem(cfg, target);
+            ignitedPositions = new List<Point2>();
+            float spreadRadius = GetStratagemRadius() + 180f;
+            float dps = cfg.AreaDamagePerSecond > 0f ? cfg.AreaDamagePerSecond : 34f;
+            FireSpreadBudget budget = new FireSpreadBudget { Maximum = 24, Generations = 4 };
+            foreach (EnemyUnit enemy in Enemies.ToArray())
+            {
+                if (enemy.Health <= 0) continue;
+                if (Point2.Distance(enemy.Position, target) > spreadRadius) continue;
+                Ignite(null, enemy, dps, budget, 0);
+                if (ignitedPositions.Count < 8) ignitedPositions.Add(enemy.Position);
+            }
+            return kills;
+        }
+
+        private int ExecuteEightTrigrams(StratagemDefinition cfg, Point2 target)
+        {
+            float radius = GetStratagemRadius();
+            float stunSeconds = cfg.AreaStunSeconds > 0f ? cfg.AreaStunSeconds : 2f;
+            int kills = 0;
+            foreach (EnemyUnit enemy in Enemies.ToArray())
+            {
+                if (enemy.Health <= 0) continue;
+                if (Point2.Distance(enemy.Position, target) > radius) continue;
+                bool dead = ApplyStratagemHit(cfg, enemy);
+                if (dead)
+                {
+                    kills++;
+                }
+                else if (enemy.Health > 0)
+                {
+                    enemy.StunUntil = Math.Max(enemy.StunUntil, Time + stunSeconds);
+                    Emit("stun", null, enemy.Position, enemy.Position, stunSeconds, "八阵定身", enemy.Id);
+                }
+            }
+            return kills;
+        }
+
+        private void AdvanceStratagemZones(float delta)
+        {
+            if (stratagemZones.Count == 0 || delta <= 0f) return;
+            bool prevSuppress = suppressingStratagemCharge;
+            suppressingStratagemCharge = true;
+            try
+            {
+                for (int i = stratagemZones.Count - 1; i >= 0; i--)
+                {
+                    StratagemZone zone = stratagemZones[i];
+                    if (Time >= zone.Until)
+                    {
+                        stratagemZones.RemoveAt(i);
+                        continue;
+                    }
+                    foreach (EnemyUnit enemy in Enemies.ToArray())
+                    {
+                        if (enemy.Health <= 0) continue;
+                        if (Point2.Distance(enemy.Position, zone.Center) > zone.Radius) continue;
+                        if (zone.InterruptHealer && enemy.Definition.Skill == "healer")
+                            enemy.NextAbilityAt = Math.Max(enemy.NextAbilityAt, Time + 0.6f);
+                        float raw = enemy.Definition.IsBoss ? zone.DamagePerSecond * 0.45f * delta : zone.DamagePerSecond * delta;
+                        Damage(null, enemy, raw, false);
+                    }
+                }
+            }
+            finally
+            {
+                suppressingStratagemCharge = prevSuppress;
+            }
         }
 
         private bool ApplyStratagemHit(StratagemDefinition cfg, EnemyUnit enemy)

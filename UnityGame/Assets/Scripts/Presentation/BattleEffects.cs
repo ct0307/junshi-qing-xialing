@@ -280,7 +280,9 @@ namespace YanyiSandpan.Presentation
         public void EmitStratagemCast(BattleEvent item)
         {
             if (item == null) return;
+            string stratagemId = item.HeroId ?? "rolling_stone";
             Point2 center = new Point2(Mathf.Clamp(item.Position.X, 160, 1760), Mathf.Clamp(item.Position.Y, 200, 840));
+            float radius = item.SkillRange > 0 ? item.SkillRange : 180f;
             Sprite seal = ui.LoadSprite("Game/UiSkin/stratagem_seal");
             if (seal != null)
             {
@@ -298,44 +300,113 @@ namespace YanyiSandpan.Presentation
                     UiFactory.Move(stamp.Root, center.X, center.Y - 24f);
                 }
             }
-            Ring(center, 220f, .52f, BattlePalette.Danger, true);
-            if (item.RelatedPositions != null && item.RelatedPositions.Length >= 2)
+            Ring(center, Mathf.Max(220f, radius * 1.45f), .56f, stratagemId == "eight_trigrams" ? BattlePalette.Jade : BattlePalette.Danger, true);
+
+            if (stratagemId == "rolling_stone")
             {
-                Point2 a = item.RelatedPositions[0];
-                Point2 b = item.RelatedPositions[1];
-                Streak(a, b, new Color(0.84f, 0.34f, 0.22f, 0.85f), .45f, 18f);
-                Sprite stone = ui.LoadSprite("Game/UiSkin/stratagem_rolling_stone");
-                for (int step = 0; step <= 4; step++)
+                if (item.RelatedPositions != null && item.RelatedPositions.Length >= 2)
                 {
-                    float t = step / 4f;
-                    Point2 p = new Point2(Mathf.Lerp(a.X, b.X, t), Mathf.Lerp(a.Y, b.Y, t));
-                    Ring(p, 118f, .38f + step * .05f, BattlePalette.Copper, true);
-                    if (stone != null)
+                    Point2 a = item.RelatedPositions[0];
+                    Point2 b = item.RelatedPositions[1];
+                    Streak(a, b, new Color(0.84f, 0.34f, 0.22f, 0.85f), .45f, 18f);
+                    Sprite stone = ui.LoadSprite("Game/UiSkin/stratagem_rolling_stone");
+                    for (int step = 0; step <= 4; step++)
                     {
-                        Effect rock = Take(.42f + step * .04f, true, 4);
-                        if (rock != null)
-                        {
-                            rock.Image.gameObject.SetActive(true);
-                            rock.Image.sprite = stone;
-                            rock.Image.preserveAspect = true;
-                            rock.Image.color = Color.white;
-                            rock.Color = Color.white;
-                            rock.Image.rectTransform.sizeDelta = new Vector2(76, 76);
-                            UiFactory.Move(rock.Image.rectTransform, -38, -38);
-                            UiFactory.Move(rock.Root, p.X, p.Y);
-                        }
+                        float t = step / 4f;
+                        Point2 p = new Point2(Mathf.Lerp(a.X, b.X, t), Mathf.Lerp(a.Y, b.Y, t));
+                        Ring(p, 118f, .38f + step * .05f, BattlePalette.Copper, true);
+                        SpawnStratagemBadge(stone, p, 76f, .42f + step * .04f, 4);
                     }
                 }
             }
+            else if (stratagemId == "arrow_volley")
+            {
+                Sprite volley = ui.LoadSprite("Game/UiSkin/stratagem_arrow_volley");
+                SpawnStratagemBadge(volley, center, 136f, .62f, 4);
+                for (int i = 0; i < 12; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / 12f;
+                    float dist = (i % 3 + 1) * radius * 0.28f;
+                    Point2 hit = new Point2(center.X + Mathf.Cos(angle) * dist, center.Y + Mathf.Sin(angle) * dist * 0.72f);
+                    Point2 sky = new Point2(hit.X - 64f, hit.Y - 210f);
+                    Projectile(sky, hit, BattlePalette.Copper, .22f + (i % 4) * .04f, 44f);
+                    if (i % 2 == 0) Ring(hit, 72f, .36f, UiFactory.Gold, true);
+                }
+            }
+            else if (stratagemId == "wuchao_fire")
+            {
+                float duration = item.ExpiresAt > gameTime ? Mathf.Clamp(item.ExpiresAt - gameTime, 1.5f, 4.2f) : 4.0f;
+                Sprite fireBadge = ui.LoadSprite("Game/UiSkin/stratagem_wuchao_fire");
+                SpawnStratagemBadge(fireBadge, center, 140f, .72f, 4);
+                Ring(center, radius * 1.9f, duration, new Color(0.92f, 0.36f, 0.16f, 0.85f), true);
+                Sequence("fire", center, duration, radius * 1.5f, true, 4);
+                for (int i = 0; i < 5; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / 5f;
+                    Point2 p = new Point2(center.X + Mathf.Cos(angle) * radius * 0.55f, center.Y + Mathf.Sin(angle) * radius * 0.38f);
+                    Sequence("fire", p, duration * 0.85f, 128f, true, 3);
+                }
+            }
+            else if (stratagemId == "east_wind")
+            {
+                Sprite windBadge = ui.LoadSprite("Game/UiSkin/stratagem_east_wind");
+                SpawnStratagemBadge(windBadge, center, 144f, .68f, 4);
+                for (int i = -1; i <= 1; i++)
+                {
+                    Point2 from = new Point2(center.X + 210f, center.Y + i * 54f + 42f);
+                    Point2 to = new Point2(center.X - 210f, center.Y + i * 54f - 42f);
+                    Streak(from, to, new Color(0.96f, 0.52f, 0.2f, 0.82f), .54f, 12f);
+                }
+                Sequence("fire", center, 1.1f, radius * 1.35f, true, 4);
+                if (item.RelatedPositions != null)
+                {
+                    for (int i = 0; i < item.RelatedPositions.Length && i < 6; i++)
+                    {
+                        Point2 p = item.RelatedPositions[i];
+                        Streak(center, p, new Color(1f, 0.58f, 0.22f, 0.76f), .46f, 6f);
+                        Sequence("fire", p, 0.95f, 108f, true, 3);
+                    }
+                }
+            }
+            else if (stratagemId == "eight_trigrams")
+            {
+                Sprite arrayBadge = ui.LoadSprite("Game/UiSkin/stratagem_eight_trigrams");
+                SpawnStratagemBadge(arrayBadge, center, radius * 1.35f, 1.85f, 4);
+                Ring(center, radius * 2.0f, 1.85f, BattlePalette.Jade, true);
+                Ring(center, radius * 1.35f, 1.55f, BattlePalette.Copper, true);
+            }
+
             int count = Mathf.RoundToInt(item.Amount);
-            Effect banner = Floating(center, "一令破敌 ×" + count, BattlePalette.Danger, 1.35f, true);
+            string headline = stratagemId == "eight_trigrams" ? "八阵定敌 · 破敌 ×" + count
+                : stratagemId == "wuchao_fire" ? "火烧乌巢 · 破敌 ×" + count
+                : stratagemId == "east_wind" ? "东风连营 · 破敌 ×" + count
+                : stratagemId == "arrow_volley" ? "万箭齐发 · 破敌 ×" + count
+                : "一令破敌 ×" + count;
+            Point2 bannerPos = new Point2(Mathf.Clamp(center.X, 220f, 1700f), Mathf.Clamp(center.Y, 200f, 840f));
+            Effect banner = Floating(bannerPos, headline, stratagemId == "eight_trigrams" ? BattlePalette.Jade : BattlePalette.Danger, 1.35f, true);
             if (banner != null)
             {
-                banner.Label.fontSize = 36;
-                banner.Label.rectTransform.sizeDelta = new Vector2(300, 68);
+                banner.Label.fontSize = 34;
+                banner.Label.rectTransform.sizeDelta = new Vector2(380, 68);
                 banner.Pop = .22f;
-                UiFactory.Move(banner.Label.rectTransform, -150, -120);
+                UiFactory.Move(banner.Label.rectTransform, -190, -120);
             }
+        }
+
+        private void SpawnStratagemBadge(Sprite sprite, Point2 position, float size, float duration, int priority)
+        {
+            if (sprite == null) return;
+            Effect badge = Take(duration, true, priority);
+            if (badge == null) return;
+            badge.Image.gameObject.SetActive(true);
+            badge.Image.sprite = sprite;
+            badge.Image.preserveAspect = true;
+            badge.Image.color = Color.white;
+            badge.Color = Color.white;
+            badge.Pop = .25f;
+            badge.Image.rectTransform.sizeDelta = new Vector2(size, size);
+            UiFactory.Move(badge.Image.rectTransform, -size * .5f, -size * .5f);
+            UiFactory.Move(badge.Root, position.X, position.Y);
         }
 
         private void EmitFactionCombo(BattleEvent item)

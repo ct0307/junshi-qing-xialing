@@ -769,7 +769,7 @@
       "Story": "顺地势布阵，借弯道拦截；按射程与技能配合自由调位，守住本关城寨。",
       "Theme": "山口关城",
       "MapResource": "Game/MapsTopology/hulao",
-      "InitialGold": 330,
+      "InitialGold": 600,
       "IncomePerSecond": 2.3,
       "CastleMaxHealth": 30,
       "BossHeroIds": [
@@ -4060,355 +4060,742 @@
       ],
       "Waves": [
         {
-          "Name": "前哨试探",
-          "StartDelay": 2,
+          "Name": "轻骑探关",
+          "StartDelay": 1.0,
           "Groups": [
             {
-              "EnemyId": "infantry",
+              "EnemyId": "cavalry",
               "RouteId": "north",
               "Count": 6,
-              "Interval": 1.8,
+              "Interval": 0.22,
               "Delay": 0.0,
               "HealthScale": 1.0,
-              "SpeedScale": 1
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 4.3,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
               "RouteId": "south",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 3.5,
+              "Count": 7,
+              "Interval": 0.22,
+              "Delay": 1.8,
               "HealthScale": 1.0,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "左右鸣鼓",
-          "StartDelay": 12,
-          "Groups": [
-            {
-              "EnemyId": "infantry",
-              "RouteId": "north",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.075,
-              "SpeedScale": 1
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
               "RouteId": "south",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.075,
-              "SpeedScale": 1
+              "Count": 7,
+              "Interval": 0.22,
+              "Delay": 6.22,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "盾列推进",
-          "StartDelay": 12,
+          "Name": "双翼游骑",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 0.0,
+              "HealthScale": 1.04,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 4.3,
+              "HealthScale": 1.04,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 1.2,
+              "HealthScale": 1.04,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 5.5,
+              "HealthScale": 1.04,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south",
+              "Count": 5,
+              "Interval": 0.22,
+              "Delay": 5.5,
+              "HealthScale": 1.04,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south",
+              "Count": 5,
+              "Interval": 0.22,
+              "Delay": 9.68,
+              "HealthScale": 1.04,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "步骑合进",
+          "StartDelay": 2.5,
           "Groups": [
             {
               "EnemyId": "shield",
               "RouteId": "north",
-              "Count": 7,
-              "Interval": 1.8,
+              "Count": 3,
+              "Interval": 0.24,
               "Delay": 0.0,
-              "HealthScale": 1.15,
-              "SpeedScale": 1
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "shield",
+              "RouteId": "north",
+              "Count": 3,
+              "Interval": 0.24,
+              "Delay": 3.98,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 1.6,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 5.8,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 10.0,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
               "RouteId": "south",
               "Count": 7,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.15,
-              "SpeedScale": 1
+              "Interval": 0.2,
+              "Delay": 2.2,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 6.4,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 10.6,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "快马传锋",
-          "StartDelay": 12,
+          "Name": "铁骑奔袭",
+          "StartDelay": 2.5,
           "Groups": [
             {
               "EnemyId": "cavalry",
               "RouteId": "north",
               "Count": 7,
-              "Interval": 1.35,
+              "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 1.225,
-              "SpeedScale": 1
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 4.3,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 8.6,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "cavalry",
               "RouteId": "south",
               "Count": 7,
-              "Interval": 1.35,
-              "Delay": 3.5,
-              "HealthScale": 1.225,
-              "SpeedScale": 1
+              "Interval": 0.2,
+              "Delay": 1.4,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 5.8,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 6.4,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 10.8,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "中军压阵",
-          "StartDelay": 12,
+          "Name": "张辽突阵",
+          "StartDelay": 2.5,
           "Groups": [
             {
-              "EnemyId": "infantry",
+              "EnemyId": "cavalry",
               "RouteId": "north",
-              "Count": 8,
-              "Interval": 1.8,
+              "Count": 7,
+              "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 1.3,
-              "SpeedScale": 1
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "infantry",
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 4.2,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 8.4,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
               "RouteId": "south",
-              "Count": 8,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.3,
-              "SpeedScale": 1
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 1.2,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 5.3,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 9.4,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "south",
+              "Count": 3,
+              "Interval": 0.24,
+              "Delay": 5.4,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "south",
+              "Count": 3,
+              "Interval": 0.24,
+              "Delay": 9.38,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "boss_zhang_liao",
               "RouteId": "north",
               "Count": 1,
-              "Interval": 1.65,
-              "Delay": 8,
-              "HealthScale": 1,
-              "SpeedScale": 1
+              "Interval": 1.0,
+              "Delay": 7.8,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "整备再战",
-          "StartDelay": 12,
-          "Groups": [
-            {
-              "EnemyId": "infantry",
-              "RouteId": "north",
-              "Count": 8,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.375,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "north",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.306,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "infantry",
-              "RouteId": "south",
-              "Count": 8,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.375,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "south",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.306,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "弓盾相随",
-          "StartDelay": 12,
-          "Groups": [
-            {
-              "EnemyId": "shield",
-              "RouteId": "north",
-              "Count": 9,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.45,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "north",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.377,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "shield",
-              "RouteId": "south",
-              "Count": 9,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.45,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "south",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.377,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "精锐突阵",
-          "StartDelay": 12,
+          "Name": "重骑压境",
+          "StartDelay": 2.5,
           "Groups": [
             {
               "EnemyId": "elite",
               "RouteId": "north",
-              "Count": 9,
-              "Interval": 1.8,
+              "Count": 2,
+              "Interval": 0.45,
               "Delay": 0.0,
-              "HealthScale": 1.525,
-              "SpeedScale": 1
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "north",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 5.05,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 1.2,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 5.4,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 9.6,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 3.8,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 7.9,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 12.0,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "并州骁骑",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 0.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 4.33,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 8.66,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 1.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 5.14,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 9.28,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
+              "RouteId": "south",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 6.0,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south",
+              "Count": 6,
+              "Interval": 0.22,
+              "Delay": 10.3,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "两路合围",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "shield",
               "RouteId": "north",
               "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.449,
-              "SpeedScale": 1
+              "Interval": 0.24,
+              "Delay": 0.0,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "north",
+              "Count": 3,
+              "Interval": 0.24,
+              "Delay": 3.98,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 1.5,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 5.64,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 9.78,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "elite",
               "RouteId": "south",
-              "Count": 9,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.525,
-              "SpeedScale": 1
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 2.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "archer",
+              "EnemyId": "elite",
               "RouteId": "south",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.449,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "三鼓齐进",
-          "StartDelay": 12,
-          "Groups": [
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "north",
-              "Count": 10,
-              "Interval": 1.35,
-              "Delay": 0.0,
-              "HealthScale": 1.6,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "north",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.52,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "south",
-              "Count": 10,
-              "Interval": 1.35,
-              "Delay": 3.5,
-              "HealthScale": 1.6,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "south",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.52,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "主将临关",
-          "StartDelay": 12,
-          "Groups": [
-            {
-              "EnemyId": "infantry",
-              "RouteId": "north",
-              "Count": 10,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.675,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "north",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.591,
-              "SpeedScale": 1
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 6.95,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
               "RouteId": "south",
-              "Count": 10,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.675,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.2,
+              "Delay": 5.6,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south",
+              "Count": 8,
+              "Interval": 0.2,
+              "Delay": 9.9,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "虎牢狂潮",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 0.0,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 4.16,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 8.32,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 0.8,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 4.96,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 9.12,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 6.4,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 10.8,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "温侯亲征",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 0.0,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 4.16,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 8.32,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
               "RouteId": "south",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.591,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 0.8,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 4.96,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 9.12,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "south",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 4.8,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "boss_lv_bu",
               "RouteId": "north",
               "Count": 1,
-              "Interval": 1.65,
-              "Delay": 12,
-              "HealthScale": 1,
-              "SpeedScale": 1
+              "Interval": 1.0,
+              "Delay": 7.6,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             }
           ]
         }
       ],
-      "CombatRuleVersion": "map-grid-20261126-v1",
+      "CombatRuleVersion": "relief-20261202-v1",
       "Deployment": {
         "Enabled": true,
         "Minimum": {
@@ -4424,6 +4811,39 @@
         "UnitSeparation": 126,
         "ProjectionY": 0.67,
         "BlockedAreas": []
+      },
+      "WavePacing": {
+        "Enabled": true,
+        "EarlyCountdownThreshold": 3,
+        "CountdownSeconds": 2.5
+      },
+      "FactionCombo": {
+        "Enabled": true,
+        "ProximityDistance": 300.0,
+        "TwoHeroCooldown": 8.0,
+        "FourHeroCooldown": 5.0,
+        "TwoHeroScale": 1.0,
+        "FourHeroScale": 1.6
+      },
+      "Stratagem": {
+        "Enabled": true,
+        "Id": "arrow_volley",
+        "Name": "万箭齐发",
+        "Description": "大圆范围万箭齐落：瞬间清扫两路冲锋铁骑与杂兵，重创精锐，定身 Boss。",
+        "MaxCharge": 100,
+        "ChargePerFodder": 2,
+        "ChargePerShield": 3,
+        "ChargePerElite": 5,
+        "ChargeBossTenPercent": 5,
+        "FinalWaveChargeMultiplier": 1.25,
+        "AutoDelaySeconds": 3.0,
+        "AimSlowScale": 0.3,
+        "Radius": 250.0,
+        "SegmentLength": 0.0,
+        "SegmentWidth": 0.0,
+        "EliteCurrentHealthRatio": 0.6,
+        "BossMaxHealthRatio": 0.08,
+        "BossStunSeconds": 1.0
       }
     },
     {
@@ -7585,6 +8005,14 @@
         "EarlyCountdownThreshold": 3,
         "CountdownSeconds": 2.5
       },
+      "FactionCombo": {
+        "Enabled": true,
+        "ProximityDistance": 300.0,
+        "TwoHeroCooldown": 8.0,
+        "FourHeroCooldown": 5.0,
+        "TwoHeroScale": 1.0,
+        "FourHeroScale": 1.6
+      },
       "Stratagem": {
         "Enabled": true,
         "Id": "rolling_stone",
@@ -7604,14 +8032,6 @@
         "EliteCurrentHealthRatio": 0.6,
         "BossMaxHealthRatio": 0.08,
         "BossStunSeconds": 1.0
-      },
-      "FactionCombo": {
-        "Enabled": true,
-        "ProximityDistance": 300.0,
-        "TwoHeroCooldown": 8.0,
-        "FourHeroCooldown": 5.0,
-        "TwoHeroScale": 1.0,
-        "FourHeroScale": 1.6
       }
     },
     {
@@ -7621,7 +8041,7 @@
       "Story": "顺地势布阵，借弯道拦截；按射程与技能配合自由调位，守住本关城寨。",
       "Theme": "浅河粮营",
       "MapResource": "Game/MapsTopology/guandu",
-      "InitialGold": 360,
+      "InitialGold": 620,
       "IncomePerSecond": 2.3,
       "CastleMaxHealth": 30,
       "BossHeroIds": [
@@ -10882,340 +11302,961 @@
       ],
       "Waves": [
         {
-          "Name": "前哨试探",
-          "StartDelay": 2,
+          "Name": "粮道试探",
+          "StartDelay": 0.8,
           "Groups": [
             {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 0.0,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 2.86,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 1.4,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 4.8,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
               "EnemyId": "infantry",
+              "RouteId": "short_arc",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 2.6,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "short_arc",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 6.0,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "盾弓推进",
+          "StartDelay": 1.2,
+          "Groups": [
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 0.0,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 2.86,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 5.72,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
               "RouteId": "long_arc",
               "Count": 8,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.139,
-              "SpeedScale": 1
+              "Interval": 0.19,
+              "Delay": 1.6,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "infantry",
-              "RouteId": "short_arc",
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
               "Count": 8,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.139,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "盾列推进",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "shield",
-              "RouteId": "long_arc",
-              "Count": 9,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.266,
-              "SpeedScale": 1
+              "Interval": 0.19,
+              "Delay": 5.13,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "shield",
-              "RouteId": "short_arc",
-              "Count": 9,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.266,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "快马传锋",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "cavalry",
+              "EnemyId": "healer",
               "RouteId": "long_arc",
-              "Count": 9,
-              "Interval": 1.35,
-              "Delay": 0.0,
-              "HealthScale": 1.33,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "short_arc",
-              "Count": 9,
-              "Interval": 1.35,
-              "Delay": 3.5,
-              "HealthScale": 1.33,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "中军压阵",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "infantry",
-              "RouteId": "long_arc",
-              "Count": 10,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.394,
-              "SpeedScale": 1
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 2.8,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
               "RouteId": "short_arc",
-              "Count": 10,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.394,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "整备再战",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "infantry",
-              "RouteId": "long_arc",
-              "Count": 10,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.458,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "long_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.385,
-              "SpeedScale": 1
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 1.8,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
               "RouteId": "short_arc",
-              "Count": 10,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.458,
-              "SpeedScale": 1
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 5.14,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "archer",
+              "EnemyId": "infantry",
               "RouteId": "short_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.385,
-              "SpeedScale": 1
+              "Count": 7,
+              "Interval": 0.19,
+              "Delay": 8.48,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "弓盾相随",
-          "StartDelay": 8,
+          "Name": "医营随军",
+          "StartDelay": 1.2,
           "Groups": [
             {
               "EnemyId": "shield",
-              "RouteId": "long_arc",
-              "Count": 11,
-              "Interval": 1.8,
+              "RouteId": "short_arc",
+              "Count": 4,
+              "Interval": 0.22,
               "Delay": 0.0,
-              "HealthScale": 1.522,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "long_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.445,
-              "SpeedScale": 1
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "shield",
               "RouteId": "short_arc",
-              "Count": 11,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.522,
-              "SpeedScale": 1
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 2.86,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "archer",
+              "EnemyId": "shield",
               "RouteId": "short_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.445,
-              "SpeedScale": 1
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 5.72,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "healer",
               "RouteId": "short_arc",
               "Count": 2,
-              "Interval": 6,
-              "Delay": 8,
-              "HealthScale": 1.522,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "精锐突阵",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "elite",
-              "RouteId": "long_arc",
-              "Count": 11,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.585,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "long_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.506,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "elite",
-              "RouteId": "short_arc",
-              "Count": 11,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.585,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "short_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.506,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "三鼓齐进",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "long_arc",
-              "Count": 12,
-              "Interval": 1.35,
-              "Delay": 0.0,
-              "HealthScale": 1.649,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "long_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.567,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "short_arc",
-              "Count": 12,
-              "Interval": 1.35,
-              "Delay": 3.5,
-              "HealthScale": 1.649,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "short_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.567,
-              "SpeedScale": 1
+              "Interval": 0.4,
+              "Delay": 1.4,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "healer",
               "RouteId": "short_arc",
               "Count": 2,
-              "Interval": 6,
-              "Delay": 8,
-              "HealthScale": 1.649,
-              "SpeedScale": 1
+              "Interval": 0.4,
+              "Delay": 5.0,
+              "HealthScale": 1.05,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 1.2,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 4.73,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 8.26,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 4.8,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 8.2,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "主将临关",
-          "StartDelay": 8,
+          "Name": "铁壁缓压",
+          "StartDelay": 1.2,
           "Groups": [
             {
-              "EnemyId": "infantry",
+              "EnemyId": "shield",
               "RouteId": "long_arc",
-              "Count": 12,
-              "Interval": 1.8,
+              "Count": 5,
+              "Interval": 0.22,
               "Delay": 0.0,
-              "HealthScale": 1.713,
-              "SpeedScale": 1
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.22,
+              "Delay": 3.08,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.22,
+              "Delay": 6.16,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
               "RouteId": "long_arc",
-              "Count": 5,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.627,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 1.4,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 4.93,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 8.46,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 2.4,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 6.0,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "short_arc",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 2.2,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "short_arc",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 5.26,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
               "RouteId": "short_arc",
-              "Count": 12,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.713,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 4.2,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "short_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 7.73,
+              "HealthScale": 1.14,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "重甲方阵",
+          "StartDelay": 1.2,
+          "Groups": [
+            {
+              "EnemyId": "elite",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 0.0,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 3.8,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.22,
+              "Delay": 1.2,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.22,
+              "Delay": 4.28,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 2.2,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 5.8,
+              "HealthScale": 1.1,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
               "RouteId": "short_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 1.6,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "short_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 5.13,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "short_arc",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 8.66,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "short_arc",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 5.4,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "short_arc",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 8.8,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "乌巢粮队",
+          "StartDelay": 1.2,
+          "Groups": [
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
               "Count": 5,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.627,
-              "SpeedScale": 1
+              "Interval": 0.21,
+              "Delay": 0.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.21,
+              "Delay": 3.04,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.21,
+              "Delay": 6.08,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 3,
+              "Interval": 0.38,
+              "Delay": 1.4,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 3,
+              "Interval": 0.38,
+              "Delay": 5.36,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 2.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 5.62,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 9.24,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "short_arc",
+              "Count": 4,
+              "Interval": 0.21,
+              "Delay": 1.6,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "short_arc",
+              "Count": 4,
+              "Interval": 0.21,
+              "Delay": 4.53,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "short_arc",
+              "Count": 4,
+              "Interval": 0.21,
+              "Delay": 7.46,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 4.8,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 8.52,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "双弧合逼",
+          "StartDelay": 1.2,
+          "Groups": [
+            {
+              "EnemyId": "elite",
+              "RouteId": "short_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 0.0,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "short_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 3.8,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.21,
+              "Delay": 1.0,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.21,
+              "Delay": 4.04,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 5,
+              "Interval": 0.21,
+              "Delay": 7.08,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 3,
+              "Interval": 0.38,
+              "Delay": 2.0,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.38,
+              "Delay": 5.96,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 1.6,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 5.22,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 8.84,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 6.0,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 9.4,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "河北精锐",
+          "StartDelay": 1.2,
+          "Groups": [
+            {
+              "EnemyId": "elite",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 0.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 3.8,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.21,
+              "Delay": 1.0,
+              "HealthScale": 1.25,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.21,
+              "Delay": 4.25,
+              "HealthScale": 1.25,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.21,
+              "Delay": 7.5,
+              "HealthScale": 1.25,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 3,
+              "Interval": 0.38,
+              "Delay": 2.0,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 3,
+              "Interval": 0.38,
+              "Delay": 5.96,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 1.4,
+              "HealthScale": 1.25,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 4.94,
+              "HealthScale": 1.25,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 8.48,
+              "HealthScale": 1.25,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "short_arc",
+              "Count": 4,
+              "Interval": 0.21,
+              "Delay": 4.4,
+              "HealthScale": 1.25,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "short_arc",
+              "Count": 4,
+              "Interval": 0.21,
+              "Delay": 7.33,
+              "HealthScale": 1.25,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "四世三公",
+          "StartDelay": 1.2,
+          "Groups": [
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.21,
+              "Delay": 0.0,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.21,
+              "Delay": 3.25,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "long_arc",
+              "Count": 6,
+              "Interval": 0.21,
+              "Delay": 6.5,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 3,
+              "Interval": 0.38,
+              "Delay": 1.4,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 3,
+              "Interval": 0.38,
+              "Delay": 5.16,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "long_arc",
+              "Count": 2,
+              "Interval": 0.38,
+              "Delay": 8.92,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 2.0,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 5.54,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "long_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 9.08,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "short_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 1.8,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "short_arc",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 5.6,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 3.4,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 6.94,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "short_arc",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 10.48,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "boss_yuan_shao",
               "RouteId": "long_arc",
               "Count": 1,
-              "Interval": 1.65,
-              "Delay": 12,
+              "Interval": 1.0,
+              "Delay": 6.4,
               "HealthScale": 0.75,
-              "SpeedScale": 1
+              "SpeedScale": 1.0
             }
           ]
         }
       ],
-      "CombatRuleVersion": "map-grid-20261126-v1",
+      "CombatRuleVersion": "relief-20261202-v1",
       "Deployment": {
         "Enabled": true,
         "Minimum": {
@@ -11231,6 +12272,39 @@
         "UnitSeparation": 126,
         "ProjectionY": 0.67,
         "BlockedAreas": []
+      },
+      "WavePacing": {
+        "Enabled": true,
+        "EarlyCountdownThreshold": 4,
+        "CountdownSeconds": 1.0
+      },
+      "FactionCombo": {
+        "Enabled": true,
+        "ProximityDistance": 300.0,
+        "TwoHeroCooldown": 8.0,
+        "FourHeroCooldown": 5.0,
+        "TwoHeroScale": 1.0,
+        "FourHeroScale": 1.6
+      },
+      "Stratagem": {
+        "Enabled": true,
+        "Id": "wuchao_fire",
+        "Name": "火烧乌巢",
+        "Description": "烈火焚阵并留下4秒火场：持续灼烧坚阵，并打断火场内敌方军医回血。",
+        "MaxCharge": 100,
+        "ChargePerFodder": 2,
+        "ChargePerShield": 3,
+        "ChargePerElite": 5,
+        "ChargeBossTenPercent": 5,
+        "FinalWaveChargeMultiplier": 1.25,
+        "AutoDelaySeconds": 3.0,
+        "AimSlowScale": 0.3,
+        "Radius": 215.0,
+        "DurationSeconds": 4.0,
+        "AreaDamagePerSecond": 38.0,
+        "EliteCurrentHealthRatio": 0.6,
+        "BossMaxHealthRatio": 0.08,
+        "BossStunSeconds": 1.0
       }
     },
     {
@@ -11240,7 +12314,7 @@
       "Story": "顺地势布阵，借弯道拦截；按射程与技能配合自由调位，守住本关城寨。",
       "Theme": "江岸水寨",
       "MapResource": "Game/MapsTopology/chibi",
-      "InitialGold": 375,
+      "InitialGold": 660,
       "IncomePerSecond": 2.3,
       "CastleMaxHealth": 30,
       "BossHeroIds": [
@@ -13279,307 +14353,883 @@
       ],
       "Waves": [
         {
-          "Name": "前哨试探",
-          "StartDelay": 2,
+          "Name": "前锋渡江",
+          "StartDelay": 1.0,
           "Groups": [
             {
               "EnemyId": "infantry",
               "RouteId": "north_bank",
-              "Count": 9,
-              "Interval": 1.8,
+              "Count": 10,
+              "Interval": 0.15,
               "Delay": 0.0,
-              "HealthScale": 1.087,
-              "SpeedScale": 1
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 4.35,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 8.7,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
               "RouteId": "south_bank",
-              "Count": 9,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.087,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.15,
+              "Delay": 1.4,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 8,
+              "Interval": 0.15,
+              "Delay": 5.55,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 8,
+              "Interval": 0.15,
+              "Delay": 9.7,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "盾列推进",
-          "StartDelay": 8,
+          "Name": "水寨密阵",
+          "StartDelay": 2.5,
           "Groups": [
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 0.0,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 4.25,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 8.5,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
             {
               "EnemyId": "shield",
               "RouteId": "north_bank",
-              "Count": 10,
-              "Interval": 1.8,
+              "Count": 4,
+              "Interval": 0.18,
+              "Delay": 2.4,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "north_bank",
+              "Count": 4,
+              "Interval": 0.18,
+              "Delay": 6.34,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 9,
+              "Interval": 0.15,
+              "Delay": 1.2,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 9,
+              "Interval": 0.15,
+              "Delay": 5.3,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 9,
+              "Interval": 0.15,
+              "Delay": 9.4,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south_bank",
+              "Count": 6,
+              "Interval": 0.16,
+              "Delay": 5.6,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south_bank",
+              "Count": 6,
+              "Interval": 0.16,
+              "Delay": 9.7,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "铁索连舟",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
               "Delay": 0.0,
-              "HealthScale": 1.195,
-              "SpeedScale": 1
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 4.55,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 9.1,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "shield",
               "RouteId": "south_bank",
+              "Count": 5,
+              "Interval": 0.18,
+              "Delay": 2.2,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "south_bank",
+              "Count": 5,
+              "Interval": 0.18,
+              "Delay": 6.22,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north_bank",
               "Count": 10,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.195,
-              "SpeedScale": 1
+              "Interval": 0.15,
+              "Delay": 1.2,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 5.45,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 9.7,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north_bank",
+              "Count": 7,
+              "Interval": 0.16,
+              "Delay": 5.2,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north_bank",
+              "Count": 7,
+              "Interval": 0.16,
+              "Delay": 9.36,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "快马传锋",
-          "StartDelay": 8,
+          "Name": "虎痴压岸",
+          "StartDelay": 2.5,
           "Groups": [
             {
-              "EnemyId": "cavalry",
-              "RouteId": "north_bank",
-              "Count": 10,
-              "Interval": 1.35,
+              "EnemyId": "shield",
+              "RouteId": "south_bank",
+              "Count": 5,
+              "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 1.249,
-              "SpeedScale": 1
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "cavalry",
+              "EnemyId": "shield",
               "RouteId": "south_bank",
-              "Count": 10,
-              "Interval": 1.35,
-              "Delay": 3.5,
-              "HealthScale": 1.249,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "中军压阵",
-          "StartDelay": 8,
-          "Groups": [
+              "Count": 5,
+              "Interval": 0.18,
+              "Delay": 3.92,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
             {
-              "EnemyId": "infantry",
-              "RouteId": "north_bank",
-              "Count": 11,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.303,
-              "SpeedScale": 1
+              "EnemyId": "shield",
+              "RouteId": "south_bank",
+              "Count": 5,
+              "Interval": 0.18,
+              "Delay": 7.84,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
               "RouteId": "south_bank",
-              "Count": 11,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.303,
-              "SpeedScale": 1
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 1.4,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 5.85,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 10.3,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 1.0,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 5.25,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "north_bank",
+              "Count": 10,
+              "Interval": 0.15,
+              "Delay": 9.5,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "north_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 4.2,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "north_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 9.0,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "boss_xu_chu",
               "RouteId": "south_bank",
               "Count": 1,
-              "Interval": 1.65,
-              "Delay": 8,
+              "Interval": 1.0,
+              "Delay": 7.6,
               "HealthScale": 0.52,
-              "SpeedScale": 1
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "弓盾相随",
-          "StartDelay": 8,
+          "Name": "连营十里",
+          "StartDelay": 2.5,
           "Groups": [
             {
-              "EnemyId": "shield",
+              "EnemyId": "infantry",
               "RouteId": "north_bank",
               "Count": 12,
-              "Interval": 1.8,
+              "Interval": 0.15,
               "Delay": 0.0,
-              "HealthScale": 1.411,
-              "SpeedScale": 1
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 5.45,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 10.9,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 16.35,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 2.4,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 7.85,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 13.3,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south_bank",
+              "Count": 8,
+              "Interval": 0.16,
+              "Delay": 7.4,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south_bank",
+              "Count": 8,
+              "Interval": 0.16,
+              "Delay": 12.32,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
               "RouteId": "north_bank",
-              "Count": 6,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.341,
-              "SpeedScale": 1
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 5.2,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "north_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 10.2,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "北军合渡",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "elite",
+              "RouteId": "north_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 0.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "north_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 5.4,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 1.8,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 7.25,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 12.7,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 18.15,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "shield",
               "RouteId": "south_bank",
-              "Count": 12,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.411,
-              "SpeedScale": 1
+              "Count": 6,
+              "Interval": 0.17,
+              "Delay": 2.2,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "south_bank",
+              "Count": 6,
+              "Interval": 0.17,
+              "Delay": 6.95,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "south_bank",
+              "Count": 6,
+              "Interval": 0.17,
+              "Delay": 11.7,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
               "RouteId": "south_bank",
-              "Count": 6,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.341,
-              "SpeedScale": 1
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 4.4,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 9.85,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 15.3,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north_bank",
+              "Count": 8,
+              "Interval": 0.16,
+              "Delay": 9.2,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "north_bank",
+              "Count": 8,
+              "Interval": 0.16,
+              "Delay": 14.12,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "火锁长阵",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 14,
+              "Interval": 0.15,
+              "Delay": 0.0,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 14,
+              "Interval": 0.15,
+              "Delay": 5.85,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 14,
+              "Interval": 0.15,
+              "Delay": 11.7,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 14,
+              "Interval": 0.15,
+              "Delay": 17.55,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 2.6,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 8.15,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 13.7,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 19.25,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "north_bank",
+              "Count": 5,
+              "Interval": 0.17,
+              "Delay": 5.6,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "north_bank",
+              "Count": 5,
+              "Interval": 0.17,
+              "Delay": 10.28,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "south_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 6.4,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "south_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 11.6,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "healer",
               "RouteId": "south_bank",
               "Count": 2,
-              "Interval": 6,
-              "Delay": 8,
-              "HealthScale": 1.411,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "精锐突阵",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "elite",
-              "RouteId": "north_bank",
-              "Count": 12,
-              "Interval": 1.8,
-              "Delay": 0.0,
-              "HealthScale": 1.465,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "north_bank",
-              "Count": 6,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.392,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "elite",
-              "RouteId": "south_bank",
-              "Count": 12,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.465,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "south_bank",
-              "Count": 6,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.392,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "三鼓齐进",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "north_bank",
-              "Count": 13,
-              "Interval": 1.35,
-              "Delay": 0.0,
-              "HealthScale": 1.519,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "north_bank",
-              "Count": 6,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.443,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "south_bank",
-              "Count": 13,
-              "Interval": 1.35,
-              "Delay": 3.5,
-              "HealthScale": 1.519,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "south_bank",
-              "Count": 6,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.443,
-              "SpeedScale": 1
+              "Interval": 0.4,
+              "Delay": 7.4,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "healer",
               "RouteId": "south_bank",
               "Count": 2,
-              "Interval": 6,
-              "Delay": 8,
-              "HealthScale": 1.519,
-              "SpeedScale": 1
+              "Interval": 0.4,
+              "Delay": 12.4,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "主将临关",
-          "StartDelay": 8,
+          "Name": "赤壁决江",
+          "StartDelay": 2.5,
           "Groups": [
             {
               "EnemyId": "infantry",
               "RouteId": "north_bank",
-              "Count": 13,
-              "Interval": 1.8,
+              "Count": 14,
+              "Interval": 0.15,
               "Delay": 0.0,
-              "HealthScale": 1.573,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "north_bank",
-              "Count": 6,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.495,
-              "SpeedScale": 1
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
-              "RouteId": "south_bank",
-              "Count": 13,
-              "Interval": 1.8,
-              "Delay": 3.5,
-              "HealthScale": 1.573,
-              "SpeedScale": 1
+              "RouteId": "north_bank",
+              "Count": 14,
+              "Interval": 0.15,
+              "Delay": 5.85,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 14,
+              "Interval": 0.15,
+              "Delay": 11.7,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "north_bank",
+              "Count": 14,
+              "Interval": 0.15,
+              "Delay": 17.55,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
               "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 2.4,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 7.95,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 13.5,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "south_bank",
+              "Count": 12,
+              "Interval": 0.15,
+              "Delay": 19.05,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "north_bank",
               "Count": 6,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.495,
-              "SpeedScale": 1
+              "Interval": 0.17,
+              "Delay": 5.4,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "north_bank",
+              "Count": 6,
+              "Interval": 0.17,
+              "Delay": 10.25,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south_bank",
+              "Count": 8,
+              "Interval": 0.16,
+              "Delay": 8.6,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "south_bank",
+              "Count": 8,
+              "Interval": 0.16,
+              "Delay": 13.52,
+              "HealthScale": 1.26,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "north_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 6.8,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "north_bank",
+              "Count": 2,
+              "Interval": 0.4,
+              "Delay": 12.0,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "boss_cao_cao",
               "RouteId": "north_bank",
               "Count": 1,
-              "Interval": 1.65,
-              "Delay": 12,
+              "Interval": 1.0,
+              "Delay": 11.4,
               "HealthScale": 0.52,
-              "SpeedScale": 1
+              "SpeedScale": 1.0
             }
           ]
         }
       ],
-      "CombatRuleVersion": "map-grid-20261126-v1",
+      "CombatRuleVersion": "relief-20261202-v1",
       "Deployment": {
         "Enabled": true,
         "Minimum": {
@@ -13606,6 +15256,38 @@
             }
           }
         ]
+      },
+      "WavePacing": {
+        "Enabled": true,
+        "EarlyCountdownThreshold": 3,
+        "CountdownSeconds": 2.5
+      },
+      "FactionCombo": {
+        "Enabled": true,
+        "ProximityDistance": 300.0,
+        "TwoHeroCooldown": 8.0,
+        "FourHeroCooldown": 5.0,
+        "TwoHeroScale": 1.0,
+        "FourHeroScale": 1.6
+      },
+      "Stratagem": {
+        "Enabled": true,
+        "Id": "east_wind",
+        "Name": "东风火攻",
+        "Description": "借东风引燃连营方阵：范围内敌军受创，烈火沿紧密方阵自动传染周围同伴。",
+        "MaxCharge": 100,
+        "ChargePerFodder": 2,
+        "ChargePerShield": 3,
+        "ChargePerElite": 5,
+        "ChargeBossTenPercent": 5,
+        "FinalWaveChargeMultiplier": 1.25,
+        "AutoDelaySeconds": 3.0,
+        "AimSlowScale": 0.3,
+        "Radius": 205.0,
+        "AreaDamagePerSecond": 36.0,
+        "EliteCurrentHealthRatio": 0.6,
+        "BossMaxHealthRatio": 0.08,
+        "BossStunSeconds": 1.0
       }
     },
     {
@@ -13615,7 +15297,7 @@
       "Story": "顺地势布阵，借弯道拦截；按射程与技能配合自由调位，守住本关城寨。",
       "Theme": "中央石城",
       "MapResource": "Game/MapsTopology/finale",
-      "InitialGold": 390,
+      "InitialGold": 720,
       "IncomePerSecond": 2.3,
       "CastleMaxHealth": 30,
       "BossHeroIds": [
@@ -16429,424 +18111,784 @@
       ],
       "Waves": [
         {
-          "Name": "前哨试探",
-          "StartDelay": 2,
+          "Name": "三路试探",
+          "StartDelay": 1.0,
           "Groups": [
             {
               "EnemyId": "infantry",
               "RouteId": "northwest",
-              "Count": 4,
-              "Interval": 1.8,
-              "Delay": 0,
-              "HealthScale": 0.941,
-              "SpeedScale": 1
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 0.0,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
-              "RouteId": "southwest",
-              "Count": 4,
-              "Interval": 1.8,
-              "Delay": 10,
-              "HealthScale": 0.941,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "infantry",
-              "RouteId": "east",
-              "Count": 4,
-              "Interval": 1.8,
-              "Delay": 20,
-              "HealthScale": 0.941,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "盾列推进",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "shield",
               "RouteId": "northwest",
-              "Count": 4,
-              "Interval": 1.8,
-              "Delay": 0,
-              "HealthScale": 1.098,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "shield",
-              "RouteId": "southwest",
-              "Count": 4,
-              "Interval": 1.8,
-              "Delay": 10,
-              "HealthScale": 1.098,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "shield",
-              "RouteId": "east",
-              "Count": 4,
-              "Interval": 1.8,
-              "Delay": 20,
-              "HealthScale": 1.098,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "快马传锋",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "northwest",
-              "Count": 5,
-              "Interval": 1.35,
-              "Delay": 0,
-              "HealthScale": 1.143,
-              "SpeedScale": 1
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 4.3,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "cavalry",
               "RouteId": "southwest",
               "Count": 5,
-              "Interval": 1.35,
-              "Delay": 10,
-              "HealthScale": 1.143,
-              "SpeedScale": 1
+              "Interval": 0.2,
+              "Delay": 1.2,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "cavalry",
-              "RouteId": "east",
+              "RouteId": "southwest",
               "Count": 5,
-              "Interval": 1.35,
-              "Delay": 20,
-              "HealthScale": 1.143,
-              "SpeedScale": 1
+              "Interval": 0.2,
+              "Delay": 5.3,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 2.0,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 6.1,
+              "HealthScale": 1.0,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "中军压阵",
-          "StartDelay": 8,
+          "Name": "合围初成",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "shield",
+              "RouteId": "northwest",
+              "Count": 3,
+              "Interval": 0.22,
+              "Delay": 0.0,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "northwest",
+              "Count": 3,
+              "Interval": 0.22,
+              "Delay": 3.84,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 1.6,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 5.8,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 1.2,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 5.4,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 2.2,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 6.4,
+              "HealthScale": 1.06,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "群雄并进",
+          "StartDelay": 2.5,
           "Groups": [
             {
               "EnemyId": "infantry",
               "RouteId": "northwest",
-              "Count": 5,
-              "Interval": 1.8,
-              "Delay": 0,
-              "HealthScale": 1.188,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.2,
+              "Delay": 0.0,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 8,
+              "Interval": 0.2,
+              "Delay": 4.3,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
               "RouteId": "southwest",
-              "Count": 5,
-              "Interval": 1.8,
-              "Delay": 10,
-              "HealthScale": 1.188,
-              "SpeedScale": 1
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 1.0,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 5.1,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 9.2,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "east",
+              "Count": 3,
+              "Interval": 0.22,
+              "Delay": 1.6,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "east",
+              "Count": 3,
+              "Interval": 0.22,
+              "Delay": 5.44,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "east",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 3.2,
+              "HealthScale": 1.08,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 3.8,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 8.0,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "武圣临阵",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 0.0,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 4.23,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 8.46,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 1.2,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 6,
+              "Interval": 0.2,
+              "Delay": 5.4,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
               "RouteId": "east",
-              "Count": 5,
-              "Interval": 1.8,
-              "Delay": 20,
-              "HealthScale": 1.188,
-              "SpeedScale": 1
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 1.6,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 7,
+              "Interval": 0.2,
+              "Delay": 5.8,
+              "HealthScale": 1.16,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "southwest",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 4.2,
+              "HealthScale": 1.15,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "boss_guan_yu",
               "RouteId": "northwest",
               "Count": 1,
-              "Interval": 1.65,
-              "Delay": 9,
+              "Interval": 1.0,
+              "Delay": 7.4,
               "HealthScale": 0.32,
-              "SpeedScale": 0.8
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "弓盾相随",
-          "StartDelay": 8,
+          "Name": "铁骑破军",
+          "StartDelay": 2.5,
           "Groups": [
             {
-              "EnemyId": "shield",
+              "EnemyId": "cavalry",
               "RouteId": "northwest",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 0,
-              "HealthScale": 1.278,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 0.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "archer",
+              "EnemyId": "cavalry",
               "RouteId": "northwest",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.214,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 4.43,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "northwest",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 8.86,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "shield",
               "RouteId": "southwest",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 10,
-              "HealthScale": 1.278,
-              "SpeedScale": 1
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 1.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "southwest",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 4.96,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "healer",
+              "RouteId": "southwest",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 2.4,
+              "HealthScale": 1.12,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "east",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 1.2,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "east",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 5.62,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "east",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 10.04,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
+              "RouteId": "northwest",
+              "Count": 8,
+              "Interval": 0.2,
+              "Delay": 5.4,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "northwest",
+              "Count": 8,
+              "Interval": 0.2,
+              "Delay": 9.9,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "八方合势",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "elite",
+              "RouteId": "northwest",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 0.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "northwest",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 4.85,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 1.2,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 5.52,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 9,
+              "Interval": 0.19,
+              "Delay": 9.84,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
               "RouteId": "southwest",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.214,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 1.0,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 5.43,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 9.86,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "shield",
               "RouteId": "east",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 20,
-              "HealthScale": 1.278,
-              "SpeedScale": 1
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 1.8,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "east",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 5.76,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
               "RouteId": "east",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 16,
-              "HealthScale": 1.214,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 3.6,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 8,
+              "Interval": 0.19,
+              "Delay": 7.93,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            }
+          ]
+        },
+        {
+          "Name": "天下大乱",
+          "StartDelay": 2.5,
+          "Groups": [
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 0.0,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 4.24,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 8.48,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 0.8,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 5.06,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 9.32,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "east",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 1.4,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "shield",
+              "RouteId": "east",
+              "Count": 4,
+              "Interval": 0.22,
+              "Delay": 5.26,
+              "HealthScale": 1.24,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "healer",
               "RouteId": "east",
               "Count": 2,
-              "Interval": 6,
-              "Delay": 8,
-              "HealthScale": 1.278,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "精锐突阵",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "elite",
-              "RouteId": "northwest",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 0,
-              "HealthScale": 1.323,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "northwest",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.257,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "elite",
-              "RouteId": "southwest",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 10,
-              "HealthScale": 1.323,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "southwest",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.257,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "elite",
-              "RouteId": "east",
-              "Count": 6,
-              "Interval": 1.8,
-              "Delay": 20,
-              "HealthScale": 1.323,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "east",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 16,
-              "HealthScale": 1.257,
-              "SpeedScale": 1
-            }
-          ]
-        },
-        {
-          "Name": "三鼓齐进",
-          "StartDelay": 8,
-          "Groups": [
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "northwest",
-              "Count": 6,
-              "Interval": 1.35,
-              "Delay": 0,
-              "HealthScale": 1.368,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "northwest",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.3,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "southwest",
-              "Count": 6,
-              "Interval": 1.35,
-              "Delay": 10,
-              "HealthScale": 1.368,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "southwest",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.3,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "cavalry",
-              "RouteId": "east",
-              "Count": 6,
-              "Interval": 1.35,
-              "Delay": 20,
-              "HealthScale": 1.368,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "archer",
-              "RouteId": "east",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 16,
-              "HealthScale": 1.3,
-              "SpeedScale": 1
+              "Interval": 0.42,
+              "Delay": 2.8,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "healer",
               "RouteId": "east",
               "Count": 2,
-              "Interval": 6,
-              "Delay": 8,
-              "HealthScale": 1.368,
-              "SpeedScale": 1
+              "Interval": 0.42,
+              "Delay": 7.42,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "southwest",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 5.2,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "southwest",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 9.85,
+              "HealthScale": 1.22,
+              "SpeedScale": 1.0
             }
           ]
         },
         {
-          "Name": "主将临关",
-          "StartDelay": 8,
+          "Name": "群雄决战",
+          "StartDelay": 2.5,
           "Groups": [
             {
               "EnemyId": "infantry",
               "RouteId": "northwest",
-              "Count": 7,
-              "Interval": 1.8,
-              "Delay": 0,
-              "HealthScale": 1.413,
-              "SpeedScale": 1
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 0.0,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
-              "EnemyId": "archer",
+              "EnemyId": "infantry",
               "RouteId": "northwest",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 12,
-              "HealthScale": 1.342,
-              "SpeedScale": 1
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 4.24,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "infantry",
+              "RouteId": "northwest",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 8.48,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
               "RouteId": "southwest",
-              "Count": 7,
-              "Interval": 1.8,
-              "Delay": 10,
-              "HealthScale": 1.413,
-              "SpeedScale": 1
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 0.8,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 5.06,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "cavalry",
+              "RouteId": "southwest",
+              "Count": 8,
+              "Interval": 0.18,
+              "Delay": 9.32,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
-              "RouteId": "southwest",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 14,
-              "HealthScale": 1.342,
-              "SpeedScale": 1
-            },
-            {
-              "EnemyId": "infantry",
               "RouteId": "east",
-              "Count": 7,
-              "Interval": 1.8,
-              "Delay": 20,
-              "HealthScale": 1.413,
-              "SpeedScale": 1
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 1.4,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "archer",
               "RouteId": "east",
-              "Count": 3,
-              "Interval": 2.4,
-              "Delay": 16,
-              "HealthScale": 1.342,
-              "SpeedScale": 1
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 5.74,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "archer",
+              "RouteId": "east",
+              "Count": 9,
+              "Interval": 0.18,
+              "Delay": 10.08,
+              "HealthScale": 1.2,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "east",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 4.2,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
+            },
+            {
+              "EnemyId": "elite",
+              "RouteId": "east",
+              "Count": 2,
+              "Interval": 0.45,
+              "Delay": 8.85,
+              "HealthScale": 1.18,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "boss_lv_bu",
               "RouteId": "northwest",
               "Count": 1,
-              "Interval": 1.65,
-              "Delay": 12,
-              "HealthScale": 0.75,
-              "SpeedScale": 1
+              "Interval": 1.0,
+              "Delay": 7.6,
+              "HealthScale": 0.56,
+              "SpeedScale": 1.0
             },
             {
               "EnemyId": "boss_sima_yi",
               "RouteId": "east",
               "Count": 1,
-              "Interval": 1.65,
-              "Delay": 22,
-              "HealthScale": 0.6,
-              "SpeedScale": 1
+              "Interval": 1.0,
+              "Delay": 15.2,
+              "HealthScale": 0.48,
+              "SpeedScale": 1.0
             }
           ]
         }
       ],
-      "CombatRuleVersion": "map-grid-20261126-v1",
+      "CombatRuleVersion": "relief-20261202-v1",
       "Deployment": {
         "Enabled": true,
         "Minimum": {
@@ -16862,6 +18904,38 @@
         "UnitSeparation": 126,
         "ProjectionY": 0.67,
         "BlockedAreas": []
+      },
+      "WavePacing": {
+        "Enabled": true,
+        "EarlyCountdownThreshold": 3,
+        "CountdownSeconds": 2.5
+      },
+      "FactionCombo": {
+        "Enabled": true,
+        "ProximityDistance": 300.0,
+        "TwoHeroCooldown": 8.0,
+        "FourHeroCooldown": 5.0,
+        "TwoHeroScale": 1.0,
+        "FourHeroScale": 1.6
+      },
+      "Stratagem": {
+        "Enabled": true,
+        "Id": "eight_trigrams",
+        "Name": "八阵图",
+        "Description": "布下八阵大范围定身2秒并造成伤害；决战波次军令充能 +50%。",
+        "MaxCharge": 100,
+        "ChargePerFodder": 2,
+        "ChargePerShield": 3,
+        "ChargePerElite": 5,
+        "ChargeBossTenPercent": 5,
+        "FinalWaveChargeMultiplier": 1.5,
+        "AutoDelaySeconds": 3.0,
+        "AimSlowScale": 0.3,
+        "Radius": 265.0,
+        "AreaStunSeconds": 2.0,
+        "EliteCurrentHealthRatio": 0.6,
+        "BossMaxHealthRatio": 0.08,
+        "BossStunSeconds": 2.0
       }
     }
   ]

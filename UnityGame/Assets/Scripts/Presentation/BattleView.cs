@@ -381,6 +381,28 @@ namespace YanyiSandpan.Presentation
 
         public bool IsRosterExpanded { get { return !reliefMode || rosterExpanded; } }
 
+        public int ApplyFormation(IList<KeyValuePair<string, int>> placements)
+        {
+            if (placements == null || placements.Count == 0 || Session.State != BattleState.Preparation) return 0;
+            int restored = 0;
+            for (int i = 0; i < placements.Count; i++)
+            {
+                string heroId = placements[i].Key;
+                int slotId = placements[i].Value;
+                if (string.IsNullOrEmpty(heroId)) continue;
+                if (Session.TryRecruit(heroId, slotId) == null) restored++;
+            }
+            if (restored > 0)
+            {
+                SyncUnits();
+                HandleEvents();
+                BuildCards();
+                RefreshHud();
+                SetNotice("已按原阵恢复 " + restored + " 名守将，可继续调位或直接开战。");
+            }
+            return restored;
+        }
+
         public void SetRosterExpanded(bool expanded)
         {
             if (!reliefMode) return;

@@ -8,6 +8,7 @@ namespace YanyiSandpan.Presentation
     public sealed partial class BattleView
     {
         public static bool SuppressStratagemHintPersistence;
+        public static bool SuppressOnboardingPersistence;
 
         private RectTransform stratagemBarRoot;
         private UiButton stratagemButton;
@@ -18,6 +19,12 @@ namespace YanyiSandpan.Presentation
         private StratagemAimGraphic stratagemAimGraphic;
         private Text stratagemAimText;
         private bool stratagemHintShownThisRun;
+
+        // P2 首玩三步闭环引导：部署(0) -> 升阶(1) -> 下令(2) -> 完成(3)
+        private GameObject onboardingBanner;
+        private Text onboardingText;
+        private int onboardingStep;
+        private bool onboardingDismissed;
 
         private void BuildStratagemUi(RectTransform ground)
         {
@@ -43,9 +50,9 @@ namespace YanyiSandpan.Presentation
             if (sealSprite != null) sealIcon.sprite = sealSprite;
             else sealIcon.color = BattlePalette.Danger;
 
-            stratagemTitle = ui.Label(stratagemButton.Rect, "滚石", 66, 6, 118, 28, 22, BattlePalette.Ink, TextAnchor.MiddleLeft);
-            BattleTypography.Display(stratagemTitle, 22);
-            stratagemStatus = ui.Label(stratagemButton.Rect, "0/100", 180, 6, 76, 28, 19, BattlePalette.Muted, TextAnchor.MiddleRight);
+            stratagemTitle = ui.Label(stratagemButton.Rect, Session.GetStratagemDisplayName(), 66, 6, 128, 28, 21, BattlePalette.Ink, TextAnchor.MiddleLeft);
+            BattleTypography.Display(stratagemTitle, 21);
+            stratagemStatus = ui.Label(stratagemButton.Rect, "0/100", 184, 6, 72, 28, 18, BattlePalette.Muted, TextAnchor.MiddleRight);
 
             stratagemHintBubble = ui.Box(stratagemBarRoot, "军令首满提示", -24, -64, 292, 52, BattlePalette.Danger, false).gameObject;
             UiSkin.DoubleFrame(ui, stratagemHintBubble.GetComponent<RectTransform>(), BattlePalette.Copper, BattlePalette.CopperInner, false, 3);
@@ -53,7 +60,67 @@ namespace YanyiSandpan.Presentation
             BattleTypography.Display(hintLabel, 21);
             stratagemHintBubble.SetActive(false);
 
+            BuildOnboardingUi();
             RefreshStratagemUi();
+        }
+
+        private void BuildOnboardingUi()
+        {
+            bool alreadyDone = !SuppressOnboardingPersistence && PlayerPrefs.GetInt("yanyi.relief.onboarding_done", 0) == 1;
+            if (!reliefMode || level.Id != "huangjin" || alreadyDone || (game != null && game.Progress.IsCleared("huangjin")))
+            {
+                onboardingDismissed = true;
+                return;
+            }
+            onboardingStep = 0;
+            onboardingDismissed = false;
+            Image bar = ui.Box(root, "首玩引导条", 500, 92, 920, 44, new Color(BattlePalette.Silk.r, BattlePalette.Silk.g, BattlePalette.Silk.b, .95f), false);
+            UiSkin.DrawRectBorder(ui, bar.rectTransform, "首玩引导框", 0, 0, 920, 44, 1.5f, BattlePalette.Copper);
+            onboardingText = ui.Label(bar.rectTransform, "", 16, 4, 804, 36, 19, BattlePalette.Ink, TextAnchor.MiddleLeft);
+            onboardingText.gameObject.name = "首玩引导文案";
+            UiButton skip = ui.Button(bar.rectTransform, "跳过", 830, 5, 78, 34, () =>
+            {
+                GameAudio.Button();
+                CompleteOnboarding(false);
+            }, BattlePalette.Mist, 17, false);
+            skip.Rect.name = "首玩引导跳过";
+            BattleTypography.Flat(skip.Background);
+            UiSkin.ButtonRim(ui, skip, false);
+            skip.Label.color = BattlePalette.Muted;
+            onboardingBanner = bar.gameObject;
+        }
+
+        private void CompleteOnboarding(bool showNotice)
+        {
+            onboardingDismissed = true;
+            onboardingStep = 3;
+            if (onboardingBanner != null) onboardingBanner.SetActive(false);
+            if (!SuppressOnboardingPersistence)
+            {
+                PlayerPrefs.SetInt("yanyi.relief.onboarding_done", 1);
+                PlayerPrefs.Save();
+            }
+            if (showNotice) SetNotice("首战三步引导已完成：部署、升阶与下令均已掌握！");
+        }
+
+        private void RefreshOnboardingUi()
+        {
+            if (onboardingBanner == null || onboardingDismissed) return;
+            if (ended) { onboardingBanner.SetActive(false); return; }
+            if (onboardingStep == 0 && Session.Heroes.Count > 0) onboardingStep = 1;
+            if (onboardingStep == 1 && Session.Heroes.Exists(h => h.Level >= 2)) onboardingStep = 2;
+            if (onboardingStep == 2 && Session.StratagemCastCount > 0)
+            {
+                CompleteOnboarding(true);
+                return;
+            }
+            onboardingBanner.SetActive(true);
+            if (onboardingStep == 0)
+                onboardingText.text = "新手引导 1/3 · 部署：先点下方将册武将，再点道路旁绿点空位出阵";
+            else if (onboardingStep == 1)
+                onboardingText.text = "新手引导 2/3 · 升阶：点击已出阵守将，军饷足够时点右下「升阶」解锁新能力";
+            else
+                onboardingText.text = "新手引导 3/3 · 下令：击退敌军攒满右下「令」印，点击施放「" + Session.GetStratagemDisplayName() + "」";
         }
 
         private void OnClickStratagemButton()
@@ -132,7 +199,9 @@ namespace YanyiSandpan.Presentation
             stratagemTitle.text = aiming ? "点选落点" : ready ? "下令 · " + name : name;
             stratagemStatus.text = aiming
                 ? Session.StratagemAimRemaining.ToString("0.0") + "s"
-                : ready ? "就绪" : Session.StratagemCharge + "/" + Session.StratagemMaxCharge;
+                : ready ? "就绪"
+                : Session.IsFinalWaveChargeBoosted ? Session.StratagemCharge + "%↑"
+                : Session.StratagemCharge + "/" + Session.StratagemMaxCharge;
 
             stratagemButton.Background.color = aiming
                 ? BattlePalette.Copper
@@ -163,6 +232,7 @@ namespace YanyiSandpan.Presentation
                     stratagemAimText.text = name + " · " + Session.StratagemAimRemaining.ToString("0.0") + "秒";
                 }
             }
+            RefreshOnboardingUi();
         }
     }
 

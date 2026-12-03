@@ -250,6 +250,7 @@ namespace YanyiSandpan.Domain
                 }
                 if (spawn.Remaining == 0) pending.RemoveAt(i);
             }
+            AdvanceStratagemZones(delta);
             AdvanceEnemies(delta);
             if (State != BattleState.Running) return;
             AdvanceCombat(delta);
@@ -279,6 +280,8 @@ namespace YanyiSandpan.Domain
             foreach (HeroUnit hero in Heroes) { hero.WaveBenefitUsed = 0; hero.LeakedHealUsed = false; hero.WaveSupplyPaid = 0; hero.WaveSupplyBudget = 12 + 3 * hero.Level; }
             foreach (SpawnGroup group in wave.Groups) pending.Add(new PendingSpawn { Group = group, Remaining = group.Count, NextAt = MarchTime + group.Delay });
             Emit("wave", null, new Point2(), new Point2(), CurrentWave, wave.Name);
+            if (CurrentWave == TotalWaves && StratagemEnabled && level.Stratagem.FinalWaveChargeMultiplier >= 1.49f)
+                Emit("notice", null, new Point2(), new Point2(), level.Stratagem.FinalWaveChargeMultiplier, "决战时刻 · 军令充能 +50%");
         }
         private EnemyUnit Spawn(EnemyDefinition definition, RouteDefinition route, float healthScale, float speedScale, float travelled)
         {

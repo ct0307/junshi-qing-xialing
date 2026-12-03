@@ -26,6 +26,8 @@ namespace YanyiSandpan.Presentation
         private BattleSession completedSession;
         private LevelDefinition currentLevel;
         private List<string> currentRoster = new List<string>();
+        private string lastBattleLevelId;
+        private List<KeyValuePair<string, int>> lastBattlePlacements = new List<KeyValuePair<string, int>>();
         private bool resumeAfterMarchRules;
         private bool marchRulesInterrupted;
         private bool markMarchRulesRead;
@@ -85,6 +87,13 @@ namespace YanyiSandpan.Presentation
         }
 
         public void RetryBattle() { BeginBattle(currentLevel, currentRoster); }
+        public void RetrySameFormation()
+        {
+            bool matchLevel = currentLevel != null && lastBattleLevelId == currentLevel.Id;
+            var saved = matchLevel ? new List<KeyValuePair<string, int>>(lastBattlePlacements) : new List<KeyValuePair<string, int>>();
+            BeginBattle(currentLevel, currentRoster);
+            if (battle != null && saved.Count > 0) battle.ApplyFormation(saved);
+        }
         public void Tick(float realDeltaTime)
         {
             if (battle == null || !AcceptsApplicationInput) return;
@@ -200,6 +209,11 @@ namespace YanyiSandpan.Presentation
             if (battle == null || session != battle.Session || session == completedSession ||
                 (session.State != BattleState.Victory && session.State != BattleState.Defeat)) return;
             completedSession = session;
+            lastBattleLevelId = currentLevel == null ? null : currentLevel.Id;
+            lastBattlePlacements = new List<KeyValuePair<string, int>>();
+            foreach (HeroUnit unit in session.Heroes)
+                if (unit != null && unit.Definition != null)
+                    lastBattlePlacements.Add(new KeyValuePair<string, int>(unit.Definition.Id, unit.SlotId));
             battle.CloseDetails(false);
             bool won = session.State == BattleState.Victory;
             string ordinaryRecordIssue = "";
@@ -218,8 +232,9 @@ namespace YanyiSandpan.Presentation
                 (Action)(() => ShowIntel(CampaignLevels[next])) : null;
             CloseModal();
             modalKind = "Result";
+            Action sameFormation = !won && lastBattlePlacements.Count > 0 ? (Action)RetrySameFormation : null;
             modal = RaceResultView.Create(ui, root, database, currentLevel, session, RetryBattle,
-                AdjustRoster, continueBattle, ShowLevels, raceResult, historicalBest, ordinaryRecordIssue);
+                AdjustRoster, continueBattle, ShowLevels, raceResult, historicalBest, ordinaryRecordIssue, sameFormation);
         }
 
         public void ChangeMarchSpeed(int targetSpeed)

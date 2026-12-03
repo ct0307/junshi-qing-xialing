@@ -139,10 +139,17 @@ namespace YanyiSandpan.Domain
             AdvanceAreas(delta);
             foreach (EnemyUnit enemy in Enemies.ToArray())
             {
-                if (Time < enemy.BurnUntil) Damage(enemy.BurnOwner, enemy, enemy.BurnDamage * delta, false);
+                if (Time < enemy.BurnUntil)
+                {
+                    bool prevSuppress = suppressingStratagemCharge;
+                    if (enemy.BurnFromStratagem) suppressingStratagemCharge = true;
+                    try { Damage(enemy.BurnOwner, enemy, enemy.BurnDamage * delta, false); }
+                    finally { suppressingStratagemCharge = prevSuppress; }
+                }
                 if (Time < enemy.EmberUntil && !enemy.BurnFromArea) Damage(enemy.EmberOwner, enemy, enemy.EmberDamage * delta, false, enemy.EmberDiagnosticSource);
                 if (enemy.Health <= 0) continue;
-                if (enemy.BurnBudget != null && !enemy.BurnSpreadUsed && Time >= enemy.BurnSpreadAt && Time < enemy.BurnUntil && HeroGrowth.Resolve(enemy.BurnOwner.Definition, enemy.BurnOwner.Level).ActiveFireSpread)
+                bool activeSpread = (enemy.BurnOwner == null || enemy.BurnFromStratagem) ? enemy.FireSpreads : HeroGrowth.Resolve(enemy.BurnOwner.Definition, enemy.BurnOwner.Level).ActiveFireSpread;
+                if (enemy.BurnBudget != null && !enemy.BurnSpreadUsed && Time >= enemy.BurnSpreadAt && Time < enemy.BurnUntil && activeSpread)
                 { enemy.BurnSpreadUsed = true; SpreadBurn(enemy); }
                 if (enemy.MarkAt > 0 && Time >= enemy.MarkAt) ExplodeMark(enemy);
             }
@@ -578,9 +585,19 @@ namespace YanyiSandpan.Domain
         private void Ignite(HeroUnit owner, EnemyUnit enemy, float damage, FireSpreadBudget budget, int generation)
         {
             if (enemy.Health <= 0 || budget.Visited.Count >= budget.Maximum || !budget.Visited.Add(enemy.Id)) return;
-            if (enemy.BurnUntil > Time && enemy.BurnDamage > damage) return;
-            enemy.BurnUntil = Time + 3; enemy.BurnDamage = damage; enemy.BurnOwner = owner; enemy.FireSpreads = true; enemy.BurnBudget = budget; enemy.BurnGeneration = generation; enemy.BurnSpreadAt = Time + 1.5f; enemy.BurnSpreadUsed = false;
-            Emit("fire", owner.Definition.Id, owner.Position, enemy.Position, 3, "火种点燃", enemy.Id);
+            bool isStratagemFire = owner == null;
+            if (!isStratagemFire && enemy.BurnUntil > Time && enemy.BurnDamage > damage) return;
+            float effectiveDamage = enemy.BurnUntil > Time ? Math.Max(enemy.BurnDamage, damage) : damage;
+            enemy.BurnUntil = Math.Max(enemy.BurnUntil, Time + 3);
+            enemy.BurnDamage = effectiveDamage;
+            if (!isStratagemFire || enemy.BurnOwner == null) enemy.BurnOwner = owner;
+            enemy.BurnFromStratagem = isStratagemFire || enemy.BurnFromStratagem;
+            enemy.FireSpreads = true;
+            enemy.BurnBudget = budget;
+            enemy.BurnGeneration = generation;
+            enemy.BurnSpreadAt = Time + (isStratagemFire ? 0.8f : 1.5f);
+            enemy.BurnSpreadUsed = false;
+            Emit("fire", isStratagemFire ? null : owner.Definition.Id, isStratagemFire ? enemy.Position : owner.Position, enemy.Position, 3, isStratagemFire ? "东风传火" : "火种点燃", enemy.Id);
         }
         private void SpreadBurn(EnemyUnit source)
         {

@@ -21,21 +21,28 @@ public static class UiReliefChecks
         List<string> errors = CatalogValidator.Validate(db);
         if (errors.Count > 0) throw new InvalidOperationException("解压版配置校验失败：" + string.Join("; ", errors.ToArray()));
 
-        if (Resources.Load<Texture2D>("Game/UiSkin/stratagem_seal") == null)
-            throw new InvalidOperationException("缺少 Game/UiSkin/stratagem_seal");
-        if (Resources.Load<Texture2D>("Game/UiSkin/stratagem_rolling_stone") == null)
-            throw new InvalidOperationException("缺少 Game/UiSkin/stratagem_rolling_stone");
+        foreach (string asset in new[] { "stratagem_seal", "stratagem_rolling_stone", "stratagem_arrow_volley", "stratagem_wuchao_fire", "stratagem_east_wind", "stratagem_eight_trigrams" })
+        {
+            if (Resources.Load<Texture2D>("Game/UiSkin/" + asset) == null)
+                throw new InvalidOperationException("缺少 Game/UiSkin/" + asset);
+        }
 
         // 0. 同步校验选将界面 25 将四段特点说明、动态阶位数值、首屏可见与热区
         UiRefinementMenuChecks.Verify(db);
 
         BattleView.SuppressStratagemHintPersistence = true;
+        BattleView.SuppressOnboardingPersistence = true;
         try
         {
             using (var scene = new UiRefinementChecks.Scene(db))
             {
                 LevelDefinition hj = db.FindLevel("huangjin");
+
+                // 0.5 验证黄巾首玩进入选将自动一键带入推荐阵容（10/10）
+                MenuViews.SuppressFirstPlayAutoFill = false;
                 scene.Flow.ShowRoster(hj);
+                Require(scene.Root.GetComponentsInChildren<Text>().Any(t => t.text == "已选 10 / 10"),
+                    "黄巾首玩进入选将页应默认一键带入 10 名推荐阵容");
                 scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "选将卡_huang_zhong").onClick.Invoke();
                 scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "选将成长2").onClick.Invoke();
                 CaptureThree(scene, output, "huangjin-roster-traits");
@@ -43,10 +50,22 @@ public static class UiReliefChecks
                 scene.Flow.BeginBattle(hj, new List<string>(hj.RecommendedRoster));
                 BattleSession battle = scene.Flow.CurrentSession;
 
-                // 1. 备战期间部署关羽+张飞触发蜀合击连线，验证单行顶栏与合击预览
+                // 0.8 验证首玩三步引导条：初始为 1/3 部署
+                Text guideText = scene.Root.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == "首玩引导文案");
+                Require(guideText != null && guideText.gameObject.activeInHierarchy && guideText.text.Contains("1/3"),
+                    "黄巾首玩应显示第1步部署引导");
+
+                // 1. 备战期间先部署关羽+张飞+黄忠触发蜀合击，并升阶推进三步引导，再继续布阵
                 RecruitNearStart(db, hj, battle, "guan_yu");
                 RecruitNearStart(db, hj, battle, "zhang_fei");
                 RecruitNearStart(db, hj, battle, "huang_zhong");
+                scene.Flow.Tick(0);
+
+                Require(guideText.text.Contains("2/3"), "部署守将后首玩引导应自动推进到第2步升阶");
+                HeroUnit firstHero = battle.Heroes[0];
+                Require(battle.TryUpgrade(firstHero.SlotId) == null, "初始军饷应足以升阶首位守将");
+                scene.Flow.Tick(0);
+                Require(guideText.text.Contains("3/3"), "升阶守将后首玩引导应自动推进到第3步下令");
                 RecruitNearStart(db, hj, battle, "zhou_yu");
                 scene.Flow.Tick(0);
 
@@ -102,18 +121,118 @@ public static class UiReliefChecks
                 Require(err == null, "滚石施放失败：" + err);
                 scene.Flow.Tick(1f / 30f);
                 CaptureThree(scene, output, "huangjin-stratagem-cast");
+                Require(!guideText.gameObject.activeInHierarchy, "施放滚石后首玩三步引导应完成并关闭");
 
                 VerifySingleRowHeader(scene.Root, "黄巾下令后");
+
+                // 5. 逐一验证 M2 其余四关（虎牢/官渡/赤壁/终局）单行顶栏与各自专属计策施放及截图
+                foreach (string levelId in new[] { "hulao", "guandu", "chibi", "finale" })
+                {
+                    VerifyLevelStratagem(scene, db, levelId, output);
+                }
+
+                // 6. 验证 P2 失败结算“原阵再战”：保留名单与可部署原站位
+                VerifyRetrySameFormation(scene, db, hj, output);
             }
         }
         finally
         {
             BattleView.SuppressStratagemHintPersistence = false;
+            BattleView.SuppressOnboardingPersistence = false;
         }
 
         File.WriteAllText(Path.Combine(output, "verification.json"),
-            "{\"Status\":\"Passed\",\"Target\":\"Relief-20261202-M1\",\"Level\":\"huangjin\"}");
-        Debug.Log("解压玩法 M1 自动化 UI 验收全部通过，截图输出至：" + output);
+            "{\"Status\":\"Passed\",\"Target\":\"Relief-20261202-M2M3\",\"Levels\":5}");
+        Debug.Log("解压玩法 M1-M3（五关计策+选将特点+首玩引导+原阵再战）自动化 UI 验收全部通过，截图输出至：" + output);
+    }
+
+    private static void VerifyLevelStratagem(UiRefinementChecks.Scene scene, GameDatabase db, string levelId, string output)
+    {
+        LevelDefinition lv = db.FindLevel(levelId);
+        Require(lv != null && lv.Stratagem != null && lv.Stratagem.Enabled, "关卡未启用解压计策：" + levelId);
+        scene.Flow.BeginBattle(lv, new List<string>(lv.RecommendedRoster));
+        BattleSession battle = scene.Flow.CurrentSession;
+        for (int i = 0; i < 4 && i < lv.RecommendedRoster.Count; i++)
+            RecruitNearStart(db, lv, battle, lv.RecommendedRoster[i]);
+        scene.Flow.Tick(0);
+        VerifySingleRowHeader(scene.Root, lv.Name + "备战");
+        VerifyViewportRatio(scene.Root, 0.78f);
+
+        battle.Start();
+        int step = 0;
+        while (step < 6000 && battle.State == BattleState.Running && (!battle.StratagemReady || battle.Enemies.Count < 6))
+        {
+            foreach (string id in lv.RecommendedRoster)
+            {
+                if (!battle.IsRecruited(id) && battle.Gold >= db.FindHero(id).Cost)
+                    RecruitNearStart(db, lv, battle, id);
+            }
+            scene.Flow.Tick(1f / 30f);
+            step++;
+        }
+        Require(battle.StratagemReady, lv.Name + "应能攒满专属计策：" + lv.Stratagem.Name);
+        string err = battle.TryCastStratagem(battle.FindDensestEnemyPosition());
+        Require(err == null, lv.Name + "施放计策失败：" + err);
+        scene.Flow.Tick(1f / 30f);
+        VerifySingleRowHeader(scene.Root, lv.Name + "施放" + lv.Stratagem.Name);
+        CaptureSingle1920(scene, Path.Combine(output, levelId + "-" + lv.Stratagem.Id + "-1920.png"));
+    }
+
+    private static void VerifyRetrySameFormation(UiRefinementChecks.Scene scene, GameDatabase db, LevelDefinition hj, string output)
+    {
+        scene.Flow.BeginBattle(hj, new List<string>(hj.RecommendedRoster));
+        BattleSession battle = scene.Flow.CurrentSession;
+        // 仅部署 1 名远离路线的低输出守将，切 3× 触发城防归零失败
+        string heroId = "lu_su";
+        SlotDefinition chosenSlot = hj.Slots[hj.Slots.Count - 1];
+        Require(battle.TryRecruit(heroId, chosenSlot.Id) == null, "原阵再战测试部署失败");
+        battle.SetSpeed(3);
+        battle.Start();
+        int steps = 0;
+        while (steps < 8000 && battle.State == BattleState.Running)
+        {
+            scene.Flow.Tick(0.25f);
+            steps++;
+        }
+        Require(battle.State == BattleState.Defeat, "原阵再战测试应推进至失守结算");
+        Button sameBtn = scene.Root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == "结算原阵再战");
+        Require(sameBtn != null && sameBtn.interactable, "失败结算应显示可点击的「原阵再战」按钮");
+        CaptureSingle1920(scene, Path.Combine(output, "huangjin-defeat-same-formation-1920.png"));
+
+        sameBtn.onClick.Invoke();
+        BattleSession next = scene.Flow.CurrentSession;
+        Require(next != null && next != battle && next.State == BattleState.Preparation, "点击原阵再战应重新进入备战阶段");
+        Require(next.Heroes.Count == 1 && next.Heroes[0].Definition.Id == heroId && next.Heroes[0].SlotId == chosenSlot.Id,
+            "原阵再战必须沿用上局武将与原阵位");
+    }
+
+    private static void CaptureSingle1920(UiRefinementChecks.Scene scene, string file)
+    {
+        RenderTexture target = RenderTexture.GetTemporary(1920, 1080, 24);
+        RenderTexture previous = RenderTexture.active;
+        RenderTexture previousCamera = scene.Camera.targetTexture;
+        float previousAspect = scene.Camera.aspect;
+        Texture2D pixels = null;
+        try
+        {
+            scene.Camera.targetTexture = target;
+            scene.Camera.aspect = 1920f / 1080f;
+            Canvas.ForceUpdateCanvases();
+            scene.Camera.Render();
+            RenderTexture.active = target;
+            pixels = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            pixels.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+            pixels.Apply();
+            File.WriteAllBytes(file, pixels.EncodeToPNG());
+        }
+        finally
+        {
+            scene.Camera.targetTexture = previousCamera;
+            scene.Camera.aspect = previousAspect;
+            RenderTexture.active = previous;
+            if (pixels != null) UnityEngine.Object.DestroyImmediate(pixels);
+            RenderTexture.ReleaseTemporary(target);
+        }
     }
 
     private static void RecruitNearStart(GameDatabase db, LevelDefinition lv, BattleSession session, string heroId)

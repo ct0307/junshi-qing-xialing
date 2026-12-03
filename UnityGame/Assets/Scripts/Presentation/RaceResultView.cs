@@ -18,7 +18,8 @@ namespace YanyiSandpan.Presentation
 
         public static RectTransform Create(UiFactory ui, RectTransform parent, GameDatabase database,
             LevelDefinition level, BattleSession session, Action retry, Action adjust, Action next,
-            Action levels, RaceRecordResult result, FastestRecord historical, string ordinaryRecordIssue = "")
+            Action levels, RaceRecordResult result, FastestRecord historical, string ordinaryRecordIssue = "",
+            Action retrySameFormation = null)
         {
             RaceSnapshot snapshot = result.Snapshot;
             bool won = session.State == BattleState.Victory;
@@ -44,7 +45,11 @@ namespace YanyiSandpan.Presentation
                 0, 300, 1160, 68, 28);
             AppTheme.Label(ui, main, "守关成功，且全部敌将击退；普通漏兵允许。\n1×、2×、3×动态切换同榜，只有更快的合格用时才刷新。", 0, 387, 1160, 108, 25, BattlePalette.Muted);
             string old = historical == null ? "—" : BattleResultView.FormatRecordTime(historical.ElapsedMilliseconds / 1000.0) + " · " + historical.SpeedSummary;
-            AppTheme.Label(ui, main, (string.IsNullOrEmpty(ordinaryRecordIssue) ? "普通通关历史参考 " + old : ordinaryRecordIssue) + "\n" + (next == null && won ? "本战役已到末关；可调整阵容挑战自己的竞速最快。" : "调整阵容沿用本局名单；新局从初始军饷重新招募。"),
+            bool useSameFormation = !won && retrySameFormation != null;
+            AppTheme.Label(ui, main, (string.IsNullOrEmpty(ordinaryRecordIssue) ? "普通通关历史参考 " + old : ordinaryRecordIssue) + "\n" +
+                (next == null && won ? "本战役已到末关；可调整阵容挑战自己的竞速最快。" :
+                 useSameFormation ? "原阵再战沿用上局名单与可部署站位；调整阵容保留名单。" :
+                 "调整阵容沿用本局名单；新局从初始军饷重新招募。"),
                 0, 505, 1160, 82, 23, BattlePalette.Muted);
 
             RectTransform details = ui.Rect(panel, "竞速复盘详情", 40, 204, 1160, 590);
@@ -78,17 +83,19 @@ namespace YanyiSandpan.Presentation
                 toggle.Label.text = expanded ? "收起详情" : "查看详情";
             }, BattlePalette.Mist, 26);
             toggle.Rect.name = "竞速详情开关";
-            ResultButton(ui, panel, "重新推演", 40, retry, BattlePalette.Jade);
+            UiButton primaryRetry = ResultButton(ui, panel, useSameFormation ? "原阵再战" : "重新推演", 40, useSameFormation ? retrySameFormation : retry, BattlePalette.Jade);
+            if (useSameFormation) primaryRetry.Rect.name = "结算原阵再战";
             ResultButton(ui, panel, "调整阵容", 338, adjust, BattlePalette.Mist);
             ResultButton(ui, panel, !won ? "下一关需先通关" : next == null ? "战役已结束" : "下一关", 636, next, BattlePalette.Mist);
             ResultButton(ui, panel, "返回关卡", 934, levels, BattlePalette.Mist);
             return overlay;
         }
 
-        private static void ResultButton(UiFactory ui, RectTransform panel, string text, float x, Action callback, Color color)
+        private static UiButton ResultButton(UiFactory ui, RectTransform panel, string text, float x, Action callback, Color color)
         {
             UiButton button = AppTheme.Button(ui, panel, text, x, 826, 266, 70, callback, color, text.Length > 6 ? 24 : 28);
             button.Button.interactable = callback != null;
+            return button;
         }
         private static void Stat(UiFactory ui, RectTransform parent, string title, string value, float x)
         {

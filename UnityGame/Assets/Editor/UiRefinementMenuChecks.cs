@@ -12,15 +12,24 @@ public static class UiRefinementMenuChecks
 {
     public static void Verify(GameDatabase database)
     {
-        using (var scene = new MenuScene(database))
+        bool previousAutoFill = MenuViews.SuppressFirstPlayAutoFill;
+        MenuViews.SuppressFirstPlayAutoFill = true;
+        try
         {
-            LevelDefinition level = database.FindLevel("huangjin") ?? database.Levels[0];
-            HeroDefinition[] available = database.Heroes.Where(hero => !level.BossHeroIds.Contains(hero.Id)).Take(2).ToArray();
-            Require(available.Length == 2, "选将验收至少需要两名可用武将");
-            VerifyFocusAndMembership(scene, level, available[0], available[1]);
-            VerifyTierActivation(scene, level, available[0], available[1]);
-            VerifyTraitDetails(scene, level, database);
-            VerifyTouchAreas(scene, level, database);
+            using (var scene = new MenuScene(database))
+            {
+                LevelDefinition level = database.FindLevel("huangjin") ?? database.Levels[0];
+                HeroDefinition[] available = database.Heroes.Where(hero => !level.BossHeroIds.Contains(hero.Id)).Take(2).ToArray();
+                Require(available.Length == 2, "选将验收至少需要两名可用武将");
+                VerifyFocusAndMembership(scene, level, available[0], available[1]);
+                VerifyTierActivation(scene, level, available[0], available[1]);
+                VerifyTraitDetails(scene, level, database);
+                VerifyTouchAreas(scene, level, database);
+            }
+        }
+        finally
+        {
+            MenuViews.SuppressFirstPlayAutoFill = previousAutoFill;
         }
         Debug.Log("菜单精修检查通过：查看描边与入队独立、三阶激活、25将特点与数值首屏可读、25卡88×88热区、文字边界及相邻射线");
     }

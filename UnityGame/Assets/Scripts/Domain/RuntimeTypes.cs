@@ -53,6 +53,7 @@ namespace YanyiSandpan.Domain
         internal float RecoverExtension, AbilityDelay;
         internal bool DisruptCanRelay;
         internal bool BurnFromArea;
+        internal bool BurnFromStratagem;
         internal float EmberUntil, EmberDamage;
         internal HeroUnit EmberOwner;
         internal CombatDiagnosticSource EmberDiagnosticSource;
