@@ -110,6 +110,39 @@ public static class UiReliefChecks
                 Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方收起窄条" && r.gameObject.activeInHierarchy),
                     "点击收起将册应回到窄条");
 
+                // 验证：收起态点击场上第2页守将（鲁肃），下方将册应自动展开并自动翻页高亮定位到该武将，支持直接升阶
+                HeroUnit luSuUnit = battle.Heroes.FirstOrDefault(h => h.Definition.Id == "lu_su");
+                if (luSuUnit != null)
+                {
+                    var battleViewField = typeof(GameFlow).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                        .First(f => f.FieldType == typeof(BattleView));
+                    BattleView bv = (BattleView)battleViewField.GetValue(scene.Flow);
+                    bv.ClickGrid(luSuUnit.Position);
+                    scene.Flow.Tick(0);
+                    Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
+                        "点击场上守将后下方将册应自动展开以便快速升阶");
+                    Text growthTitle = scene.Root.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == "成长标题");
+                    Require(growthTitle != null && growthTitle.text.Contains("鲁肃"),
+                        "点击场上守将后右侧成长区应联动锁定鲁肃");
+                    Require(scene.Root.GetComponentsInChildren<Button>(false).Any(b => b.name == "战斗武将卡" && b.GetComponentInChildren<Text>().text.Contains("鲁肃")),
+                        "点击第2页守将后将册应自动翻页显示鲁肃卡片");
+                    scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "收起将册").onClick.Invoke();
+                }
+
+                // 验证：将首位守将升至3阶，脚底进化光环（阶位外阵+无双阵盘）应随阶位正确激活
+                int needGold = battle.GetUpgradeCost(firstHero.SlotId);
+                for (int w = 0; w < 600 && battle.Gold < needGold; w++) scene.Flow.Tick(1f / 30f);
+                if (battle.CanAffordTransaction(needGold))
+                {
+                    Require(battle.TryUpgrade(firstHero.SlotId) == null, "首位守将升3阶失败");
+                    scene.Flow.Tick(0);
+                    Require(firstHero.Level == 3, "首位守将应已升至3阶");
+                    Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "无双阵盘" && r.gameObject.activeInHierarchy),
+                        "3阶无双武将应激活脚底无双阵盘");
+                    Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "阶位外阵" && r.gameObject.activeInHierarchy),
+                        "2阶及以上武将应激活脚底阶位外阵");
+                }
+
                 // 额外采集新版明快青绿山水主菜单截图
                 using (var menuPreview = new UiRefinementChecks.Scene(db))
                 {

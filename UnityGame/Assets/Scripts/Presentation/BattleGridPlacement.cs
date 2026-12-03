@@ -9,6 +9,9 @@ namespace YanyiSandpan.Presentation
     {
         private RectTransform gridGround;
         private DeploymentGridGraphic gridGraphic;
+        private RectTransform ghostRoot;
+        private Image ghostBody;
+        private string ghostHeroId;
         private bool gridDragging, gridPointer;
         private Point2 gridPointerPosition;
 
@@ -21,14 +24,46 @@ namespace YanyiSandpan.Presentation
             gridGraphic = ui.Rect(layer, "部署网格与落点", 0, 0, 1920, 1080).gameObject.AddComponent<DeploymentGridGraphic>();
             gridGraphic.Configure(level, Session);
             gridGraphic.raycastTarget = false;
+
+            ghostRoot = ui.Rect(layer, "落点武将虚影", 0, 0, 0, 0);
+            ghostRoot.localScale = new Vector3(1, 1 / groundScale, 1);
+            ghostBody = ui.Box(ghostRoot, "虚影人物", 0, 0, BattleLayout.HeroSize, BattleLayout.HeroSize, Color.clear, false);
+            ghostBody.preserveAspect = true;
+            ghostBody.rectTransform.pivot = new Vector2(360f / 768f, 1f - 660f / 768f);
+            ghostBody.rectTransform.anchoredPosition = Vector2.zero;
+            ghostRoot.gameObject.SetActive(false);
+        }
+
+        private int FindSmartSlot(Point2 point, int ignoreSlot)
+        {
+            int exactId = DeploymentRules.FindNearest(level, point);
+            if (exactId < 0) return -1;
+            SlotDefinition exact = level.Slots.Find(s => s.Id == exactId);
+            if (exact != null && DeploymentRules.IsAvailable(level, exact.Position, Session.Heroes, ignoreSlot))
+                return exactId;
+
+            float maxSearch = level.Deployment.Step * 1.35f;
+            float best = float.MaxValue;
+            int smartId = -1;
+            foreach (SlotDefinition slot in level.Slots)
+            {
+                if (!DeploymentRules.IsAvailable(level, slot.Position, Session.Heroes, ignoreSlot)) continue;
+                float distance = DeploymentRules.Distance(point, slot.Position, level.Deployment.ProjectionY);
+                if (distance <= maxSearch && (distance < best || (Mathf.Abs(distance - best) < .001f && slot.Id < smartId)))
+                {
+                    best = distance;
+                    smartId = slot.Id;
+                }
+            }
+            return smartId >= 0 ? smartId : exactId;
         }
 
         private int PickGridHero(Point2 point)
         {
             int found = -1; float best = 1;
             foreach (HeroUnit hero in Session.Heroes) {
-                float x = (point.X - hero.Position.X) / 65;
-                float y = ((point.Y - hero.Position.Y) * groundScale + 45) / 100;
+                float x = (point.X - hero.Position.X) / 68;
+                float y = ((point.Y - hero.Position.Y) * groundScale + 48) / 108;
                 float distance = x * x + y * y;
                 if (distance < best) { best = distance; found = hero.SlotId; }
             }
@@ -41,7 +76,8 @@ namespace YanyiSandpan.Presentation
             gridPointer = inside;
             gridPointerPosition = point;
             if (reliefMode && Session.StratagemAiming) RefreshStratagemUi();
-            int id = inside ? DeploymentRules.FindNearest(level, point) : -1;
+            bool editingMove = selectedSlot >= 0 && Session.State == BattleState.Preparation && selectedHero == null;
+            int id = !inside ? -1 : (selectedHero != null || editingMove) ? FindSmartSlot(point, editingMove ? selectedSlot : -1) : DeploymentRules.FindNearest(level, point);
             if (hoveredSlot == id && !gridPointer && !wasInside) return;
             hoveredSlot = id;
             RefreshPlacement();
@@ -51,12 +87,21 @@ namespace YanyiSandpan.Presentation
         {
             if (TryHandleStratagemClick(point)) return;
             if (ended || detailOverlay != null || Session.State == BattleState.Paused) return;
-            if (selectedHero == null && selectedSlot >= 0 && PickGridHero(point) < 0 && DeploymentRules.FindNearest(level, point) < 0) {
-                selectedSlot = -1; previewSlot = -1; gridPointer = false; RefreshHud(); return;
-            }
             int hero = PickGridHero(point);
-            int id = hero >= 0 ? hero : DeploymentRules.FindNearest(level, point);
-            if (id < 0) { GameAudio.Reject(); SetNotice("道路、水面和边界不能落将，请选择亮点空地。", true); return; }
+            if (!string.IsNullOrEmpty(selectedHero))
+            {
+                int targetId = FindSmartSlot(point, -1);
+                if (targetId >= 0) { ClickSlot(targetId); return; }
+                if (hero >= 0) { ClickSlot(hero); return; }
+                GameAudio.Reject(); SetNotice("道路、水面和边界不能落将，请选择亮绿菱格空地。", true);
+                return;
+            }
+            if (selectedSlot >= 0 && hero < 0 && DeploymentRules.FindNearest(level, point) < 0)
+            {
+                selectedSlot = -1; previewSlot = -1; gridPointer = false; BuildCards(); RefreshHud(); return;
+            }
+            int id = hero >= 0 ? hero : (selectedSlot >= 0 && Session.State == BattleState.Preparation ? FindSmartSlot(point, selectedSlot) : DeploymentRules.FindNearest(level, point));
+            if (id < 0) { GameAudio.Reject(); SetNotice("道路、水面和边界不能落将，请选择亮绿菱格空地。", true); return; }
             ClickSlot(id);
         }
 
@@ -86,12 +131,13 @@ namespace YanyiSandpan.Presentation
         {
             bool commit = gridDragging; gridDragging = false;
             if (commit && inside) {
-                // 拖放按目标网格提交；不能把无效落点解释为选中另一位守将。
-                int id = DeploymentRules.FindNearest(level, point);
+                // 拖放优先智能吸附到指尖附近的合法空位；完全落在道路或禁区时仍准确拒绝并保留原位。
+                int ignore = selectedHero != null ? -1 : selectedSlot;
+                int id = FindSmartSlot(point, ignore);
                 if (id < 0) { GameAudio.Reject(); SetNotice("落点无效，已保留原位置与军饷。", true); }
                 else {
                     SlotDefinition destination = level.Slots.Find(s => s.Id == id);
-                    if (!DeploymentRules.IsAvailable(level, destination.Position, Session.Heroes, selectedSlot)) {
+                    if (!DeploymentRules.IsAvailable(level, destination.Position, Session.Heroes, ignore)) {
                         GameAudio.Reject(); SetNotice("此处太近，请给守将留出间距。", true);
                     } else ClickSlot(id);
                 }
@@ -112,6 +158,24 @@ namespace YanyiSandpan.Presentation
                 (Session.State != BattleState.Running || selectedHero != null || Session.Time <= rangeUntil);
             bool activeEdit = editing && Session.State != BattleState.Paused && !ended && detailOverlay == null;
             gridGraphic.Display(activeEdit, gridPointer && editing, position, legal, selected == null ? -1 : selected.SlotId);
+            if (ghostRoot != null && ghostBody != null)
+            {
+                bool showGhost = activeEdit && hero != null && (gridPointer || previewSlot >= 0) &&
+                    (selected == null || target == null || target.Id != selected.SlotId);
+                ghostRoot.gameObject.SetActive(showGhost);
+                if (showGhost)
+                {
+                    if (ghostHeroId != hero.Id)
+                    {
+                        ghostHeroId = hero.Id;
+                        ghostBody.sprite = ui.LoadSprite(hero.SpriteId);
+                    }
+                    ghostBody.color = ghostBody.sprite == null ? Color.clear :
+                        legal ? new Color(.94f, 1f, .92f, .72f) : new Color(1f, .48f, .44f, .52f);
+                    UiFactory.Move(ghostRoot, position.X, position.Y);
+                    ghostRoot.SetAsLastSibling();
+                }
+            }
             range.gameObject.SetActive(visible);
             nextRange.gameObject.SetActive(false);
             placementGuide.gameObject.SetActive(visible);
@@ -147,7 +211,7 @@ namespace YanyiSandpan.Presentation
             RectTransformUtility.ScreenPointToLocalPointInRectangle(ground, data.position, data.pressEventCamera ?? data.enterEventCamera, out local);
             return new Point2(local.x, -local.y);
         }
-        private bool Inside(Point2 p) { return p.X >= 38 && p.X <= 1882 && p.Y >= -50 && p.Y <= 900; }
+        private bool Inside(Point2 p) { return p.X >= 20 && p.X <= 1900 && p.Y >= -20 && p.Y <= 1060; }
         public void OnBeginDrag(PointerEventData data) { data.eligibleForClick = false; dragging = view.BeginHeroDrag(heroId); }
         public void OnDrag(PointerEventData data) { if (dragging) { Point2 p = Point(data); view.HoverGrid(p, Inside(p)); } }
         public void OnEndDrag(PointerEventData data) { if (dragging) { dragging = false; Point2 p = Point(data); view.EndGridDrag(p, Inside(p)); } }
@@ -168,7 +232,7 @@ namespace YanyiSandpan.Presentation
             return new Point2(local.x, -local.y);
         }
         private bool Inside(Point2 point)
-        { return point.X >= 38 && point.X <= 1882 && point.Y >= -50 && point.Y <= 900; }
+        { return point.X >= 20 && point.X <= 1900 && point.Y >= -20 && point.Y <= 1060; }
         public void OnPointerClick(PointerEventData data) { if (!data.dragging) view.ClickGrid(Point(data, data.position)); }
         public void OnPointerMove(PointerEventData data) { Point2 p = Point(data, data.position); view.HoverGrid(p, Inside(p)); }
         public void OnPointerExit(PointerEventData data) { view.HoverGrid(Point(data, data.position), false); }
@@ -192,24 +256,54 @@ namespace YanyiSandpan.Presentation
         {
             mesh.Clear();
             if (!editing || level == null) return;
+            Color cellFill = new Color(.34f, .80f, .52f, .28f);
+            Color cellRim = new Color(.84f, .96f, .76f, .62f);
             foreach (SlotDefinition slot in level.Slots) {
                 bool available = true;
                 foreach (HeroUnit hero in session.Heroes)
                     if (hero.SlotId != ignoreSlot && DeploymentRules.Distance(slot.Position, hero.Position, level.Deployment.ProjectionY) < level.Deployment.UnitSeparation) { available = false; break; }
-                if (available) Diamond(mesh, slot.Position, 3, new Color(.91f, .94f, .79f, .48f));
+                if (available)
+                {
+                    Diamond(mesh, slot.Position, 8.5f, cellFill);
+                    DiamondRing(mesh, slot.Position, 9.0f, 6.8f, cellRim);
+                }
             }
             if (!pointer) return;
-            Color color = legal ? UiFactory.Gold : BattlePalette.Danger;
+            Color ringColor = legal ? UiFactory.Gold : BattlePalette.Danger;
+            Color innerGlow = legal ? new Color(.38f, .86f, .56f, .24f) : new Color(.84f, .24f, .18f, .22f);
             for (int i = 0; i < 32; i++) {
                 float a = i * Mathf.PI * 2 / 32, b = (i + 1) * Mathf.PI * 2 / 32;
-                Quad(mesh, new Vector2(position.X + Mathf.Cos(a)*58, -position.Y + Mathf.Sin(a)*32),
-                    new Vector2(position.X + Mathf.Cos(b)*58, -position.Y + Mathf.Sin(b)*32),
-                    new Vector2(position.X + Mathf.Cos(b)*54, -position.Y + Mathf.Sin(b)*28),
-                    new Vector2(position.X + Mathf.Cos(a)*54, -position.Y + Mathf.Sin(a)*28), color);
+                Vector2 center = new Vector2(position.X, -position.Y);
+                Quad(mesh, center,
+                    new Vector2(position.X + Mathf.Cos(a)*54, -position.Y + Mathf.Sin(a)*28),
+                    new Vector2(position.X + Mathf.Cos(b)*54, -position.Y + Mathf.Sin(b)*28), center, innerGlow);
+                Quad(mesh, new Vector2(position.X + Mathf.Cos(a)*64, -position.Y + Mathf.Sin(a)*35),
+                    new Vector2(position.X + Mathf.Cos(b)*64, -position.Y + Mathf.Sin(b)*35),
+                    new Vector2(position.X + Mathf.Cos(b)*57, -position.Y + Mathf.Sin(b)*30),
+                    new Vector2(position.X + Mathf.Cos(a)*57, -position.Y + Mathf.Sin(a)*30), ringColor);
+            }
+            if (!legal)
+            {
+                float r = 18f, yScale = .58f, t = 3.2f;
+                Vector2 c = new Vector2(position.X, -position.Y);
+                Quad(mesh, c + new Vector2(-r - t, -r * yScale + t), c + new Vector2(-r + t, -r * yScale - t),
+                    c + new Vector2(r + t, r * yScale - t), c + new Vector2(r - t, r * yScale + t), BattlePalette.Danger);
+                Quad(mesh, c + new Vector2(-r + t, r * yScale + t), c + new Vector2(-r - t, r * yScale - t),
+                    c + new Vector2(r - t, -r * yScale - t), c + new Vector2(r + t, -r * yScale + t), BattlePalette.Danger);
             }
         }
         private static void Diamond(VertexHelper mesh, Point2 p, float size, Color color)
         { Quad(mesh, new Vector2(p.X-size,-p.Y), new Vector2(p.X,-p.Y-size/.67f), new Vector2(p.X+size,-p.Y), new Vector2(p.X,-p.Y+size/.67f), color); }
+        private static void DiamondRing(VertexHelper mesh, Point2 p, float outer, float inner, Color color)
+        {
+            float yo = outer / .67f, yi = inner / .67f;
+            Vector2 l0 = new Vector2(p.X - outer, -p.Y), t0 = new Vector2(p.X, -p.Y - yo), r0 = new Vector2(p.X + outer, -p.Y), b0 = new Vector2(p.X, -p.Y + yo);
+            Vector2 l1 = new Vector2(p.X - inner, -p.Y), t1 = new Vector2(p.X, -p.Y - yi), r1 = new Vector2(p.X + inner, -p.Y), b1 = new Vector2(p.X, -p.Y + yi);
+            Quad(mesh, l0, t0, t1, l1, color);
+            Quad(mesh, t0, r0, r1, t1, color);
+            Quad(mesh, r0, b0, b1, r1, color);
+            Quad(mesh, b0, l0, l1, b1, color);
+        }
         private static void Quad(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color color)
         {
             int i = mesh.currentVertCount;

@@ -15,11 +15,17 @@ namespace YanyiSandpan.Presentation
         private readonly UiFactory ui;
         private readonly Image body;
         private readonly Image contactShadow;
+        private readonly Image tierOuterRing;
+        private readonly Image tierInnerGlow;
+        private readonly RectTransform tierEmblemRoot;
+        private readonly Image tierEmblem;
         private readonly Image enemyMarker;
         private readonly Image healthTrack;
         private readonly Image healthFill;
         private readonly Text name;
         private readonly Text levelText;
+        private readonly Image levelBadgeBg;
+        private readonly Outline levelBadgeBorder;
         private readonly Text status;
         private readonly bool enemy;
         private readonly CanvasGroup visibility;
@@ -37,6 +43,7 @@ namespace YanyiSandpan.Presentation
         private Color bodyTint = Color.white;
         private Vector2 bodyOrigin;
         private float facing = 1f;
+        private float facingAccum;
         private bool hasLastPosition;
         private float lastX;
         private float lastY;
@@ -56,6 +63,26 @@ namespace YanyiSandpan.Presentation
             visibility.blocksRaycasts = false;
             contactShadow = ui.Circle(Root, "接地阴影", -48, -4, 96, 20,
                 enemy ? new Color(.28f, .07f, .05f, .36f) : new Color(.06f, .12f, .08f, .24f));
+            if (!enemy)
+            {
+                tierOuterRing = ui.Circle(Root, "阶位外阵", 0, 0, 128, 52, Color.clear, true);
+                tierOuterRing.rectTransform.pivot = new Vector2(.5f, .5f);
+                tierOuterRing.rectTransform.anchoredPosition = new Vector2(0f, -6f);
+                tierOuterRing.gameObject.SetActive(false);
+
+                tierInnerGlow = ui.Circle(Root, "阶位内辉", 0, 0, 98, 40, Color.clear, false);
+                tierInnerGlow.rectTransform.pivot = new Vector2(.5f, .5f);
+                tierInnerGlow.rectTransform.anchoredPosition = new Vector2(0f, -6f);
+                tierInnerGlow.gameObject.SetActive(false);
+
+                tierEmblemRoot = ui.Rect(Root, "无双阵盘", 0, 0, 0, 0);
+                tierEmblemRoot.anchoredPosition = new Vector2(0f, -6f);
+                tierEmblemRoot.localScale = new Vector3(1f, .42f, 1f);
+                tierEmblem = ui.Box(tierEmblemRoot, "无双菱印", 0, 0, 74, 74, Color.clear, false);
+                tierEmblem.rectTransform.pivot = new Vector2(.5f, .5f);
+                tierEmblem.rectTransform.anchoredPosition = Vector2.zero;
+                tierEmblemRoot.gameObject.SetActive(false);
+            }
             enemyMarker = ui.Box(Root, "敌军识别", -6, 4, 12, 12, BattlePalette.Danger, false);
             enemyMarker.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
             enemyMarker.gameObject.SetActive(enemy);
@@ -83,9 +110,11 @@ namespace YanyiSandpan.Presentation
             name = ui.Label(namePlate.transform, "", 0, 0, 112, 36, 24,
                 enemy ? BattlePalette.Silk : BattlePalette.Ink, TextAnchor.MiddleCenter);
             BattleTypography.Display(name, 22);
-            Image levelBadge = ui.Box(nameParent, "等级徽标", -14, 5, 28, 30, BattlePalette.Jade, false);
-            levelText = ui.Label(levelBadge.transform, "", 0, 0, 28, 30, 18, BattlePalette.Silk, TextAnchor.MiddleCenter);
-            levelBadge.gameObject.SetActive(false);
+            levelBadgeBg = ui.Box(nameParent, "等级徽标", -14, 5, 28, 30, BattlePalette.Jade, false);
+            ui.Border(levelBadgeBg, BattlePalette.CopperInner, 1);
+            levelBadgeBorder = levelBadgeBg.GetComponent<Outline>();
+            levelText = ui.Label(levelBadgeBg.transform, "", 0, 0, 28, 30, 18, BattlePalette.Silk, TextAnchor.MiddleCenter);
+            levelBadgeBg.gameObject.SetActive(false);
             status = ui.Label(Root, "", -48, -130, 96, 30, 23, UiFactory.Gold, TextAnchor.MiddleCenter);
             enemyMarker.rectTransform.SetAsLastSibling();
         }
@@ -120,11 +149,13 @@ namespace YanyiSandpan.Presentation
             retireVelocity = Vector2.zero;
             retireSpin = 0f;
             facing = 1f;
+            facingAccum = 0f;
             hasLastPosition = false;
             lastY = 0f;
             marchPhase = (displayName != null ? displayName.GetHashCode() & 0xFF : 0) * 0.05f;
             stunnedState = false;
             upgradePulseAt = -10f;
+            ApplyTierVisuals(0);
             this.displayName = displayName;
             name.text = this.displayName;
             name.transform.parent.gameObject.SetActive(false);
@@ -148,11 +179,16 @@ namespace YanyiSandpan.Presentation
             {
                 float dx = position.X - lastX;
                 float dy = position.Y - lastY;
-                if (dx < -.25f) facing = -1f;
-                else if (dx > .25f) facing = 1f;
+                facingAccum = Mathf.Clamp(facingAccum + dx, -12f, 12f);
+                if (facingAccum <= -3.5f) facing = -1f;
+                else if (facingAccum >= 3.5f) facing = 1f;
                 float moved = Mathf.Sqrt(dx * dx + dy * dy);
-                if (!stunned && moved > 0.01f)
-                    marchPhase += moved * (IsBoss ? 0.09f : 0.17f);
+                if (!stunned && moved > 0.15f)
+                {
+                    // 单帧步幅限速，避免 2x/3x 高倍速下小怪踏步相位跳变“鬼畜”。
+                    float step = Mathf.Min(moved, 6f);
+                    marchPhase += step * (IsBoss ? 0.032f : 0.052f);
+                }
             }
             lastX = position.X;
             lastY = position.Y;
@@ -172,6 +208,7 @@ namespace YanyiSandpan.Presentation
                 displayedLevel = level;
                 levelText.text = level > 0 ? level.ToString() : "";
                 levelText.transform.parent.gameObject.SetActive(false);
+                ApplyTierVisuals(level);
             }
             bodyTint = stunned ? new Color(.83f, .84f, .7f, 1) : slowed ? new Color(.73f, .91f, 1, 1) : Color.white;
             body.color = body.sprite == null ? Color.clear : bodyTint;
@@ -287,17 +324,17 @@ namespace YanyiSandpan.Presentation
             }
             if (enemy)
             {
-                // 手绘塔防踏步弹跳 + 轻微摇摆 + 受击弹性挤压
-                float hop = stunnedState ? 0f : Mathf.Abs(Mathf.Sin(marchPhase)) * (IsBoss ? 4.5f : 6.5f);
+                // 平滑正弦步态 + 轻微倾角 + 克制受击挤压，保证高倍速同样稳重流畅。
+                float hop = stunnedState ? 0f : (0.5f - 0.5f * Mathf.Cos(marchPhase * 2f)) * (IsBoss ? 2.2f : 3.2f);
                 float tilt = stunnedState
-                    ? Mathf.Sin(time * 28f) * 3.2f
-                    : Mathf.Sin(marchPhase) * (IsBoss ? 2.4f : 4.6f);
-                float squashX = 1f + flash * 0.14f;
-                float squashY = 1f - flash * 0.11f;
+                    ? Mathf.Sin(time * 16f) * 1.8f
+                    : Mathf.Sin(marchPhase) * (IsBoss ? 1.2f : 2.1f);
+                float squashX = 1f + flash * 0.08f;
+                float squashY = 1f - flash * 0.06f;
                 body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(0, hop);
                 body.rectTransform.localRotation = Quaternion.Euler(0, 0, tilt);
                 body.rectTransform.localScale = new Vector3(squashX * facing, squashY, 1f);
-                float shadowScale = Mathf.Clamp(1f - hop * 0.028f, 0.78f, 1.05f);
+                float shadowScale = Mathf.Clamp(1f - hop * 0.025f, 0.85f, 1.02f);
                 contactShadow.rectTransform.localScale = new Vector3(shadowScale, shadowScale, 1f);
                 return;
             }
@@ -315,17 +352,72 @@ namespace YanyiSandpan.Presentation
             body.rectTransform.anchoredPosition = bodyOrigin + movement + new Vector2(0, bob + attack * 4f);
             float lean = skillActive ? -attack * 6.0f * facing : 0f;
             body.rectTransform.localRotation = Quaternion.Euler(0, 0, lean);
-            // 友军保持严格等比缩放并严守顶栏安全边界；升阶以金光闪烁与阴影扩散表达。
+            // 友军保持严格等比缩放并严守顶栏安全边界；升阶以金光闪烁、底座法阵与徽标进化表达。
             float idleBreathScale = attack < 0.05f ? breath * 0.012f : 0f;
             float uniformScale = 1f + idleBreathScale + attack * (skillActive ? .10f : .06f);
             body.rectTransform.localScale = new Vector3(uniformScale * facing, uniformScale, 1f);
             contactShadow.rectTransform.localScale = Vector3.one * (1f + attack * 0.06f + upgradePulse * 0.14f);
+            AnimateTierBase(time, upgradePulse);
+        }
+
+        private void ApplyTierVisuals(int level)
+        {
+            if (enemy) return;
+            if (tierOuterRing != null)
+            {
+                bool showRing = level >= 2;
+                tierOuterRing.gameObject.SetActive(showRing);
+                if (showRing)
+                {
+                    tierOuterRing.color = level >= 3
+                        ? new Color(1f, .82f, .28f, .95f)
+                        : new Color(.90f, .69f, .30f, .78f);
+                    tierOuterRing.rectTransform.sizeDelta = level >= 3 ? new Vector2(138, 56) : new Vector2(124, 50);
+                }
+            }
+            if (tierInnerGlow != null)
+            {
+                bool showGlow = level >= 2;
+                tierInnerGlow.gameObject.SetActive(showGlow);
+                if (showGlow)
+                {
+                    tierInnerGlow.color = level >= 3
+                        ? new Color(1f, .86f, .36f, .34f)
+                        : new Color(1f, .88f, .52f, .20f);
+                    tierInnerGlow.rectTransform.sizeDelta = level >= 3 ? new Vector2(106, 44) : new Vector2(92, 36);
+                }
+            }
+            if (tierEmblemRoot != null && tierEmblem != null)
+            {
+                bool showEmblem = level >= 3;
+                tierEmblemRoot.gameObject.SetActive(showEmblem);
+                if (showEmblem) tierEmblem.color = new Color(.94f, .44f, .20f, .40f);
+            }
+            if (levelBadgeBg != null)
+            {
+                levelBadgeBg.color = level >= 3 ? BattlePalette.Danger : level == 2 ? BattlePalette.Copper : BattlePalette.Jade;
+                if (levelBadgeBorder != null)
+                    levelBadgeBorder.effectColor = level >= 2 ? UiFactory.Gold : BattlePalette.CopperInner;
+            }
+        }
+
+        private void AnimateTierBase(float time, float upgradePulse)
+        {
+            if (enemy || displayedLevel < 2) return;
+            float pulse = 1f + Mathf.Sin(time * 2.8f + Position.X * .02f) * 0.045f + upgradePulse * 0.14f;
+            if (tierOuterRing != null && tierOuterRing.gameObject.activeSelf)
+                tierOuterRing.rectTransform.localScale = new Vector3(pulse, pulse, 1f);
+            if (tierInnerGlow != null && tierInnerGlow.gameObject.activeSelf)
+                tierInnerGlow.rectTransform.localScale = new Vector3(pulse, pulse, 1f);
+            if (tierEmblemRoot != null && tierEmblem != null && tierEmblemRoot.gameObject.activeSelf)
+                tierEmblem.rectTransform.localRotation = Quaternion.Euler(0, 0, time * 42f);
         }
 
         public void Hide()
         {
             chargeAt = chargeUntil = -10;
             status.text = "";
+            ApplyTierVisuals(0);
             Root.gameObject.SetActive(false);
             if (labelGroup != null) labelGroup.gameObject.SetActive(false);
         }

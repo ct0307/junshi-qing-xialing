@@ -50,8 +50,8 @@ namespace YanyiSandpan.Presentation
             switch (item.Kind)
             {
                 case "basic_attack":
-                    // 普攻单独表现，不复用吕布扇面、张飞怒喝等特色技能几何。
-                    Projectile(item.Position, item.Target, UiFactory.Paper, .18f, 19);
+                    // 普攻按武将流派呈现刀光、枪影、羽箭或策谋弹道，与特色大招保持独立节奏。
+                    BasicAttackCue(item, hero);
                     break;
                 case "attack":
                     if (IsRepresentative(hero) && item.AttackSequenceId > 0) break;
@@ -69,7 +69,10 @@ namespace YanyiSandpan.Presentation
                     Floating(item.Position, "入阵", UiFactory.Gold, .85f, true);
                     break;
                 case "upgrade":
-                    Ring(item.Position, 108, .7f, UiFactory.Gold, true);
+                    Ring(item.Position, 156, .68f, UiFactory.Gold, true);
+                    Ring(item.Position, 108, .48f, BattlePalette.Copper, true);
+                    Ring(item.Position, 68, .34f, new Color(1f, .96f, .72f, .92f), true);
+                    Floating(item.Position, item.HeroLevel >= 3 ? "三阶无双！" : "晋升 " + item.HeroLevel + "阶！", UiFactory.Gold, .92f, true);
                     break;
                 case "skill_charge":
                     ChargeCue(item);
@@ -127,6 +130,70 @@ namespace YanyiSandpan.Presentation
             eventAge = 0;
         }
 
+        private void BasicAttackCue(BattleEvent item, HeroDefinition hero)
+        {
+            string skill = hero == null ? "" : hero.Skill;
+            switch (skill)
+            {
+                case "focus":
+                    Streak(item.Position, item.Target, new Color(.46f, .90f, .70f, .90f), .16f, 7f);
+                    Ring(item.Target, 40, .18f, new Color(.84f, .96f, .64f, .85f), false);
+                    break;
+                case "cleave":
+                    Streak(item.Position, item.Target, new Color(.98f, .44f, .24f, .92f), .16f, 8f);
+                    Ring(item.Target, 42, .18f, new Color(1f, .72f, .32f, .85f), false);
+                    break;
+                case "duelist":
+                    Streak(item.Position, item.Target, new Color(.90f, .66f, .30f, .90f), .16f, 8f);
+                    Ring(item.Target, 40, .18f, BattlePalette.Copper, false);
+                    break;
+                case "stun":
+                    Streak(item.Position, item.Target, new Color(1f, .76f, .28f, .90f), .16f, 7f);
+                    Ring(item.Target, 40, .18f, UiFactory.Gold, false);
+                    break;
+                case "splash":
+                    Streak(item.Position, item.Target, new Color(.56f, .84f, .96f, .90f), .16f, 7f);
+                    Ring(item.Target, 40, .18f, new Color(.82f, .92f, 1f, .85f), false);
+                    break;
+                case "pierce":
+                case "knockback":
+                case "adaptive":
+                    Projectile(item.Position, item.Target, new Color(.74f, .96f, .94f, 1f), .16f, 30f);
+                    break;
+                case "sniper":
+                case "twin":
+                case "rain":
+                case "execute":
+                case "assist":
+                case "ambush":
+                    Projectile(item.Position, item.Target, skill == "execute" ? new Color(1f, .52f, .40f, 1f) : new Color(1f, .88f, .50f, 1f), .17f, 28f);
+                    break;
+                case "fire":
+                case "spread_fire":
+                    Projectile(item.Position, item.Target, new Color(1f, .54f, .20f, 1f), .18f, 22f);
+                    break;
+                case "slow":
+                    Projectile(item.Position, item.Target, UiFactory.Hex("7BD8C6"), .18f, 22f);
+                    break;
+                case "chain":
+                case "disrupt":
+                    Projectile(item.Position, item.Target, new Color(.78f, .58f, 1f, 1f), .16f, 24f);
+                    break;
+                case "mark":
+                    Projectile(item.Position, item.Target, UiFactory.Hex("70CBE0"), .18f, 23f);
+                    break;
+                case "vulnerable":
+                    Projectile(item.Position, item.Target, new Color(.98f, .48f, .64f, 1f), .18f, 22f);
+                    break;
+                case "heal":
+                    Projectile(item.Position, item.Target, new Color(.44f, .88f, .56f, 1f), .18f, 20f);
+                    break;
+                default:
+                    Projectile(item.Position, item.Target, UiFactory.Gold, .18f, 22f);
+                    break;
+            }
+        }
+
         private void AttackCue(BattleEvent item, HeroDefinition hero)
         {
             string skill = hero == null ? "" : hero.Skill;
@@ -146,31 +213,108 @@ namespace YanyiSandpan.Presentation
             switch (skill)
             {
                 case "focus":
-                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 34), .28f, 104);
+                    Streak(item.Position, item.Target, new Color(.36f, .92f, .68f, .88f), .22f, 9f);
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 34), .30f, 128);
+                    Ring(item.Target, 78, .28f, new Color(.36f, .88f, .62f, .9f), true);
                     break;
                 case "cleave":
-                    AttackArea(item, hero, true, new Color(1, .71f, .29f, .09f));
-                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 34), .28f, 140);
+                    AttackArea(item, hero, true, new Color(1, .68f, .24f, .14f));
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 34), .30f, 158);
+                    Ring(item.Target, 84, .26f, new Color(1f, .44f, .22f, .85f), true);
+                    break;
+                case "duelist":
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 32), .28f, 134);
+                    Ring(item.Target, 92, .30f, BattlePalette.Copper, true);
+                    Ring(item.Target, 58, .22f, UiFactory.Gold, false);
                     break;
                 case "pierce":
-                    AttackArea(item, hero, false, new Color(.64f, .93f, .91f, .19f));
-                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 32), .22f, 68);
+                    AttackArea(item, hero, false, new Color(.56f, .96f, .94f, .24f));
+                    Streak(item.Position, item.Target, new Color(.84f, .98f, 1f, .88f), .22f, 6f);
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 32), .24f, 84);
                     break;
                 case "knockback":
                     Vector2 direction = new Vector2(item.Target.X - item.Position.X, item.Target.Y - item.Position.Y).normalized;
-                    Point2 end = new Point2(item.Target.X + direction.x * 40, item.Target.Y + direction.y * 40);
-                    Streak(item.Position, end, new Color(.8f, .94f, .93f, .88f), .2f, 5);
-                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 32), .22f, 68);
-                    Ring(item.Target, 48, .22f, UiFactory.Gold, false);
+                    Point2 end = new Point2(item.Target.X + direction.x * 46, item.Target.Y + direction.y * 46);
+                    Streak(item.Position, end, new Color(.82f, .96f, .96f, .92f), .24f, 7);
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 32), .24f, 84);
+                    Ring(item.Target, 68, .26f, UiFactory.Gold, false);
                     break;
-                case "fire": case "spread_fire":
-                    Projectile(item.Position, item.Target, new Color(1, .62f, .28f, 1), .22f, 17);
+                case "adaptive":
+                    Streak(item.Position, item.Target, new Color(.52f, .88f, .92f, .86f), .22f, 6f);
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 32), .24f, 92);
+                    Ring(item.Position, 64, .28f, BattlePalette.Jade, false);
+                    break;
+                case "fire":
+                    Projectile(item.Position, item.Target, new Color(1, .56f, .20f, 1), .22f, 22);
+                    Ring(item.Target, 64, .28f, new Color(1f, .52f, .18f, .85f), false);
+                    break;
+                case "spread_fire":
+                    Projectile(item.Position, item.Target, new Color(1, .50f, .18f, 1), .22f, 22);
+                    Sequence("fire", item.Target, .46f, 114, false);
                     break;
                 case "slow":
-                    Ring(item.Position, 82, .48f, UiFactory.Hex("9FD8CB"), false);
+                    Ring(item.Position, 102, .50f, UiFactory.Hex("7FD8C6"), false);
+                    Ring(item.Target, 68, .38f, UiFactory.Hex("B8ECE0"), false);
                     break;
                 case "stun":
-                    Ring(item.Position, (item.SkillRange > 0 ? item.SkillRange : hero.Range) * 2, .5f, UiFactory.Gold, true);
+                    Ring(item.Position, (item.SkillRange > 0 ? item.SkillRange : hero.Range) * 2, .52f, UiFactory.Gold, true);
+                    Ring(item.Position, (item.SkillRange > 0 ? item.SkillRange : hero.Range) * 1.1f, .38f, new Color(1f, .58f, .24f, .88f), false);
+                    break;
+                case "chain":
+                    Vector2 chainDelta = new Vector2(item.Target.X - item.Position.X, item.Target.Y - item.Position.Y);
+                    Vector2 perp = chainDelta.sqrMagnitude > .01f ? new Vector2(-chainDelta.y, chainDelta.x).normalized * 20f : Vector2.up * 20f;
+                    Point2 j1 = new Point2(Mathf.Lerp(item.Position.X, item.Target.X, .34f) + perp.x, Mathf.Lerp(item.Position.Y, item.Target.Y, .34f) + perp.y);
+                    Point2 j2 = new Point2(Mathf.Lerp(item.Position.X, item.Target.X, .68f) - perp.x, Mathf.Lerp(item.Position.Y, item.Target.Y, .68f) - perp.y);
+                    Color lightning = new Color(.84f, .64f, 1f, .95f);
+                    Projectile(item.Position, item.Target, lightning, .19f, 30);
+                    Streak(item.Position, j1, lightning, .24f, 5f);
+                    Streak(j1, j2, new Color(1f, .92f, .58f, .96f), .24f, 5f);
+                    Streak(j2, item.Target, lightning, .24f, 5f);
+                    Ring(item.Target, 76, .28f, new Color(.94f, .80f, 1f, .92f), true);
+                    break;
+                case "mark":
+                    Projectile(item.Position, item.Target, UiFactory.Hex("5EC6DE"), .20f, 26);
+                    Ring(item.Target, 70, .32f, UiFactory.Hex("8CE0EE"), false);
+                    break;
+                case "ambush":
+                    Projectile(item.Position, item.Target, new Color(.44f, .92f, .78f, 1f), .18f, 26);
+                    Streak(new Point2(item.Target.X - 28, item.Target.Y - 26), new Point2(item.Target.X + 28, item.Target.Y + 26),
+                        new Color(.36f, .88f, .76f, .95f), .22f, 6f);
+                    Streak(new Point2(item.Target.X + 28, item.Target.Y - 26), new Point2(item.Target.X - 28, item.Target.Y + 26),
+                        new Color(.96f, .96f, .86f, .95f), .22f, 6f);
+                    Ring(item.Target, 62, .26f, BattlePalette.Jade, false);
+                    break;
+                case "buff":
+                    Ring(item.Position, 96, .38f, UiFactory.Gold, false);
+                    Streak(item.Position, item.Target, new Color(1f, .84f, .36f, .88f), .24f, 5f);
+                    break;
+                case "vulnerable":
+                    Projectile(item.Position, item.Target, new Color(.96f, .44f, .62f, 1f), .20f, 24);
+                    Ring(item.Target, 76, .34f, new Color(.98f, .52f, .68f, .90f), false);
+                    break;
+                case "link":
+                    Streak(item.Position, item.Target, BattlePalette.Copper, .24f, 5f);
+                    Ring(item.Target, 68, .30f, UiFactory.Gold, false);
+                    break;
+                case "disrupt":
+                    Projectile(item.Position, item.Target, new Color(.70f, .54f, .92f, 1f), .20f, 26);
+                    Ring(item.Target, 84, .34f, new Color(.64f, .48f, .88f, .88f), false);
+                    break;
+                case "execute":
+                    Projectile(item.Position, item.Target, new Color(.98f, .36f, .28f, 1f), .18f, 34);
+                    Ring(item.Target, 66, .26f, BattlePalette.Danger, false);
+                    break;
+                case "splash":
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 32), .26f, 126);
+                    Ring(item.Target, 96, .28f, new Color(.96f, .52f, .26f, .86f), false);
+                    break;
+                case "heal":
+                    Projectile(item.Position, item.Target, new Color(.42f, .88f, .54f, 1f), .20f, 22);
+                    Ring(item.Position, 84, .36f, new Color(.40f, .86f, .54f, .85f), false);
+                    break;
+                case "supply":
+                    Projectile(item.Position, item.Target, UiFactory.Gold, .20f, 24);
+                    Ring(item.Position, 84, .36f, BattlePalette.Copper, false);
                     break;
                 case "assist":
                     if (!string.IsNullOrEmpty(item.TriggerHeroId)) AssistCue(item);
@@ -178,13 +322,18 @@ namespace YanyiSandpan.Presentation
                     break;
                 case "rain":
                     Projectile(new Point2(item.Target.X - 18, item.Target.Y - 155), item.Target, UiFactory.Gold, .22f, 38);
-                    Ring(item.Target, 55, .28f, UiFactory.Gold, false);
+                    Ring(item.Target, 68, .30f, UiFactory.Gold, false);
                     break;
-                case "sniper": case "twin": case "execute":
-                    Projectile(item.Position, item.Target, UiFactory.Paper, .19f, 30);
+                case "sniper":
+                    Projectile(item.Position, item.Target, new Color(1f, .90f, .52f, 1f), .18f, 34);
+                    Ring(item.Target, 66, .26f, UiFactory.Gold, false);
+                    break;
+                case "twin":
+                    Projectile(item.Position, item.Target, UiFactory.Gold, .19f, 32);
+                    Ring(item.Target, 48, .22f, new Color(1f, .82f, .38f, .85f), false);
                     break;
                 default:
-                    Projectile(item.Position, item.Target, UiFactory.Gold, .2f, 18);
+                    Projectile(item.Position, item.Target, UiFactory.Gold, .2f, 22);
                     break;
             }
         }

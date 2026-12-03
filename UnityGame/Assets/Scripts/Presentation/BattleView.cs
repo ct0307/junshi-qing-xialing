@@ -414,6 +414,15 @@ namespace YanyiSandpan.Presentation
 
         partial void RefreshStratagemUi();
 
+        private void FocusRosterOnHero(string heroId, bool autoExpand)
+        {
+            if (string.IsNullOrEmpty(heroId)) return;
+            int idx = roster.IndexOf(heroId);
+            if (idx >= 0) cardPage = idx / 5;
+            if (autoExpand && reliefMode && !rosterExpanded && Session.State != BattleState.Paused && !ended)
+                SetRosterExpanded(true);
+        }
+
         private void ClickSlot(int slotId)
         {
             rangeUntil = Session.Time + 1.6f;
@@ -423,7 +432,8 @@ namespace YanyiSandpan.Presentation
                 GameAudio.Button();
                 selectedSlot = slotId;
                 selectedHero = null;
-                SetNotice("已选" + unit.Definition.Name + (Session.State == BattleState.Preparation ? " · 可点空位调位，或查看升阶。" : " · 可查看升阶收益。"));
+                FocusRosterOnHero(unit.Definition.Id, true);
+                SetNotice("已选" + unit.Definition.Name + (Session.State == BattleState.Preparation ? " · 可点空位调位，或点右下升级。" : " · 已在下方选中，可点右下升级。"));
             }
             else if (!string.IsNullOrEmpty(selectedHero))
             {
@@ -511,7 +521,7 @@ namespace YanyiSandpan.Presentation
                 BattleTypography.Display(name, 30);
                 Text role = ui.Label(card.Rect, hero.Role, 114, 76, 144, 26, 18, BattlePalette.Muted);
                 Text cost = ui.Label(card.Rect, "饷 " + hero.Cost, 114, 104, 144, 28, 21, BattlePalette.Ink);
-                Image focus = ui.Box(card.Rect, "选将记号", 122, -3, 22, 6, BattlePalette.Jade, false);
+                Image focus = ui.Box(card.Rect, "选将记号", 4, 2, 258, 5, BattlePalette.Jade, false);
                 focus.gameObject.SetActive(false);
                 cards.Add(new CardView(hero, card, name, role, cost, state, statePanel, focus));
             }
@@ -537,8 +547,10 @@ namespace YanyiSandpan.Presentation
                 HeroUnit deployed = Session.Heroes.Find(h => h.Definition.Id == card.Definition.Id);
                 bool active = selectedHero == card.Definition.Id || (selected != null && selected.Definition.Id == card.Definition.Id);
                 Color fColor = BattlePalette.FactionColor(card.Definition.Faction);
-                card.Button.Background.color = active ? BattlePalette.Mist : BattlePalette.Card;
+                card.Button.Background.color = active ? new Color(.91f, .96f, .88f, 1f) : BattlePalette.Card;
                 card.Border.effectColor = active ? BattlePalette.Jade : BattlePalette.Copper;
+                card.Border.effectDistance = active ? new Vector2(2.5f, -2.5f) : new Vector2(1.5f, -1.5f);
+                card.Focus.color = recruited ? BattlePalette.Copper : BattlePalette.Jade;
                 card.Focus.gameObject.SetActive(active);
                 card.Name.color = BattlePalette.Ink;
                 card.Role.color = fColor;
@@ -555,14 +567,18 @@ namespace YanyiSandpan.Presentation
                 card.Cost.fontSize = deployed != null ? 18 : 21;
                 if (deployed != null)
                 {
+                    int upgradeCost = Session.GetUpgradeCost(deployed.SlotId);
+                    bool canUpgrade = deployed.Level < BattleSession.MaxHeroLevel && Session.CanAffordTransaction(upgradeCost);
                     if (upgrades.WaitingLevel(deployed.Definition.Id) > 0) card.Cost.text = "待新阶施放";
-                    else if (deployed.Definition.Faction == "qun" && Session.GetFactionTier("qun") > 0)
-                        card.Cost.text = Session.IsFactionIsolated(deployed) ? "孤阵生效" : "近友军·未生效";
                     else if (deployed.Level >= BattleSession.MaxHeroLevel)
                         card.Cost.text = "三阶圆满";
+                    else if (canUpgrade)
+                        card.Cost.text = "可升阶 · 饷 " + upgradeCost;
+                    else if (deployed.Definition.Faction == "qun" && Session.GetFactionTier("qun") > 0)
+                        card.Cost.text = Session.IsFactionIsolated(deployed) ? "孤阵 · 升阶 " + upgradeCost : "近友军 · 升阶 " + upgradeCost;
                     else
-                        card.Cost.text = "升阶 饷 " + Session.GetUpgradeCost(deployed.SlotId);
-                    card.Cost.color = BattlePalette.Muted;
+                        card.Cost.text = "升阶 饷 " + upgradeCost;
+                    card.Cost.color = canUpgrade ? BattlePalette.Jade : BattlePalette.Muted;
                 }
                 else
                 {
@@ -761,7 +777,7 @@ namespace YanyiSandpan.Presentation
                 int cost = Session.GetUpgradeCost(selectedSlot);
                 bool affordable = Session.CanAffordTransaction(cost);
                 int advance = Mathf.Max(0, cost - Session.Gold);
-                actionButton.Label.text = max ? "已满级" : affordable ? "升级  " + cost + (advance > 0 ? " · 预支 " + advance : " 军饷") :
+                actionButton.Label.text = max ? "已满级" : affordable ? "升级 " + (selected.Level + 1) + "阶 · " + cost + (advance > 0 ? " · 预支 " + advance : " 军饷") :
                     "升级 " + cost + " · 还差 " + Session.GetTransactionShortfall(cost);
                 actionButton.Button.interactable = !max && affordable && Session.State != BattleState.Paused && Session.State != BattleState.Victory && Session.State != BattleState.Defeat;
                 actionButton.Background.color = !max && affordable ? BattlePalette.Jade : BattlePalette.Mist;
