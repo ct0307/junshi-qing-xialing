@@ -1,5 +1,7 @@
 # 军师请下令项目说明
 
+- 当前最新解压全关版：`UnityGame/Builds/Relief-20261202`（含 Windows 与 Android APK，V2 验签通过）。落地五关全套解压波次与专属“军师下令”计策（黄巾滚石、虎牢万箭齐发、官渡火烧乌巢 4 秒火场打断军医回血、赤壁东风火攻连营传火、终局八阵图 2 秒群体定身与末波充能 +50%）、阵营合击、单行顶栏+可折叠将册（释放 ~80% 战场占屏）、新中式选将界面 25 将四段特点与动态伤害预览、黄巾首玩一键带入推荐阵容与三步引导条（部署→升阶→下令）、失败结算“原阵再战”。正式资源 `database-relief.json`、版本 `relief-20261202-v1`；旧成绩与旧包隔离保留。入口 `Relief`/`WindowsRelief`/`AndroidRelief`，专项 `Run-ReliefDomainTests.ps1`（12/12）、`Run-ReliefMetrics.ps1`（五关 1× 全满城防 30 零漏兵、空窗 ≤5.4%、赏金误差 ≤4%、2× 五关全胜）、全量领域与 Python 校验、Unity 五关 UI 自动化与截图目录 `docs/ui/runtime-relief-20261202/` 及 Codex 交叉审查全通过；Android 真机帧率/热区/切后台与跨进程存档待实机最终验收。
+
 - 当前地图改造版：`UnityGame/Builds/MapTopology-20261126/Windows`。五关大小弯与入口/营寨方向多样化，区域自由布阵＋网格吸附，选将时显示部署辅助。正式资源`database-topology.json`、`MapsTopology`；版本`map-grid-20261126-v1-army`，旧成绩隔离。入口`MapTopology`/`WindowsMapTopology`，专项`Run-MapDeploymentTests.ps1`/`Run-MapStrategyTests.ps1`。2614部署断言、30局策略、664项UI断言与78图通过；五关两套常速阵容全Boss无漏兵，高倍样本有失败。真人、Android/真机及听感待验。见`docs/engineering/map-topology-implementation-20261126.md`。不要调用旧入口覆盖历史产物。
 
 - 当前战斗体验样板：UnityGame/Builds/Sensation-20261119。倍率三档直选、三将主表现、默认关闭的有界诊断、黄巾30槽及第4波16人（0.55间隔）。黄巾规则sensation-hj-mn-v1-army；普通最快/最近与竞速均隔离，其他关保留旧版本。验收见docs/engineering/combat-sensation-acceptance-20261119.md；真人乐趣/听感/真机待验。独立入口Sensation/WindowsSensation/AndroidSensation；不要调用旧入口覆盖历史输出。专项Run-CombatDiagnosticsTests.ps1、Run-SensationExperiments.ps1、Run-SensationFormation.ps1。
