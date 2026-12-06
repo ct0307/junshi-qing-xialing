@@ -102,6 +102,12 @@ namespace YanyiSandpan.Domain
         }
         public bool IsRecruited(string heroId) { return recruited.Contains(heroId); }
         public bool IsInRoster(string heroId) { return roster.Contains(heroId) && !excluded.Contains(heroId); }
+        public bool IsFreePrepDeployment { get { return State == BattleState.Preparation && level.FreePrepDeployment; } }
+        public int GetRecruitCost(HeroDefinition definition)
+        {
+            if (definition == null) return 0;
+            return IsFreePrepDeployment ? 0 : definition.Cost;
+        }
         public static float GetMaximumRange(HeroDefinition definition)
         {
             return GetMaximumRange(definition, 1);
@@ -151,13 +157,198 @@ namespace YanyiSandpan.Domain
             if (slot == null) return "阵位不存在";
             if (Heroes.Exists(x => x.SlotId == slotId)) return "该阵位已有武将";
             if (!DeploymentRules.IsAvailable(level, slot.Position, Heroes, -1)) return "此处靠近道路或守将，请留出布阵间距";
-            if (!TryFundTransaction(definition.Cost)) return "军饷不足，还差" + (definition.Cost - Gold) + "军饷";
-            Gold -= definition.Cost; GoldSpent += definition.Cost;
+            int recruitCost = GetRecruitCost(definition);
+            if (recruitCost > 0)
+            {
+                if (!TryFundTransaction(recruitCost)) return "军饷不足，还差" + (recruitCost - Gold) + "军饷";
+                Gold -= recruitCost; GoldSpent += recruitCost;
+            }
             recruited.Add(heroId);
             Heroes.Add(new HeroUnit { Definition = definition, SlotId = slotId, Position = slot.Position, NextAttackAt = Time, WaveSupplyBudget = waveActive ? 15 : 0 });
             RecordRaceAction("recruit", Heroes[Heroes.Count - 1]);
-            Emit("recruit", definition.Id, slot.Position, slot.Position, definition.Cost, definition.Name + "已出阵");
+            Emit("recruit", definition.Id, slot.Position, slot.Position, recruitCost, definition.Name + "已出阵");
             return null;
+        }
+        public string TrySwapHeroes(int slotA, int slotB)
+        {
+            if (State != BattleState.Preparation) return "仅备战阶段可以互换阵位";
+            HeroUnit heroA = Heroes.Find(x => x.SlotId == slotA);
+            HeroUnit heroB = Heroes.Find(x => x.SlotId == slotB);
+            if (heroA == null || heroB == null) return "互换阵位均需有守将";
+            if (slotA == slotB) return null;
+            SlotDefinition destA = level.Slots.Find(x => x.Id == slotA);
+            SlotDefinition destB = level.Slots.Find(x => x.Id == slotB);
+            if (destA == null || destB == null) return "阵位不存在";
+            Point2 posA = heroA.Position;
+            Point2 posB = heroB.Position;
+            heroA.SlotId = slotB; heroA.Position = destB.Position;
+            heroB.SlotId = slotA; heroB.Position = destA.Position;
+            RecordRaceAction("move", heroA);
+            RecordRaceAction("move", heroB);
+            Emit("move", heroA.Definition.Id, posA, heroA.Position, 0, heroA.Definition.Name + "与" + heroB.Definition.Name + "已互换阵位");
+            return null;
+        }
+        public string TryRecallHero(int slotId)
+        {
+            if (State != BattleState.Preparation) return "仅备战阶段可以撤回武将";
+            HeroUnit hero = Heroes.Find(x => x.SlotId == slotId);
+            if (hero == null) return "该阵位没有武将";
+            Heroes.Remove(hero);
+            recruited.Remove(hero.Definition.Id);
+            int refund = level.FreePrepDeployment ? 0 : hero.Definition.Cost;
+            if (refund > 0) { Gold += refund; GoldSpent = Math.Max(0, GoldSpent - refund); }
+            RecordRaceAction("recall", hero);
+            Emit("recall", hero.Definition.Id, hero.Position, hero.Position, refund, hero.Definition.Name + "已撤回");
+            return null;
+        }
+        public List<KeyValuePair<string, int>> SuggestPrepFormation(IList<string> heroIds)
+        {
+            var plan = new List<KeyValuePair<string, int>>();
+            if (heroIds == null || level.Slots == null || level.Slots.Count == 0) return plan;
+
+            var simulated = new List<HeroUnit>();
+            var usedIds = new HashSet<string>();
+            for (int i = 0; i < Heroes.Count; i++)
+            {
+                simulated.Add(new HeroUnit { Definition = Heroes[i].Definition, SlotId = Heroes[i].SlotId, Position = Heroes[i].Position, Level = Heroes[i].Level });
+                usedIds.Add(Heroes[i].Definition.Id);
+            }
+
+            var remaining = new List<HeroDefinition>();
+            for (int i = 0; i < heroIds.Count; i++)
+            {
+                string id = heroIds[i];
+                if (string.IsNullOrEmpty(id) || usedIds.Contains(id) || !IsInRoster(id) || IsRecruited(id)) continue;
+                HeroDefinition def = database.FindHero(id);
+                if (def != null) { remaining.Add(def); usedIds.Add(id); }
+            }
+            if (remaining.Count == 0) return plan;
+
+            // 1. 统计非群雄中人数最多的阵营作为聚阵主力，并优先将群雄安排在孤峰/隔离位。
+            var factionCounts = new Dictionary<string, int>();
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                string f = remaining[i].Faction;
+                if (string.IsNullOrEmpty(f) || f == "qun") continue;
+                int c; factionCounts.TryGetValue(f, out c); factionCounts[f] = c + 1;
+            }
+            string primaryFaction = null;
+            int primaryCount = 0;
+            foreach (KeyValuePair<string, int> kv in factionCounts)
+            {
+                if (kv.Value > primaryCount) { primaryCount = kv.Value; primaryFaction = kv.Key; }
+            }
+
+            var ordered = new List<HeroDefinition>();
+            for (int i = 0; i < remaining.Count; i++) if (remaining[i].Faction == "qun") ordered.Add(remaining[i]);
+            if (primaryFaction != null)
+                for (int i = 0; i < remaining.Count; i++) if (remaining[i].Faction == primaryFaction) ordered.Add(remaining[i]);
+            for (int i = 0; i < remaining.Count; i++)
+                if (remaining[i].Faction != "qun" && remaining[i].Faction != primaryFaction) ordered.Add(remaining[i]);
+
+            float proximity = level.FactionCombo != null && level.FactionCombo.Enabled ? level.FactionCombo.ProximityDistance : 300f;
+            double[] routeDefended = new double[level.Routes.Count];
+            for (int r = 0; r < level.Routes.Count; r++)
+            {
+                double sum = 0;
+                for (int h = 0; h < simulated.Count; h++)
+                    sum += ComputeRouteCoverage(level.Routes[r], simulated[h].Position, GetMaximumRange(simulated[h].Definition, simulated[h].Level)) * 0.6;
+                routeDefended[r] = sum;
+            }
+
+            for (int idx = 0; idx < ordered.Count; idx++)
+            {
+                HeroDefinition hero = ordered[idx];
+                float range = GetMaximumRange(hero, 1);
+                SlotDefinition bestSlot = null;
+                double bestScore = double.NegativeInfinity;
+
+                for (int s = 0; s < level.Slots.Count; s++)
+                {
+                    SlotDefinition slot = level.Slots[s];
+                    if (simulated.Exists(h => h.SlotId == slot.Id)) continue;
+                    if (DeploymentRules.Active(level) && !DeploymentRules.IsAvailable(level, slot.Position, simulated, -1)) continue;
+
+                    double covScore = 0;
+                    double[] covByRoute = new double[level.Routes.Count];
+                    for (int r = 0; r < level.Routes.Count; r++)
+                    {
+                        covByRoute[r] = ComputeRouteCoverage(level.Routes[r], slot.Position, range);
+                        covScore += covByRoute[r] / (0.18 + routeDefended[r]);
+                    }
+
+                    double score = covScore * 120.0;
+                    if (hero.Faction == "qun")
+                    {
+                        bool isolated = true;
+                        for (int h = 0; h < simulated.Count; h++)
+                        {
+                            if (Point2.Distance(slot.Position, simulated[h].Position) < FactionRules.IsolationDistance)
+                            { isolated = false; break; }
+                        }
+                        if (slot.TerrainTag == "lone") score += 900.0;
+                        else if (slot.TerrainTag == "vantage") score -= 180.0;
+                        if (isolated) score += 600.0;
+                    }
+                    else
+                    {
+                        int samePartners = 0;
+                        bool crowdsQun = false;
+                        for (int h = 0; h < simulated.Count; h++)
+                        {
+                            float d = Point2.Distance(slot.Position, simulated[h].Position);
+                            if (simulated[h].Definition.Faction == "qun" && d < FactionRules.IsolationDistance) crowdsQun = true;
+                            if (simulated[h].Definition.Faction == hero.Faction && d <= proximity) samePartners++;
+                        }
+                        if (slot.TerrainTag == "vantage") score += hero.Faction == primaryFaction ? 420.0 : 180.0;
+                        else if (slot.TerrainTag == "lone") score -= 220.0;
+                        score += Math.Min(3, samePartners) * 360.0;
+                        if (crowdsQun) score -= 500.0;
+                    }
+
+                    if (hero.Skill == "assist" || hero.Skill == "buff")
+                    {
+                        int nearby = 0;
+                        for (int h = 0; h < simulated.Count; h++)
+                            if (Point2.Distance(simulated[h].Position, slot.Position) < hero.Range) nearby++;
+                        score += nearby * 90.0;
+                    }
+
+                    if (score > bestScore || (Math.Abs(score - bestScore) < 0.0001 && bestSlot != null && slot.Id < bestSlot.Id))
+                    {
+                        bestScore = score;
+                        bestSlot = slot;
+                    }
+                }
+
+                if (bestSlot != null)
+                {
+                    plan.Add(new KeyValuePair<string, int>(hero.Id, bestSlot.Id));
+                    simulated.Add(new HeroUnit { Definition = hero, SlotId = bestSlot.Id, Position = bestSlot.Position, Level = 1 });
+                    for (int r = 0; r < level.Routes.Count; r++)
+                        routeDefended[r] += ComputeRouteCoverage(level.Routes[r], bestSlot.Position, range) * 0.6;
+                }
+            }
+            return plan;
+        }
+        private static double ComputeRouteCoverage(RouteDefinition route, Point2 origin, float radius)
+        {
+            if (route == null || route.Points == null || route.Points.Count < 2) return 0;
+            double total = 0, covered = 0;
+            for (int i = 1; i < route.Points.Count; i++)
+            {
+                Point2 a = route.Points[i - 1], b = route.Points[i];
+                double dx = b.X - a.X, dy = b.Y - a.Y, square = dx * dx + dy * dy, length = Math.Sqrt(square);
+                total += length;
+                if (square < 0.0001) continue;
+                double projection = ((origin.X - a.X) * dx + (origin.Y - a.Y) * dy) / square;
+                double px = a.X + projection * dx - origin.X, py = a.Y + projection * dy - origin.Y;
+                double remaining = radius * radius - px * px - py * py;
+                if (remaining <= 0) continue;
+                double half = Math.Sqrt(remaining / square), from = Math.Max(0, projection - half), to = Math.Min(1, projection + half);
+                if (to > from) covered += (to - from) * length;
+            }
+            return covered / Math.Max(1.0, total);
         }
         public string TryMoveHero(int fromSlotId, int toSlotId)
         {

@@ -8,6 +8,7 @@ namespace YanyiSandpan.Domain
         private static readonly HashSet<string> HeroSkills = new HashSet<string>(new[] { "focus", "sniper", "duelist", "twin", "cleave", "pierce", "fire", "spread_fire", "rain", "mark", "stun", "slow", "knockback", "chain", "ambush", "buff", "vulnerable", "link", "assist", "disrupt", "execute", "splash", "adaptive", "heal", "supply" });
         private static readonly HashSet<string> EnemySkills = new HashSet<string>(new[] { "normal", "shield", "runner", "armored", "healer", "charge", "summon", "guard", "rage", "disrupt" });
         private static readonly HashSet<string> StratagemIds = new HashSet<string>(new[] { "rolling_stone", "arrow_volley", "wuchao_fire", "east_wind", "eight_trigrams" });
+        private static readonly HashSet<string> TerrainTags = new HashSet<string>(new[] { "vantage", "lone", "flank" });
         public static List<string> Validate(GameDatabase database)
         {
             List<string> errors = new List<string>();
@@ -68,6 +69,7 @@ namespace YanyiSandpan.Domain
                     if (slot == null) { errors.Add("阵位条目为空：" + level.Id); continue; }
                     if (!slots.Add(slot.Id)) errors.Add("阵位编号重复：" + slot.Id);
                     if (!Finite(slot.Position.X) || !Finite(slot.Position.Y)) errors.Add("阵位坐标无效：" + slot.Id);
+                    if (!string.IsNullOrEmpty(slot.TerrainTag) && !TerrainTags.Contains(slot.TerrainTag)) errors.Add("阵位地形标签未知：" + slot.Id);
                     if (DeploymentRules.Active(level) && !DeploymentRules.IsLegal(level, slot.Position)) errors.Add("网格落点不合法：" + slot.Id);
                 }
                 foreach (string id in level.BossHeroIds) { if (!heroes.Contains(id ?? "")) errors.Add("关卡Boss身份不存在：" + id); if (!declaredBosses.Add(id ?? "")) errors.Add("关卡Boss身份重复：" + id); }

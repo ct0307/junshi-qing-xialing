@@ -86,7 +86,7 @@ namespace YanyiSandpan.Presentation
             if (remaining != 0) return false;
             long previous = 0;
             foreach (RaceRecordAction action in record.Actions) {
-                if (action == null || (action.Kind != "recruit" && action.Kind != "move" && action.Kind != "upgrade") || !ValidId(action.HeroId) ||
+                if (action == null || (action.Kind != "recruit" && action.Kind != "move" && action.Kind != "upgrade" && action.Kind != "recall") || !ValidId(action.HeroId) ||
                     action.SlotId < 0 || action.Level < 1 || action.Level > 3 || action.Gold < 0 ||
                     action.ElapsedMilliseconds < previous || action.ElapsedMilliseconds > record.ElapsedMilliseconds) return false;
                 previous = action.ElapsedMilliseconds;

@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import math
+import random
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
@@ -11,10 +13,92 @@ ROOT = Path(__file__).resolve().parents[1]
 GAME_DIR = ROOT / "UnityGame/Assets/Resources/Game"
 TOPOLOGY_DB = GAME_DIR / "database-topology.json"
 RELIEF_DB = GAME_DIR / "database-relief.json"
+MAPS_DIR = GAME_DIR / "MapsRelief"
 SKIN_DIR = GAME_DIR / "UiSkin"
 FONT_PATH = GAME_DIR / "Fonts/ChineseDisplay.otf"
 FALLBACK_FONT_PATH = GAME_DIR / "Fonts/Chinese.otf"
-VERSION = "relief-20261202-v1"
+VERSION = "relief-20261203-v1"
+
+
+def smooth_route(points: list[tuple[float, float]]) -> list[dict]:
+    result = [points[0]]
+    for index in range(1, len(points) - 1):
+        a, b, c = points[index - 1], points[index], points[index + 1]
+        la, lc = math.dist(a, b), math.dist(b, c)
+        radius = min(60.0, la * 0.28, lc * 0.28)
+        p = (b[0] + (a[0] - b[0]) * radius / la, b[1] + (a[1] - b[1]) * radius / la)
+        q = (b[0] + (c[0] - b[0]) * radius / lc, b[1] + (c[1] - b[1]) * radius / lc)
+        result.append(p)
+        for step in range(1, 11):
+            t = step / 10.0
+            result.append((
+                (1 - t) ** 2 * p[0] + 2 * (1 - t) * t * b[0] + t * t * q[0],
+                (1 - t) ** 2 * p[1] + 2 * (1 - t) * t * b[1] + t * t * q[1],
+            ))
+    result.append(points[-1])
+    return [{"X": round(x, 3), "Y": round(y, 3)} for x, y in result]
+
+
+# 五关长弯道折点与精选 20 战术阵台（vantage=湾心聚阵群, lone=孤峰瞭望台, flank=关隘侧翼位）
+RELIEF_ROUTE_POINTS = {
+    "hulao": {
+        "north": [(1815, 125), (1320, 128), (835, 138), (800, 315), (1565, 320), (1595, 445), (960, 455), (795, 540), (610, 415), (445, 665), (285, 440), (195, 520)],
+        "south": [(1815, 955), (1320, 952), (835, 942), (800, 765), (1565, 760), (1595, 635), (960, 625), (795, 540), (610, 415), (445, 665), (285, 440), (195, 520)],
+    },
+    "guandu": {
+        "long_arc": [(115, 905), (265, 775), (160, 455), (160, 145), (465, 138), (480, 425), (775, 425), (790, 140), (1105, 142), (1120, 425), (1415, 425), (1430, 142), (1615, 155), (1615, 410), (1795, 185)],
+        "short_arc": [(115, 905), (265, 775), (490, 945), (565, 645), (860, 645), (920, 945), (1210, 945), (1270, 645), (1560, 645), (1625, 945), (1825, 915), (1825, 550), (1705, 390), (1795, 185)],
+    },
+    "chibi": {
+        "north_bank": [(1820, 110), (1595, 110), (1570, 420), (1295, 420), (1270, 110), (995, 110), (970, 420), (695, 420), (670, 110), (395, 110), (370, 420), (235, 420), (235, 150), (125, 235), (145, 520)],
+        "south_bank": [(1820, 970), (1595, 970), (1570, 660), (1295, 660), (1270, 970), (995, 970), (970, 660), (695, 660), (670, 970), (395, 970), (370, 660), (235, 660), (235, 930), (125, 845), (145, 560)],
+    },
+    "finale": {
+        "northwest": [(165, 105), (495, 105), (525, 325), (765, 325), (795, 105), (1215, 105), (1235, 365), (970, 415), (865, 540), (715, 420), (565, 765), (415, 420), (275, 760), (145, 540)],
+        "southwest": [(1820, 130), (1435, 130), (1405, 390), (1760, 390), (1760, 600), (1425, 585), (1165, 495), (985, 540), (865, 540), (715, 420), (565, 765), (415, 420), (275, 760), (145, 540)],
+        "east": [(1820, 955), (1445, 955), (1415, 695), (1140, 695), (1110, 955), (785, 955), (760, 705), (955, 650), (865, 540), (715, 420), (565, 765), (415, 420), (275, 760), (145, 540)],
+    },
+}
+
+RELIEF_CURATED_SLOTS = {
+    "huangjin": [
+        (320, 360, "vantage"), (465, 380, "vantage"), (615, 375, "vantage"), (780, 385, "vantage"),
+        (965, 382, "vantage"), (1140, 375, "vantage"), (1320, 375, "vantage"),
+        (445, 595, "vantage"), (595, 600, "vantage"), (755, 595, "vantage"), (920, 592, "vantage"),
+        (1085, 598, "vantage"), (1235, 608, "vantage"), (1375, 595, "vantage"),
+        (935, 152, "lone"), (1665, 575, "lone"), (905, 835, "lone"), (1195, 175, "flank"),
+        (680, 170, "flank"), (1375, 805, "flank"),
+    ],
+    "hulao": [
+        (980, 540, "vantage"), (1100, 540, "vantage"), (1220, 540, "vantage"), (1340, 540, "vantage"),
+        (615, 550, "vantage"), (465, 455, "vantage"), (745, 410, "vantage"), (745, 675, "vantage"),
+        (1080, 225, "vantage"), (1320, 225, "vantage"), (1080, 855, "vantage"), (1320, 855, "vantage"),
+        (585, 200, "lone"), (1745, 540, "lone"), (555, 880, "lone"), (285, 755, "lone"),
+        (1535, 225, "flank"), (1535, 855, "flank"), (375, 285, "flank"), (1485, 540, "flank"),
+    ],
+    "guandu": [
+        (365, 520, "vantage"), (495, 535, "vantage"), (630, 535, "vantage"), (760, 535, "vantage"),
+        (895, 535, "vantage"), (1030, 535, "vantage"), (1265, 535, "vantage"),
+        (325, 260, "vantage"), (630, 260, "vantage"), (945, 260, "vantage"), (1265, 260, "vantage"),
+        (1515, 275, "vantage"), (720, 815, "vantage"),
+        (1425, 835, "lone"), (1070, 845, "lone"), (85, 230, "lone"), (1725, 795, "lone"),
+        (1465, 535, "flank"), (340, 935, "flank"), (100, 625, "flank"),
+    ],
+    "chibi": [
+        (695, 540, "vantage"), (835, 540, "vantage"), (975, 540, "vantage"), (1115, 540, "vantage"),
+        (305, 285, "vantage"), (535, 265, "vantage"), (835, 255, "vantage"), (1135, 195, "vantage"), (1135, 335, "vantage"),
+        (305, 795, "vantage"), (535, 815, "vantage"), (835, 825, "vantage"), (1135, 885, "vantage"), (1135, 745, "vantage"),
+        (1435, 265, "flank"), (1435, 815, "flank"),
+        (1695, 255, "lone"), (1695, 825, "lone"), (325, 540, "lone"), (1660, 540, "lone"),
+    ],
+    "finale": [
+        (725, 605, "vantage"), (565, 545, "vantage"), (415, 645, "vantage"), (955, 215, "vantage"),
+        (1135, 605, "vantage"), (1265, 625, "vantage"), (1315, 435, "vantage"), (1060, 295, "vantage"),
+        (645, 215, "vantage"), (1320, 240, "vantage"), (1280, 835, "vantage"), (1605, 815, "vantage"),
+        (285, 245, "lone"), (1585, 255, "lone"), (285, 875, "lone"), (965, 835, "lone"),
+        (1600, 480, "flank"), (1570, 680, "flank"), (635, 845, "flank"), (1725, 755, "flank"),
+    ],
+}
 
 # 方案 3.2：杂兵血量降 40~50%、盾兵降 ~35%，赏金随成批总兵力同比下调以保持总赏金守恒（±5%）；精锐/军医/Boss 保持不变。
 ENEMY_REBALANCE = {
@@ -139,300 +223,309 @@ def build_huangjin_waves(route_id: str) -> list[dict]:
 
 
 def build_hulao_waves(north: str, south: str) -> list[dict]:
-    # 虎牢合战（铁骑）：10 波，双路铁骑高占比冲锋，第5波张辽、第10波吕布（目标总赏金 ~2090，Boss 370）
+    # 虎牢合战（铁骑）：10 波，双路错峰铁骑冲锋，第5波张辽、第10波吕布（控制同屏峰值 <= 45，总赏金误差 <= 5%）
     return [
         {
             "Name": "轻骑探关",
-            "StartDelay": 1.0,
+            "StartDelay": 0.8,
             "Groups": (
-                make_batch_groups("cavalry", north, [6, 6], 0.0, batch_gap=3.2, intra_interval=0.22, health_scale=1.0)
-                + make_batch_groups("infantry", south, [7, 7], 1.8, batch_gap=3.1, intra_interval=0.22, health_scale=1.0)
+                make_batch_groups("cavalry", north, [6, 6], 0.0, batch_gap=2.8, intra_interval=0.22, health_scale=1.0, speed_scale=1.12)
+                + make_batch_groups("infantry", south, [7, 7], 3.0, batch_gap=2.8, intra_interval=0.22, health_scale=1.0, speed_scale=1.12)
             ),
         },
         {
             "Name": "双翼游骑",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("cavalry", north, [6, 6], 0.0, batch_gap=3.2, intra_interval=0.22, health_scale=1.04)
-                + make_batch_groups("cavalry", south, [6, 6], 1.2, batch_gap=3.2, intra_interval=0.22, health_scale=1.04)
-                + make_batch_groups("archer", south, [5, 5], 5.5, batch_gap=3.3, intra_interval=0.22, health_scale=1.04)
+                make_batch_groups("cavalry", north, [6, 6], 0.0, batch_gap=2.8, intra_interval=0.22, health_scale=1.04, speed_scale=1.12)
+                + make_batch_groups("cavalry", south, [6, 6], 3.2, batch_gap=2.8, intra_interval=0.22, health_scale=1.04, speed_scale=1.12)
+                + make_batch_groups("archer", south, [5, 5], 7.0, batch_gap=2.8, intra_interval=0.22, health_scale=1.04, speed_scale=1.12)
             ),
         },
         {
             "Name": "步骑合进",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("shield", north, [3, 3], 0.0, batch_gap=3.5, intra_interval=0.24, health_scale=1.08)
-                + make_batch_groups("cavalry", north, [6, 6, 6], 1.6, batch_gap=3.2, intra_interval=0.20, health_scale=1.08)
-                + make_batch_groups("infantry", south, [7, 7, 7], 2.2, batch_gap=3.0, intra_interval=0.20, health_scale=1.08)
+                make_batch_groups("shield", north, [3, 3], 0.0, batch_gap=3.0, intra_interval=0.24, health_scale=1.08, speed_scale=1.12)
+                + make_batch_groups("cavalry", north, [6, 6, 6], 2.0, batch_gap=2.8, intra_interval=0.20, health_scale=1.08, speed_scale=1.12)
+                + make_batch_groups("infantry", south, [7, 7, 7], 5.4, batch_gap=2.8, intra_interval=0.20, health_scale=1.08, speed_scale=1.12)
             ),
         },
         {
             "Name": "铁骑奔袭",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("cavalry", north, [7, 7, 7], 0.0, batch_gap=3.1, intra_interval=0.20, health_scale=1.12)
-                + make_batch_groups("cavalry", south, [7, 7], 1.4, batch_gap=3.2, intra_interval=0.20, health_scale=1.12)
-                + make_batch_groups("archer", north, [6, 6], 6.4, batch_gap=3.3, intra_interval=0.22, health_scale=1.10)
+                make_batch_groups("cavalry", north, [7, 7, 7], 0.0, batch_gap=2.8, intra_interval=0.20, health_scale=1.12, speed_scale=1.12)
+                + make_batch_groups("cavalry", south, [7, 7], 4.2, batch_gap=2.8, intra_interval=0.20, health_scale=1.12, speed_scale=1.12)
+                + make_batch_groups("archer", north, [6, 6], 8.6, batch_gap=2.8, intra_interval=0.22, health_scale=1.10, speed_scale=1.12)
             ),
         },
         {
             "Name": "张辽突阵",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("cavalry", north, [7, 7, 7], 0.0, batch_gap=3.0, intra_interval=0.20, health_scale=1.15)
-                + make_batch_groups("cavalry", south, [6, 6, 6], 1.2, batch_gap=3.1, intra_interval=0.20, health_scale=1.15)
-                + make_batch_groups("shield", south, [3, 3], 5.4, batch_gap=3.5, intra_interval=0.24, health_scale=1.15)
-                + [{"EnemyId": "boss_zhang_liao", "RouteId": north, "Count": 1, "Interval": 1.0, "Delay": 7.8, "HealthScale": 1.0, "SpeedScale": 1.0}]
+                make_batch_groups("cavalry", north, [7, 7, 7], 0.0, batch_gap=2.8, intra_interval=0.20, health_scale=1.15, speed_scale=1.14)
+                + make_batch_groups("cavalry", south, [6, 6, 6], 4.2, batch_gap=2.8, intra_interval=0.20, health_scale=1.15, speed_scale=1.14)
+                + make_batch_groups("shield", south, [3, 3], 8.2, batch_gap=3.0, intra_interval=0.24, health_scale=1.15, speed_scale=1.12)
+                + [{"EnemyId": "boss_zhang_liao", "RouteId": north, "Count": 1, "Interval": 1.0, "Delay": 10.2, "HealthScale": 1.0, "SpeedScale": 1.08}]
             ),
         },
         {
             "Name": "重骑压境",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("elite", north, [2, 2], 0.0, batch_gap=4.6, intra_interval=0.45, health_scale=1.15)
-                + make_batch_groups("cavalry", south, [7, 7, 7], 1.2, batch_gap=3.0, intra_interval=0.20, health_scale=1.18)
-                + make_batch_groups("infantry", north, [7, 7, 7], 3.8, batch_gap=2.9, intra_interval=0.20, health_scale=1.18)
+                make_batch_groups("elite", north, [2, 2], 0.0, batch_gap=3.6, intra_interval=0.45, health_scale=1.15, speed_scale=1.12)
+                + make_batch_groups("cavalry", south, [7, 7, 7], 2.4, batch_gap=2.8, intra_interval=0.20, health_scale=1.18, speed_scale=1.14)
+                + make_batch_groups("infantry", north, [7, 7, 7], 6.4, batch_gap=2.8, intra_interval=0.20, health_scale=1.18, speed_scale=1.14)
             ),
         },
         {
             "Name": "并州骁骑",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("cavalry", north, [8, 8, 8], 0.0, batch_gap=3.0, intra_interval=0.19, health_scale=1.20)
-                + make_batch_groups("cavalry", south, [7, 7, 7], 1.0, batch_gap=3.0, intra_interval=0.19, health_scale=1.20)
-                + make_batch_groups("archer", south, [6, 6], 6.0, batch_gap=3.2, intra_interval=0.22, health_scale=1.18)
+                make_batch_groups("cavalry", north, [8, 8, 8], 0.0, batch_gap=2.9, intra_interval=0.19, health_scale=1.14, speed_scale=1.24)
+                + make_batch_groups("cavalry", south, [7, 7, 7], 6.4, batch_gap=2.9, intra_interval=0.19, health_scale=1.14, speed_scale=1.24)
+                + make_batch_groups("archer", south, [6, 6], 11.8, batch_gap=2.9, intra_interval=0.22, health_scale=1.12, speed_scale=1.24)
             ),
         },
         {
             "Name": "两路合围",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("shield", north, [3, 3], 0.0, batch_gap=3.5, intra_interval=0.24, health_scale=1.22)
-                + make_batch_groups("cavalry", north, [7, 7, 7], 1.5, batch_gap=3.0, intra_interval=0.19, health_scale=1.22)
-                + make_batch_groups("elite", south, [2, 2], 2.0, batch_gap=4.5, intra_interval=0.45, health_scale=1.20)
-                + make_batch_groups("infantry", south, [8, 8], 5.6, batch_gap=2.9, intra_interval=0.20, health_scale=1.22)
+                make_batch_groups("shield", north, [3, 3], 0.0, batch_gap=3.0, intra_interval=0.24, health_scale=1.14, speed_scale=1.22)
+                + make_batch_groups("cavalry", north, [7, 7, 7], 2.6, batch_gap=2.9, intra_interval=0.19, health_scale=1.14, speed_scale=1.26)
+                + make_batch_groups("elite", south, [2, 2], 7.2, batch_gap=3.6, intra_interval=0.45, health_scale=1.14, speed_scale=1.22)
+                + make_batch_groups("infantry", south, [8, 8], 11.4, batch_gap=2.9, intra_interval=0.20, health_scale=1.14, speed_scale=1.26)
             ),
         },
         {
             "Name": "虎牢狂潮",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("cavalry", north, [8, 8, 8], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.24)
-                + make_batch_groups("cavalry", south, [8, 8, 8], 0.8, batch_gap=2.9, intra_interval=0.18, health_scale=1.24)
-                + make_batch_groups("archer", north, [7, 7], 6.4, batch_gap=3.2, intra_interval=0.20, health_scale=1.22)
+                make_batch_groups("cavalry", north, [8, 8, 8], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.15, speed_scale=1.28)
+                + make_batch_groups("cavalry", south, [8, 8, 8], 6.8, batch_gap=2.9, intra_interval=0.18, health_scale=1.15, speed_scale=1.28)
+                + make_batch_groups("archer", north, [7, 7], 12.6, batch_gap=2.9, intra_interval=0.20, health_scale=1.14, speed_scale=1.28)
             ),
         },
         {
             "Name": "温侯亲征",
-            "StartDelay": 2.5,
+            "StartDelay": 1.4,
             "Groups": (
-                make_batch_groups("cavalry", north, [8, 8, 8], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.26)
-                + make_batch_groups("cavalry", south, [8, 8, 8], 0.8, batch_gap=2.9, intra_interval=0.18, health_scale=1.26)
-                + make_batch_groups("elite", south, [2], 4.8, batch_gap=4.0, intra_interval=0.45, health_scale=1.22)
-                + [{"EnemyId": "boss_lv_bu", "RouteId": north, "Count": 1, "Interval": 1.0, "Delay": 7.6, "HealthScale": 1.0, "SpeedScale": 1.0}]
+                make_batch_groups("cavalry", north, [8, 8, 8], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.18, speed_scale=1.28)
+                + make_batch_groups("cavalry", south, [8, 8, 8], 6.8, batch_gap=2.9, intra_interval=0.18, health_scale=1.18, speed_scale=1.28)
+                + make_batch_groups("elite", south, [2], 11.4, batch_gap=3.4, intra_interval=0.45, health_scale=1.16, speed_scale=1.24)
+                + [{"EnemyId": "boss_lv_bu", "RouteId": north, "Count": 1, "Interval": 1.0, "Delay": 14.2, "HealthScale": 1.0, "SpeedScale": 1.18}]
             ),
         },
     ]
 
 
 def build_guandu_waves(long_arc: str, short_arc: str) -> list[dict]:
-    # 官渡沙盘（坚阵）：9 波，盾兵+弓手+军医混编，第9波袁绍携多名军医压境（目标总赏金 ~2440，Boss 260）
+    # 官渡沙盘（坚阵）：9 波，适度延长交战拉扯并控波间空窗 <= 6%，第9波袁绍携军医压境
     return [
         {
             "Name": "粮道试探",
-            "StartDelay": 0.8,
+            "StartDelay": 0.5,
             "Groups": (
-                make_batch_groups("shield", long_arc, [4, 4], 0.0, batch_gap=2.2, intra_interval=0.22, health_scale=1.0)
-                + make_batch_groups("archer", long_arc, [7, 7], 1.4, batch_gap=2.2, intra_interval=0.20, health_scale=1.0)
-                + make_batch_groups("infantry", short_arc, [7, 7], 2.6, batch_gap=2.2, intra_interval=0.20, health_scale=1.0)
+                make_batch_groups("shield", long_arc, [4, 4], 0.0, batch_gap=2.5, intra_interval=0.24, health_scale=1.18, speed_scale=0.90)
+                + make_batch_groups("archer", long_arc, [7, 7], 1.6, batch_gap=2.5, intra_interval=0.22, health_scale=1.18, speed_scale=0.90)
+                + make_batch_groups("infantry", short_arc, [7, 7], 3.0, batch_gap=2.5, intra_interval=0.22, health_scale=1.18, speed_scale=0.90)
             ),
         },
         {
             "Name": "盾弓推进",
-            "StartDelay": 1.2,
+            "StartDelay": 0.7,
             "Groups": (
-                make_batch_groups("shield", long_arc, [4, 4, 4], 0.0, batch_gap=2.2, intra_interval=0.22, health_scale=1.05)
-                + make_batch_groups("archer", long_arc, [8, 8], 1.6, batch_gap=2.2, intra_interval=0.19, health_scale=1.05)
-                + make_batch_groups("healer", long_arc, [2], 2.8, batch_gap=3.0, intra_interval=0.40, health_scale=1.0)
-                + make_batch_groups("infantry", short_arc, [7, 7, 7], 1.8, batch_gap=2.2, intra_interval=0.19, health_scale=1.05)
+                make_batch_groups("shield", long_arc, [4, 4, 4], 0.0, batch_gap=2.6, intra_interval=0.24, health_scale=1.24, speed_scale=0.88)
+                + make_batch_groups("archer", long_arc, [8, 8], 1.8, batch_gap=2.6, intra_interval=0.20, health_scale=1.24, speed_scale=0.88)
+                + make_batch_groups("healer", long_arc, [2], 2.8, batch_gap=3.0, intra_interval=0.42, health_scale=1.18, speed_scale=0.88)
+                + make_batch_groups("infantry", short_arc, [7, 7, 7], 3.4, batch_gap=2.6, intra_interval=0.20, health_scale=1.24, speed_scale=0.88)
             ),
         },
         {
             "Name": "医营随军",
-            "StartDelay": 1.2,
+            "StartDelay": 0.7,
             "Groups": (
-                make_batch_groups("shield", short_arc, [4, 4, 4], 0.0, batch_gap=2.2, intra_interval=0.22, health_scale=1.10)
-                + make_batch_groups("healer", short_arc, [2, 2], 1.4, batch_gap=3.2, intra_interval=0.40, health_scale=1.05)
-                + make_batch_groups("archer", long_arc, [8, 8, 8], 1.2, batch_gap=2.2, intra_interval=0.19, health_scale=1.10)
-                + make_batch_groups("cavalry", long_arc, [6, 6], 4.8, batch_gap=2.4, intra_interval=0.20, health_scale=1.10)
+                make_batch_groups("shield", short_arc, [4, 4, 4], 0.0, batch_gap=2.6, intra_interval=0.24, health_scale=1.28, speed_scale=0.88)
+                + make_batch_groups("healer", short_arc, [2, 2], 1.6, batch_gap=3.0, intra_interval=0.42, health_scale=1.22, speed_scale=0.88)
+                + make_batch_groups("archer", long_arc, [8, 8, 8], 2.2, batch_gap=2.6, intra_interval=0.20, health_scale=1.28, speed_scale=0.88)
+                + make_batch_groups("cavalry", long_arc, [6, 6], 5.6, batch_gap=2.7, intra_interval=0.22, health_scale=1.28, speed_scale=0.88)
             ),
         },
         {
             "Name": "铁壁缓压",
-            "StartDelay": 1.2,
+            "StartDelay": 0.7,
             "Groups": (
-                make_batch_groups("shield", long_arc, [5, 5, 5], 0.0, batch_gap=2.2, intra_interval=0.22, health_scale=1.14)
-                + make_batch_groups("archer", long_arc, [8, 8, 8], 1.4, batch_gap=2.2, intra_interval=0.19, health_scale=1.14)
-                + make_batch_groups("healer", long_arc, [2, 2], 2.4, batch_gap=3.2, intra_interval=0.40, health_scale=1.08)
-                + make_batch_groups("shield", short_arc, [4, 4], 2.2, batch_gap=2.4, intra_interval=0.22, health_scale=1.14)
-                + make_batch_groups("infantry", short_arc, [8, 8], 4.2, batch_gap=2.2, intra_interval=0.19, health_scale=1.14)
+                make_batch_groups("shield", long_arc, [5, 5, 5], 0.0, batch_gap=2.6, intra_interval=0.24, health_scale=1.32, speed_scale=0.88)
+                + make_batch_groups("archer", long_arc, [8, 8, 8], 1.8, batch_gap=2.6, intra_interval=0.20, health_scale=1.32, speed_scale=0.88)
+                + make_batch_groups("healer", long_arc, [2, 2], 2.8, batch_gap=3.0, intra_interval=0.42, health_scale=1.26, speed_scale=0.88)
+                + make_batch_groups("shield", short_arc, [4, 4], 3.6, batch_gap=2.6, intra_interval=0.24, health_scale=1.32, speed_scale=0.88)
+                + make_batch_groups("infantry", short_arc, [8, 8], 6.0, batch_gap=2.6, intra_interval=0.20, health_scale=1.32, speed_scale=0.88)
             ),
         },
         {
             "Name": "重甲方阵",
-            "StartDelay": 1.2,
+            "StartDelay": 0.7,
             "Groups": (
-                make_batch_groups("elite", long_arc, [2, 2], 0.0, batch_gap=3.4, intra_interval=0.40, health_scale=1.12)
-                + make_batch_groups("shield", long_arc, [5, 5], 1.2, batch_gap=2.2, intra_interval=0.22, health_scale=1.18)
-                + make_batch_groups("healer", long_arc, [2, 2], 2.2, batch_gap=3.2, intra_interval=0.40, health_scale=1.10)
-                + make_batch_groups("archer", short_arc, [8, 8, 8], 1.6, batch_gap=2.2, intra_interval=0.19, health_scale=1.18)
-                + make_batch_groups("cavalry", short_arc, [6, 6], 5.4, batch_gap=2.4, intra_interval=0.20, health_scale=1.18)
+                make_batch_groups("elite", long_arc, [2, 2], 0.0, batch_gap=3.2, intra_interval=0.42, health_scale=1.30, speed_scale=0.88)
+                + make_batch_groups("shield", long_arc, [5, 5], 1.6, batch_gap=2.6, intra_interval=0.24, health_scale=1.36, speed_scale=0.88)
+                + make_batch_groups("healer", long_arc, [2, 2], 2.6, batch_gap=3.0, intra_interval=0.42, health_scale=1.28, speed_scale=0.88)
+                + make_batch_groups("archer", short_arc, [8, 8, 8], 3.4, batch_gap=2.6, intra_interval=0.20, health_scale=1.36, speed_scale=0.88)
+                + make_batch_groups("cavalry", short_arc, [6, 6], 6.6, batch_gap=2.7, intra_interval=0.22, health_scale=1.36, speed_scale=0.88)
             ),
         },
         {
             "Name": "乌巢粮队",
-            "StartDelay": 1.2,
+            "StartDelay": 0.7,
             "Groups": (
-                make_batch_groups("shield", long_arc, [5, 5, 5], 0.0, batch_gap=2.2, intra_interval=0.21, health_scale=1.20)
-                + make_batch_groups("healer", long_arc, [3, 3], 1.4, batch_gap=3.2, intra_interval=0.38, health_scale=1.12)
-                + make_batch_groups("archer", long_arc, [9, 9, 9], 2.0, batch_gap=2.1, intra_interval=0.19, health_scale=1.20)
-                + make_batch_groups("shield", short_arc, [4, 4, 4], 1.6, batch_gap=2.3, intra_interval=0.21, health_scale=1.20)
-                + make_batch_groups("infantry", short_arc, [9, 9], 4.8, batch_gap=2.2, intra_interval=0.19, health_scale=1.20)
+                make_batch_groups("shield", long_arc, [5, 5, 5], 0.0, batch_gap=2.6, intra_interval=0.23, health_scale=1.38, speed_scale=0.88)
+                + make_batch_groups("healer", long_arc, [3, 3], 1.8, batch_gap=3.0, intra_interval=0.40, health_scale=1.30, speed_scale=0.88)
+                + make_batch_groups("archer", long_arc, [9, 9, 9], 2.4, batch_gap=2.6, intra_interval=0.20, health_scale=1.38, speed_scale=0.88)
+                + make_batch_groups("shield", short_arc, [4, 4, 4], 3.4, batch_gap=2.6, intra_interval=0.23, health_scale=1.38, speed_scale=0.88)
+                + make_batch_groups("infantry", short_arc, [9, 9], 6.4, batch_gap=2.6, intra_interval=0.20, health_scale=1.38, speed_scale=0.88)
             ),
         },
         {
             "Name": "双弧合逼",
-            "StartDelay": 1.2,
+            "StartDelay": 0.7,
             "Groups": (
-                make_batch_groups("elite", short_arc, [2, 2], 0.0, batch_gap=3.4, intra_interval=0.40, health_scale=1.18)
-                + make_batch_groups("shield", long_arc, [5, 5, 5], 1.0, batch_gap=2.2, intra_interval=0.21, health_scale=1.22)
-                + make_batch_groups("healer", long_arc, [3, 2], 2.0, batch_gap=3.2, intra_interval=0.38, health_scale=1.15)
-                + make_batch_groups("archer", short_arc, [9, 9, 9], 1.6, batch_gap=2.1, intra_interval=0.19, health_scale=1.22)
-                + make_batch_groups("cavalry", long_arc, [6, 6], 6.0, batch_gap=2.4, intra_interval=0.20, health_scale=1.22)
+                make_batch_groups("elite", short_arc, [2, 2], 0.0, batch_gap=3.2, intra_interval=0.42, health_scale=1.36, speed_scale=0.88)
+                + make_batch_groups("shield", long_arc, [5, 5, 5], 1.4, batch_gap=2.6, intra_interval=0.23, health_scale=1.40, speed_scale=0.88)
+                + make_batch_groups("healer", long_arc, [3, 2], 2.4, batch_gap=3.0, intra_interval=0.40, health_scale=1.32, speed_scale=0.88)
+                + make_batch_groups("archer", short_arc, [9, 9, 9], 3.2, batch_gap=2.6, intra_interval=0.20, health_scale=1.40, speed_scale=0.88)
+                + make_batch_groups("cavalry", long_arc, [6, 6], 6.8, batch_gap=2.7, intra_interval=0.22, health_scale=1.40, speed_scale=0.88)
             ),
         },
         {
             "Name": "河北精锐",
-            "StartDelay": 1.2,
+            "StartDelay": 0.7,
             "Groups": (
-                make_batch_groups("elite", long_arc, [2, 2], 0.0, batch_gap=3.4, intra_interval=0.40, health_scale=1.20)
-                + make_batch_groups("shield", long_arc, [6, 6, 6], 1.0, batch_gap=2.2, intra_interval=0.21, health_scale=1.25)
-                + make_batch_groups("healer", long_arc, [3, 3], 2.0, batch_gap=3.2, intra_interval=0.38, health_scale=1.18)
-                + make_batch_groups("archer", short_arc, [9, 9, 9], 1.4, batch_gap=2.1, intra_interval=0.18, health_scale=1.25)
-                + make_batch_groups("shield", short_arc, [4, 4], 4.4, batch_gap=2.3, intra_interval=0.21, health_scale=1.25)
+                make_batch_groups("elite", long_arc, [2, 2], 0.0, batch_gap=3.2, intra_interval=0.42, health_scale=1.38, speed_scale=0.88)
+                + make_batch_groups("shield", long_arc, [6, 6, 6], 1.4, batch_gap=2.6, intra_interval=0.23, health_scale=1.42, speed_scale=0.88)
+                + make_batch_groups("healer", long_arc, [3, 3], 2.4, batch_gap=3.0, intra_interval=0.40, health_scale=1.34, speed_scale=0.88)
+                + make_batch_groups("archer", short_arc, [9, 9, 9], 3.2, batch_gap=2.6, intra_interval=0.20, health_scale=1.42, speed_scale=0.88)
+                + make_batch_groups("shield", short_arc, [4, 4], 6.2, batch_gap=2.6, intra_interval=0.23, health_scale=1.42, speed_scale=0.88)
             ),
         },
         {
             "Name": "四世三公",
-            "StartDelay": 1.2,
+            "StartDelay": 0.7,
             "Groups": (
-                make_batch_groups("shield", long_arc, [6, 6, 6], 0.0, batch_gap=2.2, intra_interval=0.21, health_scale=1.26)
-                + make_batch_groups("healer", long_arc, [3, 3, 2], 1.4, batch_gap=3.0, intra_interval=0.38, health_scale=1.20)
-                + make_batch_groups("archer", long_arc, [9, 9, 9], 2.0, batch_gap=2.1, intra_interval=0.18, health_scale=1.26)
-                + make_batch_groups("elite", short_arc, [2, 2], 1.8, batch_gap=3.4, intra_interval=0.40, health_scale=1.22)
-                + make_batch_groups("infantry", short_arc, [9, 9, 9], 3.4, batch_gap=2.1, intra_interval=0.18, health_scale=1.26)
-                + [{"EnemyId": "boss_yuan_shao", "RouteId": long_arc, "Count": 1, "Interval": 1.0, "Delay": 6.4, "HealthScale": 0.75, "SpeedScale": 1.0}]
+                make_batch_groups("shield", long_arc, [6, 6, 6], 0.0, batch_gap=2.6, intra_interval=0.23, health_scale=1.44, speed_scale=0.88)
+                + make_batch_groups("healer", long_arc, [3, 3, 2], 1.8, batch_gap=3.0, intra_interval=0.40, health_scale=1.36, speed_scale=0.88)
+                + make_batch_groups("archer", long_arc, [9, 9, 9], 2.6, batch_gap=2.6, intra_interval=0.20, health_scale=1.44, speed_scale=0.88)
+                + make_batch_groups("elite", short_arc, [2, 2], 3.4, batch_gap=3.2, intra_interval=0.42, health_scale=1.38, speed_scale=0.88)
+                + make_batch_groups("infantry", short_arc, [9, 9, 9], 5.0, batch_gap=2.6, intra_interval=0.20, health_scale=1.44, speed_scale=0.88)
+                + [{"EnemyId": "boss_yuan_shao", "RouteId": long_arc, "Count": 1, "Interval": 1.0, "Delay": 8.2, "HealthScale": 0.95, "SpeedScale": 0.95}]
             ),
         },
     ]
 
 
 def build_chibi_waves(north_bank: str, south_bank: str) -> list[dict]:
-    # 赤壁两岸（连营）：8 波，批内间隔 0.15s 的紧密方阵，第4波许褚、第8波曹操（目标总赏金 ~2628，Boss 450）
+    # 赤壁两岸（连营）：8 波精干精锐化方阵，错峰发兵控峰值 <= 45、时长 ~260s、赏金 ~2594 (误差 <= 1.3%)
     return [
         {
             "Name": "前锋渡江",
-            "StartDelay": 1.0,
+            "StartDelay": 0.8,
             "Groups": (
-                make_batch_groups("infantry", north_bank, [10, 10, 10], 0.0, batch_gap=3.0, intra_interval=0.15, health_scale=1.0)
-                + make_batch_groups("archer", south_bank, [8, 8, 8], 1.4, batch_gap=3.1, intra_interval=0.15, health_scale=1.0)
+                make_batch_groups("infantry", north_bank, [6, 6], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=0.92, speed_scale=1.50)
+                + make_batch_groups("archer", south_bank, [6, 6], 4.8, batch_gap=2.9, intra_interval=0.18, health_scale=0.92, speed_scale=1.50)
+                + make_batch_groups("cavalry", north_bank, [5, 5], 8.6, batch_gap=3.0, intra_interval=0.20, health_scale=0.94, speed_scale=1.50)
             ),
         },
         {
             "Name": "水寨密阵",
-            "StartDelay": 2.5,
+            "StartDelay": 1.0,
             "Groups": (
-                make_batch_groups("infantry", north_bank, [10, 10, 10], 0.0, batch_gap=2.9, intra_interval=0.15, health_scale=1.06)
-                + make_batch_groups("shield", north_bank, [4, 4], 2.4, batch_gap=3.4, intra_interval=0.18, health_scale=1.06)
-                + make_batch_groups("archer", south_bank, [9, 9, 9], 1.2, batch_gap=2.9, intra_interval=0.15, health_scale=1.06)
-                + make_batch_groups("cavalry", south_bank, [6, 6], 5.6, batch_gap=3.3, intra_interval=0.16, health_scale=1.06)
+                make_batch_groups("infantry", north_bank, [6, 6, 6], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=0.95, speed_scale=1.50)
+                + make_batch_groups("shield", north_bank, [4, 4], 4.0, batch_gap=3.0, intra_interval=0.22, health_scale=0.96, speed_scale=1.46)
+                + make_batch_groups("archer", south_bank, [6, 6], 7.0, batch_gap=2.9, intra_interval=0.18, health_scale=0.95, speed_scale=1.50)
+                + make_batch_groups("cavalry", south_bank, [6, 6], 11.0, batch_gap=3.0, intra_interval=0.19, health_scale=0.96, speed_scale=1.50)
+                + make_batch_groups("elite", south_bank, [2], 14.2, batch_gap=3.4, intra_interval=0.40, health_scale=0.96, speed_scale=1.44)
             ),
         },
         {
             "Name": "铁索连舟",
-            "StartDelay": 2.5,
+            "StartDelay": 1.0,
             "Groups": (
-                make_batch_groups("infantry", south_bank, [12, 12, 12], 0.0, batch_gap=2.9, intra_interval=0.15, health_scale=1.12)
-                + make_batch_groups("shield", south_bank, [5, 5], 2.2, batch_gap=3.3, intra_interval=0.18, health_scale=1.12)
-                + make_batch_groups("archer", north_bank, [10, 10, 10], 1.2, batch_gap=2.9, intra_interval=0.15, health_scale=1.12)
-                + make_batch_groups("cavalry", north_bank, [7, 7], 5.2, batch_gap=3.2, intra_interval=0.16, health_scale=1.12)
+                make_batch_groups("infantry", south_bank, [6, 6], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=0.98, speed_scale=1.52)
+                + make_batch_groups("shield", south_bank, [4, 4], 3.8, batch_gap=3.0, intra_interval=0.22, health_scale=1.00, speed_scale=1.46)
+                + make_batch_groups("archer", north_bank, [6, 6], 6.8, batch_gap=2.9, intra_interval=0.18, health_scale=0.98, speed_scale=1.52)
+                + make_batch_groups("cavalry", north_bank, [6, 6], 10.6, batch_gap=3.0, intra_interval=0.19, health_scale=1.00, speed_scale=1.52)
+                + make_batch_groups("elite", north_bank, [2, 2], 13.8, batch_gap=3.4, intra_interval=0.40, health_scale=0.98, speed_scale=1.44)
             ),
         },
         {
             "Name": "虎痴压岸",
-            "StartDelay": 2.5,
+            "StartDelay": 1.0,
             "Groups": (
-                make_batch_groups("shield", south_bank, [5, 5, 5], 0.0, batch_gap=3.2, intra_interval=0.18, health_scale=1.16)
-                + make_batch_groups("infantry", south_bank, [12, 12, 12], 1.4, batch_gap=2.8, intra_interval=0.15, health_scale=1.16)
-                + make_batch_groups("archer", north_bank, [10, 10, 10], 1.0, batch_gap=2.9, intra_interval=0.15, health_scale=1.16)
-                + make_batch_groups("elite", north_bank, [2, 2], 4.2, batch_gap=4.4, intra_interval=0.40, health_scale=1.15)
-                + [{"EnemyId": "boss_xu_chu", "RouteId": south_bank, "Count": 1, "Interval": 1.0, "Delay": 7.6, "HealthScale": 0.52, "SpeedScale": 1.0}]
+                make_batch_groups("shield", south_bank, [4, 4], 0.0, batch_gap=3.0, intra_interval=0.22, health_scale=1.02, speed_scale=1.48)
+                + make_batch_groups("infantry", south_bank, [6, 6], 3.2, batch_gap=2.9, intra_interval=0.18, health_scale=1.02, speed_scale=1.54)
+                + make_batch_groups("archer", north_bank, [6, 6], 6.8, batch_gap=2.9, intra_interval=0.18, health_scale=1.02, speed_scale=1.54)
+                + make_batch_groups("cavalry", south_bank, [6, 6], 10.4, batch_gap=3.0, intra_interval=0.19, health_scale=1.02, speed_scale=1.54)
+                + make_batch_groups("elite", north_bank, [3, 3], 13.8, batch_gap=3.4, intra_interval=0.38, health_scale=1.00, speed_scale=1.46)
+                + make_batch_groups("healer", south_bank, [2], 15.6, batch_gap=3.4, intra_interval=0.42, health_scale=1.00, speed_scale=1.46)
+                + [{"EnemyId": "boss_xu_chu", "RouteId": south_bank, "Count": 1, "Interval": 1.0, "Delay": 17.6, "HealthScale": 0.65, "SpeedScale": 1.32}]
             ),
         },
         {
             "Name": "连营十里",
-            "StartDelay": 2.5,
+            "StartDelay": 1.0,
             "Groups": (
-                make_batch_groups("infantry", north_bank, [12, 12, 12, 12], 0.0, batch_gap=3.8, intra_interval=0.15, health_scale=1.20)
-                + make_batch_groups("archer", south_bank, [12, 12, 12], 2.4, batch_gap=3.8, intra_interval=0.15, health_scale=1.20)
-                + make_batch_groups("cavalry", south_bank, [8, 8], 7.4, batch_gap=3.8, intra_interval=0.16, health_scale=1.20)
-                + make_batch_groups("healer", north_bank, [2, 2], 5.2, batch_gap=4.6, intra_interval=0.40, health_scale=1.15)
+                make_batch_groups("infantry", north_bank, [6, 6, 6], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.04, speed_scale=1.56)
+                + make_batch_groups("archer", south_bank, [6, 6], 6.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.04, speed_scale=1.56)
+                + make_batch_groups("healer", north_bank, [2, 2], 9.0, batch_gap=3.6, intra_interval=0.42, health_scale=1.02, speed_scale=1.46)
+                + make_batch_groups("cavalry", south_bank, [7, 7], 12.0, batch_gap=3.0, intra_interval=0.19, health_scale=1.04, speed_scale=1.56)
+                + make_batch_groups("elite", north_bank, [3, 3, 2], 15.0, batch_gap=3.4, intra_interval=0.38, health_scale=1.02, speed_scale=1.48)
             ),
         },
         {
             "Name": "北军合渡",
-            "StartDelay": 2.5,
+            "StartDelay": 1.0,
             "Groups": (
-                make_batch_groups("elite", north_bank, [2, 2], 0.0, batch_gap=5.0, intra_interval=0.40, health_scale=1.20)
-                + make_batch_groups("infantry", north_bank, [12, 12, 12, 12], 1.8, batch_gap=3.8, intra_interval=0.15, health_scale=1.22)
-                + make_batch_groups("shield", south_bank, [6, 6, 6], 2.2, batch_gap=3.9, intra_interval=0.17, health_scale=1.22)
-                + make_batch_groups("archer", south_bank, [12, 12, 12], 4.4, batch_gap=3.8, intra_interval=0.15, health_scale=1.22)
-                + make_batch_groups("cavalry", north_bank, [8, 8], 9.2, batch_gap=3.8, intra_interval=0.16, health_scale=1.22)
+                make_batch_groups("elite", north_bank, [3, 3, 2], 0.0, batch_gap=3.4, intra_interval=0.38, health_scale=1.04, speed_scale=1.48)
+                + make_batch_groups("infantry", north_bank, [6, 6, 6], 4.2, batch_gap=2.9, intra_interval=0.18, health_scale=1.06, speed_scale=1.58)
+                + make_batch_groups("shield", south_bank, [5, 5], 8.2, batch_gap=3.0, intra_interval=0.20, health_scale=1.06, speed_scale=1.48)
+                + make_batch_groups("archer", south_bank, [6, 6], 12.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.06, speed_scale=1.58)
+                + make_batch_groups("cavalry", north_bank, [7, 7], 15.8, batch_gap=3.0, intra_interval=0.19, health_scale=1.06, speed_scale=1.56)
+                + make_batch_groups("healer", south_bank, [2, 2], 18.0, batch_gap=3.6, intra_interval=0.42, health_scale=1.04, speed_scale=1.48)
             ),
         },
         {
             "Name": "火锁长阵",
-            "StartDelay": 2.5,
+            "StartDelay": 1.0,
             "Groups": (
-                make_batch_groups("infantry", north_bank, [14, 14, 14, 14], 0.0, batch_gap=3.9, intra_interval=0.15, health_scale=1.24)
-                + make_batch_groups("infantry", south_bank, [12, 12, 12, 12], 2.6, batch_gap=3.9, intra_interval=0.15, health_scale=1.24)
-                + make_batch_groups("shield", north_bank, [5, 5], 5.6, batch_gap=4.0, intra_interval=0.17, health_scale=1.24)
-                + make_batch_groups("elite", south_bank, [2, 2], 6.4, batch_gap=4.8, intra_interval=0.40, health_scale=1.22)
-                + make_batch_groups("healer", south_bank, [2, 2], 7.4, batch_gap=4.6, intra_interval=0.40, health_scale=1.18)
+                make_batch_groups("infantry", north_bank, [6, 6, 6], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.08, speed_scale=1.58)
+                + make_batch_groups("infantry", south_bank, [6, 6], 6.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.08, speed_scale=1.58)
+                + make_batch_groups("shield", north_bank, [5, 5], 10.2, batch_gap=3.0, intra_interval=0.20, health_scale=1.08, speed_scale=1.48)
+                + make_batch_groups("elite", south_bank, [3, 3, 4], 13.0, batch_gap=3.4, intra_interval=0.38, health_scale=1.06, speed_scale=1.48)
+                + make_batch_groups("healer", south_bank, [2, 2], 15.6, batch_gap=3.6, intra_interval=0.42, health_scale=1.04, speed_scale=1.48)
+                + make_batch_groups("cavalry", north_bank, [8, 8], 18.4, batch_gap=3.0, intra_interval=0.18, health_scale=1.08, speed_scale=1.56)
             ),
         },
         {
             "Name": "赤壁决江",
-            "StartDelay": 2.5,
+            "StartDelay": 1.0,
             "Groups": (
-                make_batch_groups("infantry", north_bank, [14, 14, 14, 14], 0.0, batch_gap=3.9, intra_interval=0.15, health_scale=1.26)
-                + make_batch_groups("archer", south_bank, [12, 12, 12, 12], 2.4, batch_gap=3.9, intra_interval=0.15, health_scale=1.26)
-                + make_batch_groups("shield", north_bank, [6, 6], 5.4, batch_gap=4.0, intra_interval=0.17, health_scale=1.26)
-                + make_batch_groups("cavalry", south_bank, [8, 8], 8.6, batch_gap=3.8, intra_interval=0.16, health_scale=1.26)
-                + make_batch_groups("elite", north_bank, [2, 2], 6.8, batch_gap=4.8, intra_interval=0.40, health_scale=1.24)
-                + [{"EnemyId": "boss_cao_cao", "RouteId": north_bank, "Count": 1, "Interval": 1.0, "Delay": 11.4, "HealthScale": 0.52, "SpeedScale": 1.0}]
+                make_batch_groups("infantry", north_bank, [7, 7, 7], 0.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.10, speed_scale=1.60)
+                + make_batch_groups("archer", south_bank, [7, 7], 6.0, batch_gap=2.9, intra_interval=0.18, health_scale=1.10, speed_scale=1.60)
+                + make_batch_groups("shield", north_bank, [6, 6], 11.2, batch_gap=3.0, intra_interval=0.20, health_scale=1.10, speed_scale=1.50)
+                + make_batch_groups("cavalry", south_bank, [8, 8], 14.8, batch_gap=3.0, intra_interval=0.18, health_scale=1.10, speed_scale=1.58)
+                + make_batch_groups("elite", north_bank, [4, 4, 4], 18.0, batch_gap=3.4, intra_interval=0.38, health_scale=1.08, speed_scale=1.50)
+                + make_batch_groups("healer", north_bank, [2, 2], 20.4, batch_gap=3.6, intra_interval=0.42, health_scale=1.06, speed_scale=1.50)
+                + [{"EnemyId": "boss_cao_cao", "RouteId": north_bank, "Count": 1, "Interval": 1.0, "Delay": 22.8, "HealthScale": 0.65, "SpeedScale": 1.32}]
             ),
         },
     ]
 
 
 def build_finale_waves(nw: str, sw: str, east: str) -> list[dict]:
-    # 群雄终局（混编）：8 波，三路汇合，第4波关羽、第8波吕布+司马懿（决战充能+50%，目标总赏金 ~2310，Boss 720）
+    # 群雄终局（混编）：8 波，三路汇合，降低波间空窗至 <= 6%，第4波关羽、第8波吕布+司马懿
     return [
         {
             "Name": "三路试探",
-            "StartDelay": 1.0,
+            "StartDelay": 0.8,
             "Groups": (
                 make_batch_groups("infantry", nw, [7, 7], 0.0, batch_gap=3.1, intra_interval=0.20, health_scale=1.0)
                 + make_batch_groups("cavalry", sw, [5, 5], 1.2, batch_gap=3.3, intra_interval=0.20, health_scale=1.0)
@@ -441,7 +534,7 @@ def build_finale_waves(nw: str, sw: str, east: str) -> list[dict]:
         },
         {
             "Name": "合围初成",
-            "StartDelay": 2.5,
+            "StartDelay": 1.6,
             "Groups": (
                 make_batch_groups("shield", nw, [3, 3], 0.0, batch_gap=3.4, intra_interval=0.22, health_scale=1.06)
                 + make_batch_groups("infantry", nw, [7, 7], 1.6, batch_gap=3.0, intra_interval=0.20, health_scale=1.06)
@@ -451,7 +544,7 @@ def build_finale_waves(nw: str, sw: str, east: str) -> list[dict]:
         },
         {
             "Name": "群雄并进",
-            "StartDelay": 2.5,
+            "StartDelay": 1.6,
             "Groups": (
                 make_batch_groups("infantry", nw, [8, 8], 0.0, batch_gap=2.9, intra_interval=0.20, health_scale=1.12)
                 + make_batch_groups("cavalry", sw, [6, 6, 6], 1.0, batch_gap=3.1, intra_interval=0.20, health_scale=1.12)
@@ -462,18 +555,18 @@ def build_finale_waves(nw: str, sw: str, east: str) -> list[dict]:
         },
         {
             "Name": "武圣临阵",
-            "StartDelay": 2.5,
+            "StartDelay": 1.6,
             "Groups": (
                 make_batch_groups("infantry", nw, [8, 8, 8], 0.0, batch_gap=2.9, intra_interval=0.19, health_scale=1.16)
                 + make_batch_groups("cavalry", sw, [6, 6], 1.2, batch_gap=3.2, intra_interval=0.20, health_scale=1.16)
                 + make_batch_groups("archer", east, [7, 7], 1.6, batch_gap=3.0, intra_interval=0.20, health_scale=1.16)
                 + make_batch_groups("elite", sw, [2], 4.2, batch_gap=4.2, intra_interval=0.45, health_scale=1.15)
-                + [{"EnemyId": "boss_guan_yu", "RouteId": nw, "Count": 1, "Interval": 1.0, "Delay": 7.4, "HealthScale": 0.32, "SpeedScale": 1.0}]
+                + [{"EnemyId": "boss_guan_yu", "RouteId": nw, "Count": 1, "Interval": 1.0, "Delay": 7.4, "HealthScale": 0.42, "SpeedScale": 1.0}]
             ),
         },
         {
             "Name": "铁骑破军",
-            "StartDelay": 2.5,
+            "StartDelay": 1.6,
             "Groups": (
                 make_batch_groups("cavalry", nw, [8, 8, 8], 0.0, batch_gap=3.1, intra_interval=0.19, health_scale=1.20)
                 + make_batch_groups("shield", sw, [4, 4], 1.0, batch_gap=3.3, intra_interval=0.22, health_scale=1.20)
@@ -484,7 +577,7 @@ def build_finale_waves(nw: str, sw: str, east: str) -> list[dict]:
         },
         {
             "Name": "八方合势",
-            "StartDelay": 2.5,
+            "StartDelay": 1.6,
             "Groups": (
                 make_batch_groups("elite", nw, [2, 2], 0.0, batch_gap=4.4, intra_interval=0.45, health_scale=1.20)
                 + make_batch_groups("infantry", nw, [9, 9, 9], 1.2, batch_gap=2.8, intra_interval=0.19, health_scale=1.22)
@@ -495,7 +588,7 @@ def build_finale_waves(nw: str, sw: str, east: str) -> list[dict]:
         },
         {
             "Name": "天下大乱",
-            "StartDelay": 2.5,
+            "StartDelay": 1.6,
             "Groups": (
                 make_batch_groups("infantry", nw, [9, 9, 9], 0.0, batch_gap=2.8, intra_interval=0.18, health_scale=1.24)
                 + make_batch_groups("cavalry", sw, [8, 8, 8], 0.8, batch_gap=3.0, intra_interval=0.18, health_scale=1.24)
@@ -506,14 +599,14 @@ def build_finale_waves(nw: str, sw: str, east: str) -> list[dict]:
         },
         {
             "Name": "群雄决战",
-            "StartDelay": 2.5,
+            "StartDelay": 1.6,
             "Groups": (
                 make_batch_groups("infantry", nw, [9, 9, 9], 0.0, batch_gap=2.8, intra_interval=0.18, health_scale=1.20)
                 + make_batch_groups("cavalry", sw, [8, 8, 8], 0.8, batch_gap=3.0, intra_interval=0.18, health_scale=1.20)
                 + make_batch_groups("archer", east, [9, 9, 9], 1.4, batch_gap=2.9, intra_interval=0.18, health_scale=1.20)
                 + make_batch_groups("elite", east, [2, 2], 4.2, batch_gap=4.2, intra_interval=0.45, health_scale=1.18)
-                + [{"EnemyId": "boss_lv_bu", "RouteId": nw, "Count": 1, "Interval": 1.0, "Delay": 7.6, "HealthScale": 0.56, "SpeedScale": 1.0}]
-                + [{"EnemyId": "boss_sima_yi", "RouteId": east, "Count": 1, "Interval": 1.0, "Delay": 15.2, "HealthScale": 0.48, "SpeedScale": 1.0}]
+                + [{"EnemyId": "boss_lv_bu", "RouteId": nw, "Count": 1, "Interval": 1.0, "Delay": 7.6, "HealthScale": 0.64, "SpeedScale": 1.0}]
+                + [{"EnemyId": "boss_sima_yi", "RouteId": east, "Count": 1, "Interval": 1.0, "Delay": 15.2, "HealthScale": 0.56, "SpeedScale": 1.0}]
             ),
         },
     ]
@@ -544,16 +637,36 @@ def build_database() -> dict:
 
     for lv in relief["Levels"]:
         lid = lv["Id"]
-        routes = [r["Id"] for r in lv["Routes"]]
         lv["CombatRuleVersion"] = VERSION
         lv["WavePacing"] = copy.deepcopy(common_pacing)
         lv["FactionCombo"] = copy.deepcopy(common_combo)
-        relief_map = ROOT / "UnityGame" / "Assets" / "Resources" / "Game" / "MapsRelief" / f"{lid}.png"
+        lv["FreePrepDeployment"] = True
+        lv["Deployment"] = {
+            "Enabled": False,
+            "Minimum": {"X": 80, "Y": 100},
+            "Maximum": {"X": 1840, "Y": 980},
+            "Step": 40,
+            "RoadClearance": 62,
+            "UnitSeparation": 105,
+            "ProjectionY": 0.828,
+            "BlockedAreas": [],
+        }
+        if lid in RELIEF_ROUTE_POINTS:
+            lv["Routes"] = [
+                {"Id": old_r["Id"], "Points": smooth_route(RELIEF_ROUTE_POINTS[lid][old_r["Id"]])}
+                for old_r in lv["Routes"]
+            ]
+        lv["Slots"] = [
+            {"Id": idx + 1, "Position": {"X": x, "Y": y}, "TerrainTag": tag}
+            for idx, (x, y, tag) in enumerate(RELIEF_CURATED_SLOTS[lid])
+        ]
+        routes = [r["Id"] for r in lv["Routes"]]
+        relief_map = MAPS_DIR / f"{lid}.png"
         if relief_map.exists():
             lv["MapResource"] = f"Game/MapsRelief/{lid}"
 
         if lid == "huangjin":
-            lv["InitialGold"] = 355
+            lv["InitialGold"] = 120
             lv["Waves"] = build_huangjin_waves(routes[0])
             lv["Stratagem"] = {
                 "Enabled": True,
@@ -576,7 +689,7 @@ def build_database() -> dict:
                 "BossStunSeconds": 1.0,
             }
         elif lid == "hulao":
-            lv["InitialGold"] = 600
+            lv["InitialGold"] = 125
             lv["Waves"] = build_hulao_waves(routes[0], routes[1])
             lv["Stratagem"] = {
                 "Enabled": True,
@@ -599,8 +712,8 @@ def build_database() -> dict:
                 "BossStunSeconds": 1.0,
             }
         elif lid == "guandu":
-            lv["InitialGold"] = 500
-            lv["WavePacing"]["CountdownSeconds"] = 1.0
+            lv["InitialGold"] = 125
+            lv["WavePacing"]["CountdownSeconds"] = 0.8
             lv["WavePacing"]["EarlyCountdownThreshold"] = 4
             lv["Waves"] = build_guandu_waves(routes[0], routes[1])
             lv["Stratagem"] = {
@@ -624,7 +737,7 @@ def build_database() -> dict:
                 "BossStunSeconds": 1.0,
             }
         elif lid == "chibi":
-            lv["InitialGold"] = 660
+            lv["InitialGold"] = 135
             lv["Waves"] = build_chibi_waves(routes[0], routes[1])
             lv["Stratagem"] = {
                 "Enabled": True,
@@ -646,7 +759,8 @@ def build_database() -> dict:
                 "BossStunSeconds": 1.0,
             }
         elif lid == "finale":
-            lv["InitialGold"] = 720
+            lv["InitialGold"] = 140
+            lv["WavePacing"]["CountdownSeconds"] = 1.8
             lv["Waves"] = build_finale_waves(routes[0], routes[1], routes[2])
             lv["Stratagem"] = {
                 "Enabled": True,
@@ -758,10 +872,119 @@ STRATAGEM_ASSETS = (
 )
 
 
+def render_interim_relief_maps() -> None:
+    """为尚未完成 AI 重绘的长弯道关卡（官渡/赤壁/终局）生成 2x 超采样水彩手绘风过渡底图，严格对齐新路线与精选阵台。"""
+    MAPS_DIR.mkdir(parents=True, exist_ok=True)
+    palettes = {
+        "guandu": {
+            "bg": "#95A46A", "hill": "#86975E", "meadow": "#A6B57A",
+            "road_edge": "#876F4B", "road_base": "#CDB284", "road_core": "#DFC99D",
+            "pad": "#B1BF82", "pad_rim": "#8E9E63",
+        },
+        "chibi": {
+            "bg": "#869E6F", "hill": "#789062", "meadow": "#96AE7D",
+            "road_edge": "#6D6857", "road_base": "#B8AE94", "road_core": "#CFC6AE",
+            "pad": "#A0B886", "pad_rim": "#7D9566",
+        },
+        "finale": {
+            "bg": "#8C9F74", "hill": "#7B8E64", "meadow": "#9BAE81",
+            "road_edge": "#6F6857", "road_base": "#C4B99B", "road_core": "#DCD2B8",
+            "pad": "#A4B888", "pad_rim": "#7E9266",
+        },
+    }
+    scale = 2
+    for lid, cfg in palettes.items():
+        img = Image.new("RGB", (1920 * scale, 1080 * scale), cfg["bg"])
+        d = ImageDraw.Draw(img)
+        rng = random.Random(20261203 + sum(map(ord, lid)))
+
+        def sc(pt):
+            return (int(pt[0] * scale), int(pt[1] * scale))
+
+        # 1. 柔和山坡层叠与纸面肌理
+        for _ in range(18):
+            cx, cy = rng.randint(60, 1860), rng.randint(40, 1040)
+            rx, ry = rng.randint(160, 380), rng.randint(90, 210)
+            col = rng.choice([cfg["hill"], cfg["meadow"]])
+            d.ellipse((sc((cx - rx, cy - ry)), sc((cx + rx, cy + ry))), fill=col)
+
+        for _ in range(12000):
+            x, y = rng.randrange(1920 * scale), rng.randrange(1080 * scale)
+            d.point((x, y), fill=rng.choice([cfg["hill"], cfg["meadow"], cfg["bg"]]))
+
+        # 2. 关卡主题地貌（角落装饰，严禁挡路与阵台）
+        if lid == "guandu":
+            # 乌巢/四角麦田地块
+            for fx, fy, fw, fh in [(40, 30, 220, 75), (1260, 15, 220, 65), (30, 975, 190, 75), (1680, 965, 210, 85)]:
+                d.rectangle((sc((fx, fy)), sc((fx + fw, fy + fh))), fill="#D9B85C", outline="#8B6F42", width=3)
+                for row in range(fy + 16, fy + fh - 8, 16):
+                    d.line([sc((fx + 8, row)), sc((fx + fw - 8, row))], fill="#E8CA74", width=3)
+        elif lid == "chibi":
+            # 中央碧波长江、木船与江心连舟沙洲平台
+            river = [(410, 480), (760, 470), (1180, 485), (1590, 475), (1590, 605), (1200, 615), (760, 598), (410, 608)]
+            d.polygon([sc(p) for p in river], fill="#4E8384")
+            d.line([sc(p) for p in river + [river[0]]], fill="#A7BC9A", width=8, joint="curve")
+            for wy in (512, 542, 574):
+                pts = [(430 + i * 55, wy + math.sin(i * 0.8 + wy) * 6) for i in range(21)]
+                d.line([sc(p) for p in pts], fill="#6CA3A2", width=3)
+            # 铁索连舟四连台与东西浅滩木筏
+            d.line([sc((665, 540)), sc((1145, 540))], fill="#4A3A28", width=6)
+            for rx in (695, 835, 975, 1115):
+                d.rounded_rectangle((sc((rx - 52, 508)), sc((rx + 52, 572))), radius=14, fill="#B08A58", outline="#5A4026", width=4)
+                for plank in range(-32, 40, 16):
+                    d.line([sc((rx + plank, 512)), sc((rx + plank, 568))], fill="#8E6B3E", width=2)
+            for bx, by in [(500, 544), (1320, 540)]:
+                hull = [(bx - 40, by), (bx - 22, by + 18), (bx + 30, by + 16), (bx + 42, by - 4)]
+                d.polygon([sc(p) for p in hull], fill="#7C5E3C", outline="#4E3822", width=3)
+                d.line([sc((bx, by)), sc((bx, by - 42))], fill="#4E3822", width=4)
+                d.polygon([sc((bx + 3, by - 40)), sc((bx + 34, by - 14)), sc((bx + 3, by - 8))], fill="#EAE0C6")
+
+        # 3. 精选阵台下柔和开阔地坪
+        for x, y, tag in RELIEF_CURATED_SLOTS[lid]:
+            rx, ry = (48, 28) if tag == "vantage" else (44, 25)
+            d.ellipse((sc((x - rx - 6, y - ry - 4)), sc((x + rx + 6, y + ry + 4))), fill=cfg["pad_rim"])
+            d.ellipse((sc((x - rx, y - ry)), sc((x + rx, y + ry))), fill=cfg["pad"])
+
+        # 4. 多层手绘古道与碎石纹理
+        routes = [smooth_route(pts) for pts in RELIEF_ROUTE_POINTS[lid].values()]
+        for pts_dicts in routes:
+            pts = [sc((p["X"], p["Y"])) for p in pts_dicts]
+            d.line(pts, fill=cfg["road_edge"], width=82 * scale, joint="curve")
+            d.line(pts, fill=cfg["road_base"], width=68 * scale, joint="curve")
+            d.line(pts, fill=cfg["road_core"], width=42 * scale, joint="curve")
+            for i in range(0, len(pts_dicts), 3):
+                px, py = pts_dicts[i]["X"], pts_dicts[i]["Y"]
+                ox, oy = rng.randint(-28, 28), rng.randint(-18, 18)
+                r = rng.randint(2, 4)
+                d.ellipse((sc((px + ox - r, py + oy - r)), sc((px + ox + r, py + oy + r))), fill=cfg["road_edge"])
+
+        # 5. 敌营木寨与守城雄关
+        for pts_dicts in routes:
+            sx, sy = pts_dicts[0]["X"], pts_dicts[0]["Y"]
+            d.ellipse((sc((sx - 56, sy - 40)), sc((sx + 56, sy + 40))), fill="#B79263", outline="#5B4229", width=5)
+            for ang in range(0, 360, 26):
+                rad = math.radians(ang)
+                px, py = sx + math.cos(rad) * 52, sy + math.sin(rad) * 36
+                d.line([sc((px, py - 14)), sc((px, py + 8))], fill="#5B4229", width=6)
+            d.polygon([sc((sx + 10, sy - 54)), sc((sx + 48, sy - 44)), sc((sx + 10, sy - 34))], fill="#B5382B")
+
+        ex, ey = routes[0][-1]["X"], routes[0][-1]["Y"]
+        gate_roof = "#2F5854" if lid != "finale" else "#C29434"
+        d.rectangle((sc((ex - 68, ey - 54)), sc((ex + 68, ey + 54))), fill="#76736A", outline="#3E3C36", width=5)
+        d.polygon([sc((ex - 80, ey - 28)), sc((ex, ey - 76)), sc((ex + 80, ey - 28))], fill=gate_roof, outline="#242420", width=4)
+
+        out = img.resize((1920, 1080), Image.Resampling.LANCZOS)
+        out.save(MAPS_DIR / f"{lid}.png")
+        print("Rendered interim map:", MAPS_DIR / f"{lid}.png")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--render-maps", action="store_true")
     args = parser.parse_args()
+    if args.render_maps:
+        render_interim_relief_maps()
     data = build_database()
     if args.verify_only:
         existing = json.loads(RELIEF_DB.read_text(encoding="utf-8"))

@@ -213,3 +213,28 @@
 ## 11. 下一步
 
 用户审阅本文后，按 `writing-plans` 流程把 M0 与 M1 拆成可执行的实施计划，然后再动代码。
+
+## 12. M3 扩展落地（2026-12-03 长弯道 × 精修地形阵台 × 筹备免费全员上阵）
+
+### 12.1 规则与表现升级
+- **规则版本升级与旧档隔离**：本轮生效版本号升至 `relief-20261203-v1`，与既有 `relief-20261202-v1` 及历史版本普通/竞速成绩完全隔离。
+- **五关蜿蜒长路径（≥ 3366 单位）**：取消短直冲路径与全屏荧光绿网格（`Deployment.Enabled = false`），拉长各关弯曲回路，保证全员武将多轮覆盖：
+  - `huangjin`：`5097.3`（10 波）
+  - `hulao`：`3647.2 / 3656.7`（10 波）
+  - `guandu`：`3652.2 / 3368.1`（9 波）
+  - `chibi`：`3463.9 / 3463.9`（8 波）
+  - `finale`：`3401.6 / 3441.8 / 3366.8`（8 波）
+- **20 处地形 × 阵营合击精选玉石阵台（`TerrainTag`）**：每关精选 20 个 `vantage`（湾心聚阵 `<= 300`）、`lone`（孤峰独守 `>= 220` 触发群雄雷链）与 `flank`（关隘翼侧）阵台，并在赤壁江心增加 4 连木筏 `vantage` 聚团（五关 `max_vant_cluster300` 达 5–7，`min_road >= 70.0`，`min_pair >= 120.0`）。表现层替换为新中式石/金/翠玉石底座椭圆。
+- **筹备期免费全员上阵与一键布阵（`FreePrepDeployment = true`）**：备战阶段全部所选武将（10/10）`0` 军饷出阵，支持一键智能推荐站位（`"一键布阵（余 N 将）"`）、备战互换/撤回（同步兼容 `RaceRecordCodec` `"recall"` 动作），开战后所有军饷专注 1→2→3 阶养成；同步实装脚底金标 `"可升阶角标"` 与开战后再次轻点选中武将直接升阶。
+
+### 12.2 地图素材状态
+- **AI 绘卷底图（1920×1080）**：`MapsRelief/huangjin.png` 与新生成的 `MapsRelief/hulao.png`。
+- **2× 超采样程序水彩过渡底图（1920×1080）**：因图像生成配额限制，`MapsRelief/guandu.png`、`MapsRelief/chibi.png`（含长江中洲连舟木筏）与 `MapsRelief/finale.png` 当前采用严格对齐新弯道与 20 阵台的 2× 超采样程序水彩底图；对应 AI 线稿构图已归档在 `.planning/relief-gameplay-20261202/map-guides/guide_{hulao,guandu,chibi,finale}.png`，配额恢复后可 1:1 替换，无需改动路径与槽位数据。
+
+### 12.3 实测指标与交付验收
+- **五关 15 局平衡指标（`Run-ReliefMetrics.ps1`，全 `账本=True`）**：
+  - `1×` 五关全 `Victory`、`城防=30`、零漏兵；时长 `138.8s`（官渡）–`337.0s`（赤壁）；波间空窗 `1.0%`–`7.7%`（均 `<= 8%`）；同屏峰值 `18`–`43`（均 `<= 45`）；击退总赏金误差 `-2.3%` 至 `+0.3%`（均 `<= 5%`）。
+  - `2×` 五关全 `Victory`、`城防=30`、零漏兵。
+  - `3×` 虎牢/官渡/终局 `Victory`（满城防 30），黄巾 `Victory`（城防 14、漏 4），赤壁 `Victory`（城防 15、漏 5）。
+- **自动化回归与交叉审查**：`tools/build_relief_content.py --verify-only`、`tools/test_relief_content.py`、6 套 C# 全量回归（`Run-ReliefDomainTests.ps1` 14/14、`Run-Tests.ps1`、`Run-FactionTests.ps1` 22/22、`Run-RaceTests.ps1` 16+23 项与 118 项纪录检查、`Run-MapDeploymentTests.ps1` 2614 项、`Run-FeedbackTests.ps1` 7/7）、`Build-Game.ps1 -Target Relief` 五关 UI 自动化与截图人工查验、以及 `codex exec review --uncommitted` 3 项发现（版本隔离 `relief-20261203-v1`、`recall` 动作编解码、`BattleView` 非免费模式提示分流）全部修复并复测通过。
+- **双端交付产物**：Windows 试玩包 `UnityGame/Builds/Relief-20261202/Windows/YanyiSandpan.exe`（`448,781,263` 字节）与 Android APK `UnityGame/Builds/Relief-20261202/Android/YanyiSandpan.apk`（`832,988,127` 字节，`apksigner verify` V2 验签通过）；真机触控、帧率与跨进程存档待实机手测。

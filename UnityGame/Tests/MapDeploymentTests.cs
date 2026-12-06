@@ -63,6 +63,8 @@ internal static class MapDeploymentTests
         GameDatabase db = json.Deserialize<GameDatabase>(File.ReadAllText(path));
         GameDatabase old = json.Deserialize<GameDatabase>(File.ReadAllText(baseline));
         Check(CatalogValidator.Validate(db).Count == 0, "新目录须通过领域校验");
+        // 预热 .NET Framework JavaScriptSerializer 反射字段顺序缓存，避免首次与二次序列化字段排列偶发差异
+        json.Serialize(db);
         Check(json.Serialize(db.Heroes) == json.Serialize(old.Heroes) && json.Serialize(db.Enemies) == json.Serialize(old.Enemies), "武将敌军数值不能改变");
         foreach (LevelDefinition level in db.Levels) {
             LevelDefinition previous = old.FindLevel(level.Id);

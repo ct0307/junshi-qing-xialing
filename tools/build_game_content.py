@@ -917,7 +917,11 @@ def verify_database(database):
                 "RouteDefinition": {"Points": "Point2"}, "SlotDefinition": {"Position": "Point2"},
                 "WaveDefinition": {"Groups": "SpawnGroup"}}
     def check_keys(value, schema):
-        optional = {"CombatRuleVersion", "Deployment", "WavePacing", "Stratagem", "FactionCombo"} if schema == "LevelDefinition" else set()
+        optional = (
+            {"CombatRuleVersion", "Deployment", "WavePacing", "Stratagem", "FactionCombo", "FreePrepDeployment"}
+            if schema == "LevelDefinition"
+            else ({"TerrainTag"} if schema == "SlotDefinition" else set())
+        )
         if set(value) - schemas[schema] or schemas[schema] - set(value) - optional:
             errors.append(f"{schema}字段不同：{set(value) ^ schemas[schema]}")
         for key, next_schema in children.get(schema, {}).items():

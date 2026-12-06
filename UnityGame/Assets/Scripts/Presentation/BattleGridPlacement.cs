@@ -34,8 +34,25 @@ namespace YanyiSandpan.Presentation
             ghostRoot.gameObject.SetActive(false);
         }
 
+        private bool CuratedSlots { get { return !DeploymentRules.Active(level); } }
+
         private int FindSmartSlot(Point2 point, int ignoreSlot)
         {
+            if (CuratedSlots)
+            {
+                bool canSwap = Session.State == BattleState.Preparation && ignoreSlot >= 0;
+                int nearestAny = DeploymentRules.FindNearestSlot(level, point, 108f);
+                if (canSwap && nearestAny >= 0) return nearestAny;
+                float bestCurated = 112f;
+                int bestId = -1;
+                foreach (SlotDefinition slot in level.Slots)
+                {
+                    if (Session.Heroes.Exists(h => h.SlotId == slot.Id && h.SlotId != ignoreSlot)) continue;
+                    float d = DeploymentRules.Distance(point, slot.Position, BattleLayout.ReliefGroundScale);
+                    if (d <= bestCurated) { bestCurated = d; bestId = slot.Id; }
+                }
+                return bestId;
+            }
             int exactId = DeploymentRules.FindNearest(level, point);
             if (exactId < 0) return -1;
             SlotDefinition exact = level.Slots.Find(s => s.Id == exactId);
@@ -77,7 +94,7 @@ namespace YanyiSandpan.Presentation
             gridPointerPosition = point;
             if (reliefMode && Session.StratagemAiming) RefreshStratagemUi();
             bool editingMove = selectedSlot >= 0 && Session.State == BattleState.Preparation && selectedHero == null;
-            int id = !inside ? -1 : (selectedHero != null || editingMove) ? FindSmartSlot(point, editingMove ? selectedSlot : -1) : DeploymentRules.FindNearest(level, point);
+            int id = !inside ? -1 : (selectedHero != null || editingMove || CuratedSlots) ? FindSmartSlot(point, editingMove ? selectedSlot : -1) : DeploymentRules.FindNearest(level, point);
             if (hoveredSlot == id && !gridPointer && !wasInside) return;
             hoveredSlot = id;
             RefreshPlacement();
@@ -88,20 +105,30 @@ namespace YanyiSandpan.Presentation
             if (TryHandleStratagemClick(point)) return;
             if (ended || detailOverlay != null || Session.State == BattleState.Paused) return;
             int hero = PickGridHero(point);
+            int nearestCurated = CuratedSlots ? DeploymentRules.FindNearestSlot(level, point, 108f) : -1;
             if (!string.IsNullOrEmpty(selectedHero))
             {
                 int targetId = FindSmartSlot(point, -1);
                 if (targetId >= 0) { ClickSlot(targetId); return; }
                 if (hero >= 0) { ClickSlot(hero); return; }
-                GameAudio.Reject(); SetNotice("道路、水面和边界不能落将，请选择亮绿菱格空地。", true);
+                GameAudio.Reject(); SetNotice(CuratedSlots ? "请选择道路旁的新中式玉石阵台部署武将。" : "道路、水面和边界不能落将，请选择亮绿菱格空地。", true);
                 return;
             }
-            if (selectedSlot >= 0 && hero < 0 && DeploymentRules.FindNearest(level, point) < 0)
+            if (Session.State == BattleState.Preparation && selectedSlot >= 0 && hero >= 0 && hero != selectedSlot)
+            {
+                SwapOrMoveToSlot(selectedSlot, hero);
+                return;
+            }
+            if (reliefMode && Session.State == BattleState.Running && hero >= 0 && hero == selectedSlot)
+            {
+                if (TryDirectUpgradeOnField(hero)) return;
+            }
+            if (selectedSlot >= 0 && hero < 0 && (CuratedSlots ? nearestCurated < 0 : DeploymentRules.FindNearest(level, point) < 0))
             {
                 selectedSlot = -1; previewSlot = -1; gridPointer = false; BuildCards(); RefreshHud(); return;
             }
-            int id = hero >= 0 ? hero : (selectedSlot >= 0 && Session.State == BattleState.Preparation ? FindSmartSlot(point, selectedSlot) : DeploymentRules.FindNearest(level, point));
-            if (id < 0) { GameAudio.Reject(); SetNotice("道路、水面和边界不能落将，请选择亮绿菱格空地。", true); return; }
+            int id = hero >= 0 ? hero : (selectedSlot >= 0 && Session.State == BattleState.Preparation ? FindSmartSlot(point, selectedSlot) : (CuratedSlots ? nearestCurated : DeploymentRules.FindNearest(level, point)));
+            if (id < 0) { GameAudio.Reject(); SetNotice(CuratedSlots ? "请点击玉石阵台部署或选中守将。" : "道路、水面和边界不能落将，请选择亮绿菱格空地。", true); return; }
             ClickSlot(id);
         }
 
@@ -131,18 +158,39 @@ namespace YanyiSandpan.Presentation
         {
             bool commit = gridDragging; gridDragging = false;
             if (commit && inside) {
-                // 拖放优先智能吸附到指尖附近的合法空位；完全落在道路或禁区时仍准确拒绝并保留原位。
+                // 拖放优先智能吸附到指尖附近的合法空位；备战移动拖至已有守将阵台时自动互换位置。
                 int ignore = selectedHero != null ? -1 : selectedSlot;
                 int id = FindSmartSlot(point, ignore);
                 if (id < 0) { GameAudio.Reject(); SetNotice("落点无效，已保留原位置与军饷。", true); }
                 else {
                     SlotDefinition destination = level.Slots.Find(s => s.Id == id);
-                    if (!DeploymentRules.IsAvailable(level, destination.Position, Session.Heroes, ignore)) {
-                        GameAudio.Reject(); SetNotice("此处太近，请给守将留出间距。", true);
+                    bool occupied = Session.Heroes.Exists(h => h.SlotId == id && h.SlotId != ignore);
+                    if (occupied && Session.State == BattleState.Preparation && selectedHero == null && selectedSlot >= 0)
+                    {
+                        SwapOrMoveToSlot(selectedSlot, id);
+                    }
+                    else if (occupied || !DeploymentRules.IsAvailable(level, destination.Position, Session.Heroes, ignore))
+                    {
+                        GameAudio.Reject(); SetNotice("此处已有守将或太近，请换一处阵台。", true);
                     } else ClickSlot(id);
                 }
             }
             HoverGrid(point, false);
+        }
+
+        private void SwapOrMoveToSlot(int fromSlot, int toSlot)
+        {
+            if (fromSlot == toSlot) return;
+            bool occupied = Session.Heroes.Exists(h => h.SlotId == toSlot);
+            string err = occupied ? Session.TrySwapHeroes(fromSlot, toSlot) : Session.TryMoveHero(fromSlot, toSlot);
+            if (err != null) { GameAudio.Reject(); SetNotice(err, true); return; }
+            GameAudio.Button();
+            selectedSlot = toSlot;
+            hoveredSlot = -1;
+            SyncUnits();
+            HandleEvents();
+            BuildCards();
+            RefreshHud();
         }
 
         private void RefreshGridPlacement()
@@ -153,11 +201,13 @@ namespace YanyiSandpan.Presentation
             int targetId = gridPointer ? hoveredSlot : selected == null ? previewSlot : selectedSlot;
             SlotDefinition target = level.Slots.Find(s => s.Id == targetId);
             Point2 position = target != null ? target.Position : gridPointer ? gridPointerPosition : selected != null ? selected.Position : new Point2();
-            bool legal = target != null && DeploymentRules.IsAvailable(level, target.Position, Session.Heroes, selected == null ? -1 : selected.SlotId);
+            bool occupiedByOther = target != null && Session.Heroes.Exists(h => h.SlotId == target.Id && (selected == null || h.SlotId != selected.SlotId));
+            bool isSwapTarget = selected != null && Session.State == BattleState.Preparation && occupiedByOther;
+            bool legal = target != null && (isSwapTarget || (!occupiedByOther && DeploymentRules.IsAvailable(level, target.Position, Session.Heroes, selected == null ? -1 : selected.SlotId)));
             bool visible = hero != null && (selected != null || target != null) &&
                 (Session.State != BattleState.Running || selectedHero != null || Session.Time <= rangeUntil);
             bool activeEdit = editing && Session.State != BattleState.Paused && !ended && detailOverlay == null;
-            gridGraphic.Display(activeEdit, gridPointer && editing, position, legal, selected == null ? -1 : selected.SlotId);
+            gridGraphic.Display(activeEdit || (CuratedSlots && Session.State == BattleState.Preparation), gridPointer && editing, position, legal, selected == null ? -1 : selected.SlotId, target != null ? target.Id : -1, isSwapTarget);
             if (ghostRoot != null && ghostBody != null)
             {
                 bool showGhost = activeEdit && hero != null && (gridPointer || previewSlot >= 0) &&
@@ -182,6 +232,14 @@ namespace YanyiSandpan.Presentation
             skillPreview.gameObject.SetActive(visible);
             selection.gameObject.SetActive(selected != null && visible);
             RefreshFactionPlacement(selected, hero, position, visible, editing && target != null && (selected == null || target.Id != selected.SlotId));
+            if (visible && CuratedSlots && target != null && !string.IsNullOrEmpty(target.TerrainTag) && (selected == null || target.Id != selected.SlotId))
+            {
+                string terrainLabel = target.TerrainTag == "vantage" ? "湾心黄金位 · 多段覆盖/易凑合击"
+                    : target.TerrainTag == "lone" ? "孤峰瞭望台 · 天然群雄孤阵位"
+                    : "关隘侧翼位 · 截杀或守门";
+                if (!detailInfo.text.Contains(terrainLabel))
+                    detailInfo.text = terrainLabel + "\n" + detailInfo.text.Split('\n')[0];
+            }
             if (!visible) { placementGuide.Clear(); skillPreview.Clear(); return; }
             int tier = selected == null ? 1 : selected.Level;
             float radius = BattleSession.GetMaximumRange(hero, tier);
@@ -246,16 +304,58 @@ namespace YanyiSandpan.Presentation
     {
         private LevelDefinition level;
         private BattleSession session;
-        private bool editing, pointer, legal;
-        private int ignoreSlot;
+        private bool editing, pointer, legal, swapTarget;
+        private int ignoreSlot, hoveredSlotId;
         private Point2 position;
         public void Configure(LevelDefinition map, BattleSession battle) { level = map; session = battle; raycastTarget = false; }
-        public void Display(bool show, bool cursor, Point2 point, bool valid, int ignored)
-        { editing = show; pointer = cursor; position = point; legal = valid; ignoreSlot = ignored; SetVerticesDirty(); }
+        public void Display(bool show, bool cursor, Point2 point, bool valid, int ignored, int targetSlotId = -1, bool isSwap = false)
+        { editing = show; pointer = cursor; position = point; legal = valid; ignoreSlot = ignored; hoveredSlotId = targetSlotId; swapTarget = isSwap; SetVerticesDirty(); }
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
-            if (!editing || level == null) return;
+            if (level == null) return;
+            if (!DeploymentRules.Active(level))
+            {
+                bool prep = session != null && session.State == BattleState.Preparation;
+                float visibility = editing ? 1f : prep ? 0.85f : 0.32f;
+                foreach (SlotDefinition slot in level.Slots)
+                {
+                    bool occupied = session != null && session.Heroes.Exists(h => h.SlotId == slot.Id && h.SlotId != ignoreSlot);
+                    bool hovered = hoveredSlotId == slot.Id && (editing || pointer);
+                    if (occupied && !(prep && hovered)) continue;
+
+                    Color fill;
+                    Color rim;
+                    if (slot.TerrainTag == "vantage")
+                    {
+                        fill = new Color(.94f, .80f, .38f, (hovered ? .36f : .20f) * visibility);
+                        rim = new Color(.88f, .66f, .18f, (hovered ? .95f : .68f) * visibility);
+                    }
+                    else if (slot.TerrainTag == "lone")
+                    {
+                        fill = new Color(.26f, .76f, .64f, (hovered ? .34f : .18f) * visibility);
+                        rim = new Color(.16f, .58f, .48f, (hovered ? .95f : .64f) * visibility);
+                    }
+                    else
+                    {
+                        fill = new Color(.84f, .82f, .70f, (hovered ? .30f : .15f) * visibility);
+                        rim = new Color(.50f, .48f, .38f, (hovered ? .85f : .52f) * visibility);
+                    }
+                    Ellipse(mesh, slot.Position, 38f, 20f, fill);
+                    EllipseRing(mesh, slot.Position, 40f, 21f, 35f, 18f, rim);
+                    if (slot.TerrainTag == "vantage")
+                        DiamondRing(mesh, slot.Position, 11f, 8.5f, new Color(.96f, .78f, .28f, .55f * visibility));
+                    else if (slot.TerrainTag == "lone")
+                        Diamond(mesh, slot.Position, 7.5f, new Color(.20f, .72f, .58f, .55f * visibility));
+                }
+                if (!pointer) return;
+                Color curRing = swapTarget ? new Color(.28f, .84f, .76f, .95f) : legal ? UiFactory.Gold : BattlePalette.Danger;
+                Color curGlow = swapTarget ? new Color(.28f, .84f, .76f, .22f) : legal ? new Color(.92f, .76f, .28f, .22f) : new Color(.84f, .24f, .18f, .20f);
+                Ellipse(mesh, position, 48f, 25f, curGlow);
+                EllipseRing(mesh, position, 54f, 29f, 47f, 25f, curRing);
+                return;
+            }
+            if (!editing) return;
             Color cellFill = new Color(.34f, .80f, .52f, .28f);
             Color cellRim = new Color(.84f, .96f, .76f, .62f);
             foreach (SlotDefinition slot in level.Slots) {
@@ -290,6 +390,30 @@ namespace YanyiSandpan.Presentation
                     c + new Vector2(r + t, r * yScale - t), c + new Vector2(r - t, r * yScale + t), BattlePalette.Danger);
                 Quad(mesh, c + new Vector2(-r + t, r * yScale + t), c + new Vector2(-r - t, r * yScale - t),
                     c + new Vector2(r - t, -r * yScale - t), c + new Vector2(r + t, -r * yScale + t), BattlePalette.Danger);
+            }
+        }
+        private static void Ellipse(VertexHelper mesh, Point2 p, float rx, float ry, Color color)
+        {
+            Vector2 center = new Vector2(p.X, -p.Y);
+            for (int i = 0; i < 24; i++)
+            {
+                float a = i * Mathf.PI * 2 / 24, b = (i + 1) * Mathf.PI * 2 / 24;
+                Quad(mesh, center,
+                    new Vector2(p.X + Mathf.Cos(a) * rx, -p.Y + Mathf.Sin(a) * ry),
+                    new Vector2(p.X + Mathf.Cos(b) * rx, -p.Y + Mathf.Sin(b) * ry),
+                    center, color);
+            }
+        }
+        private static void EllipseRing(VertexHelper mesh, Point2 p, float rxOuter, float ryOuter, float rxInner, float ryInner, Color color)
+        {
+            for (int i = 0; i < 24; i++)
+            {
+                float a = i * Mathf.PI * 2 / 24, b = (i + 1) * Mathf.PI * 2 / 24;
+                Quad(mesh,
+                    new Vector2(p.X + Mathf.Cos(a) * rxOuter, -p.Y + Mathf.Sin(a) * ryOuter),
+                    new Vector2(p.X + Mathf.Cos(b) * rxOuter, -p.Y + Mathf.Sin(b) * ryOuter),
+                    new Vector2(p.X + Mathf.Cos(b) * rxInner, -p.Y + Mathf.Sin(b) * ryInner),
+                    new Vector2(p.X + Mathf.Cos(a) * rxInner, -p.Y + Mathf.Sin(a) * ryInner), color);
             }
         }
         private static void Diamond(VertexHelper mesh, Point2 p, float size, Color color)

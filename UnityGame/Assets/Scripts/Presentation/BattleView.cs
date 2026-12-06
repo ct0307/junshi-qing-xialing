@@ -104,10 +104,11 @@ namespace YanyiSandpan.Presentation
             RectTransform ground = BattleLayout.CreateGround(ui, root, level.MapResource, reliefMode);
             battleViewport = (RectTransform)ground.parent;
             viewportBasePos = battleViewport.anchoredPosition;
-            if (!DeploymentRules.Active(level)) HuangjinScenery.Create(ui, ground, level);
+            bool useUnifiedPlacement = DeploymentRules.Active(level) || reliefMode;
+            if (!useUnifiedPlacement) HuangjinScenery.Create(ui, ground, level);
             RectTransform slotLayer = ui.Rect(ground, "可交互阵位", 0, 0, 1920, 1080);
-            if (DeploymentRules.Active(level)) CreateGridInput(ground, slotLayer);
-            if (!DeploymentRules.Active(level)) foreach (SlotDefinition definition in level.Slots)
+            if (useUnifiedPlacement) CreateGridInput(ground, slotLayer);
+            if (!useUnifiedPlacement) foreach (SlotDefinition definition in level.Slots)
             {
                 int slotId = definition.Id;
                 // 点击背景抵消地面纵缩；底座仍保持沙盘透视，规则中心不变。
@@ -489,8 +490,10 @@ namespace YanyiSandpan.Presentation
                 selectedHero = selectedHero == id ? null : id;
                 previewSlot = selectedHero == null ? -1 : FindPreviewSlot(database.FindHero(selectedHero));
                 HeroDefinition hero = database.FindHero(id);
-                bool unaffordable = !Session.CanAffordTransaction(hero.Cost);
-                SetNotice(unaffordable ? "军饷不足：招募" + hero.Name + "需要" + hero.Cost + "。" :
+                int cost = Session.GetRecruitCost(hero);
+                bool unaffordable = !Session.CanAffordTransaction(cost);
+                SetNotice(unaffordable ? "军饷不足：招募" + hero.Name + "需要" + cost + "。" :
+                    cost == 0 ? "已选" + hero.Name + " · 备战免费，点击或拖入玉石阵台部署。" :
                     "已选" + hero.Name + " · 点击空阵位部署。", unaffordable);
             }
             BuildCards();
@@ -509,7 +512,7 @@ namespace YanyiSandpan.Presentation
                 if (hero == null) continue;
                 UiButton card = ui.Button(cardLayer, "", 36 + i * 280, 928, 266, 138, () => SelectHero(hero.Id), BattlePalette.Card);
                 card.Rect.name = "战斗武将卡";
-                if (DeploymentRules.Active(level)) card.Rect.gameObject.AddComponent<CardDeploymentDrag>().Configure(gridGround, this, hero.Id);
+                if (gridGround != null) card.Rect.gameObject.AddComponent<CardDeploymentDrag>().Configure(gridGround, this, hero.Id);
                 BattleTypography.Flat(card.Background);
                 UiSkin.DoubleFrame(ui, card.Rect, BattlePalette.Copper, BattlePalette.CopperInner, true, 4);
                 ui.Border(card.Background, BattlePalette.Line, 1.5f);
@@ -554,10 +557,12 @@ namespace YanyiSandpan.Presentation
                 card.Focus.gameObject.SetActive(active);
                 card.Name.color = BattlePalette.Ink;
                 card.Role.color = fColor;
-                bool affordable = Session.CanAffordTransaction(card.Definition.Cost);
-                card.Cost.color = !affordable && !recruited ? BattlePalette.Danger : BattlePalette.Ink;
-                string state = recruited ? "已出阵 " + deployed.Level + "阶" : !affordable ? "还差 " + Session.GetTransactionShortfall(card.Definition.Cost) :
-                    Session.Gold < card.Definition.Cost ? "可预支 " + (card.Definition.Cost - Session.Gold) : active ? "待部署" : "可招募";
+                bool freePrep = Session.IsFreePrepDeployment;
+                int recruitCost = Session.GetRecruitCost(card.Definition);
+                bool affordable = Session.CanAffordTransaction(recruitCost);
+                card.Cost.color = !affordable && !recruited ? BattlePalette.Danger : freePrep && !recruited ? BattlePalette.Jade : BattlePalette.Ink;
+                string state = recruited ? "已出阵 " + deployed.Level + "阶" : !affordable ? "还差 " + Session.GetTransactionShortfall(recruitCost) :
+                    Session.Gold < recruitCost ? "可预支 " + (recruitCost - Session.Gold) : active ? "待部署" : freePrep ? "免费出阵" : "可招募";
                 if (card.State.text != state) card.State.text = state;
                 card.State.color = recruited ? BattlePalette.Silk : !affordable ? BattlePalette.Danger : BattlePalette.Jade;
                 card.StatePanel.color = recruited ? fColor : BattlePalette.Mist;
@@ -582,7 +587,7 @@ namespace YanyiSandpan.Presentation
                 }
                 else
                 {
-                    card.Cost.text = "饷 " + card.Definition.Cost;
+                    card.Cost.text = freePrep ? "备战免费" : "饷 " + recruitCost;
                 }
             }
         }
@@ -597,8 +602,51 @@ namespace YanyiSandpan.Presentation
                 else { SyncUnits(); HandleEvents(); }
             }
             else if (selectedHero != null) { GameAudio.Button(); selectedHero = null; previewSlot = -1; SetNotice("已取消选将。点击武将卡继续布阵。"); }
+            else if (Session.State == BattleState.Preparation && Session.IsFreePrepDeployment)
+            {
+                AutoDeployRemainingRoster();
+                return;
+            }
             RefreshCards();
             RefreshHud();
+        }
+
+        private bool TryDirectUpgradeOnField(int slotId)
+        {
+            HeroUnit hero = Session.Heroes.Find(h => h.SlotId == slotId);
+            if (hero == null || hero.Level >= BattleSession.MaxHeroLevel) return false;
+            int cost = Session.GetUpgradeCost(slotId);
+            if (!Session.CanAffordTransaction(cost)) return false;
+            string error = Session.TryUpgrade(slotId);
+            if (error != null) return false;
+            GameAudio.Button();
+            SyncUnits();
+            HandleEvents();
+            RefreshCards();
+            RefreshHud();
+            return true;
+        }
+
+        public void AutoDeployRemainingRoster()
+        {
+            if (Session.State != BattleState.Preparation) return;
+            List<KeyValuePair<string, int>> plan = Session.SuggestPrepFormation(roster);
+            if (plan.Count == 0) { GameAudio.Reject(); SetNotice("所有随军武将已出阵。可拖拽互换阵位。", true); return; }
+            int deployed = 0;
+            foreach (KeyValuePair<string, int> item in plan)
+                if (Session.TryRecruit(item.Key, item.Value) == null) deployed++;
+            if (deployed > 0)
+            {
+                GameAudio.Button();
+                selectedHero = null;
+                selectedSlot = -1;
+                previewSlot = -1;
+                SyncUnits();
+                HandleEvents();
+                BuildCards();
+                RefreshHud();
+                SetNotice("已一键布阵 " + Session.Heroes.Count + "/" + roster.Count + " 名武将 · 可拖拽互换阵位，点击右上「开战」。");
+            }
         }
 
         public void Tick(float realDeltaTime)
@@ -688,6 +736,9 @@ namespace YanyiSandpan.Presentation
                 }
                 heroViews.Add(hero.SlotId, view);
                 view.Place(hero.Position, hero.Level, 1, false, false, Session.Time);
+                bool canUpgrade = !ended && (Session.State == BattleState.Preparation || Session.State == BattleState.Running) &&
+                    hero.Level < BattleSession.MaxHeroLevel && Session.CanAffordTransaction(Session.GetUpgradeCost(hero.SlotId));
+                view.SetUpgradeAvailable(canUpgrade);
             }
             aliveIds.Clear();
             foreach (EnemyUnit enemy in Session.Enemies)
@@ -786,9 +837,10 @@ namespace YanyiSandpan.Presentation
             else if (selectedHero != null)
             {
                 HeroDefinition hero = database.FindHero(selectedHero);
+                int recruitCost = Session.GetRecruitCost(hero);
                 detailName.text = hero.Name + " · 待部署";
-                detailRole.text = hero.Role + " · 招募 " + hero.Cost + " 军饷";
-                detailInfo.text = "金线为可触及道路，形状为朝向示意。\n点击空阵位招募；详情查看节奏与成长。";
+                detailRole.text = hero.Role + " · " + (recruitCost == 0 ? "备战免费出阵" : "招募 " + recruitCost + " 军饷");
+                detailInfo.text = "金线为可触及道路，形状为朝向示意。\n点击玉石阵台部署；详情查看节奏与成长。";
                 actionButton.Label.text = "取消选择";
                 actionButton.Button.interactable = true;
                 actionButton.Background.color = BattlePalette.Mist;
@@ -797,16 +849,33 @@ namespace YanyiSandpan.Presentation
             else
             {
                 int tutorialStage = GetTutorialStage();
+                int unrecruited = 0;
+                foreach (string id in roster) if (Session.IsInRoster(id) && !Session.IsRecruited(id)) unrecruited++;
                 detailName.text = tutorialStage < 0 ? (Session.State == BattleState.Preparation ? "布阵迎敌" : "审势调兵") :
                     tutorialStage <= 1 ? "入门 1/3 · 道路覆盖" : tutorialStage == 2 ? "入门 2/3 · 培养核心" : "入门 3/3 · 控制配合";
                 detailRole.text = Session.Heroes.Count + " / " + roster.Count + " 名武将已出阵";
-                detailInfo.text = Session.Heroes.Count == 0 ? "先选武将，再点空阵位。\n优先覆盖道路回转处。" :
-                    Session.State == BattleState.Preparation ? "点击守将查看成长与升阶费用。\n开战前可点空位调位。" :
-                    "点击守将查看成长与升阶费用。\n先培养核心，再按敌情补阵。";
-                actionButton.Label.text = Session.State == BattleState.Preparation ? "准备就绪，点击右上开战" : "选将与升级可随时进行";
-                actionButton.Button.interactable = false;
-                actionButton.Background.color = BattlePalette.Mist;
-                actionButton.Label.color = BattlePalette.Muted;
+                if (Session.IsFreePrepDeployment)
+                {
+                    detailInfo.text = Session.Heroes.Count == 0 ? "备战期全员免费出阵。\n点「一键布阵」或拖武将到玉石阵台。" :
+                        Session.State == BattleState.Preparation ? (unrecruited > 0 ? "尚有 " + unrecruited + " 名武将待出阵。\n可继续布阵或点下方一键补满。" : "已满阵 · 可拖拽守将互换阵位，\n或提前升阶后点击右上开战。") :
+                        "点击守将选中，再轻点可直接升阶。\n专注养核心与抓准下令时机。";
+                    bool showAutoDeploy = Session.State == BattleState.Preparation && unrecruited > 0;
+                    actionButton.Label.text = showAutoDeploy ? "一键布阵（余 " + unrecruited + " 将）" :
+                        Session.State == BattleState.Preparation ? "已满阵，点击右上开战" : "选将与升级可随时进行";
+                    actionButton.Button.interactable = showAutoDeploy;
+                    actionButton.Background.color = showAutoDeploy ? BattlePalette.Jade : BattlePalette.Mist;
+                    actionButton.Label.color = showAutoDeploy ? BattlePalette.Silk : BattlePalette.Muted;
+                }
+                else
+                {
+                    detailInfo.text = Session.Heroes.Count == 0 ? "推荐开局部署 2 到 3 名武将，\n留出军饷在交战中升阶。" :
+                        Session.State == BattleState.Preparation ? "已出阵守将可拖拽调位，\n也可点击武将卡继续部署。" :
+                        reliefMode ? "点击守将选中，再轻点可直接升阶。\n也可展开将册继续招募补位。" : "点击守将可查看并升阶，\n也可继续招募与补防。";
+                    actionButton.Label.text = Session.State == BattleState.Preparation ? "选择武将后部署" : "选将与升级可随时进行";
+                    actionButton.Button.interactable = false;
+                    actionButton.Background.color = BattlePalette.Mist;
+                    actionButton.Label.color = BattlePalette.Muted;
+                }
             }
             RefreshPlacement();
             RefreshStratagemUi();
@@ -879,7 +948,7 @@ namespace YanyiSandpan.Presentation
         private void RefreshPlacement()
         {
             if (range == null || placementGuide == null) return;
-            if (DeploymentRules.Active(level)) { RefreshGridPlacement(); return; }
+            if (gridGraphic != null) { RefreshGridPlacement(); return; }
             HeroUnit selected = Session.Heroes.Find(h => h.SlotId == selectedSlot);
             SlotView target = null;
             HeroDefinition definition = selected == null ? database.FindHero(selectedHero) : selected.Definition;
@@ -1118,8 +1187,10 @@ namespace YanyiSandpan.Presentation
             if (selectedHero != null)
             {
                 HeroDefinition hero = database.FindHero(selectedHero);
-                notice.text = !Session.CanAffordTransaction(hero.Cost) ? "军饷不足：" + hero.Name + "还差 " + Session.GetTransactionShortfall(hero.Cost) + " 军饷。" :
-                    Session.Gold < hero.Cost ? "已选择" + hero.Name + " · 可预支 " + (hero.Cost - Session.Gold) + " 补给完成招募。" : "已选择" + hero.Name + " · 点击亮起的空阵位部署。";
+                int recruitCost = Session.GetRecruitCost(hero);
+                notice.text = !Session.CanAffordTransaction(recruitCost) ? "军饷不足：" + hero.Name + "还差 " + Session.GetTransactionShortfall(recruitCost) + " 军饷。" :
+                    recruitCost == 0 ? "已选择" + hero.Name + " · 备战免费，点击或拖入玉石阵台部署。" :
+                    Session.Gold < recruitCost ? "已选择" + hero.Name + " · 可预支 " + (recruitCost - Session.Gold) + " 补给完成招募。" : "已选择" + hero.Name + " · 点击亮起的空阵位部署。";
             }
             else if (selectedSlot >= 0 && Session.State == BattleState.Preparation)
                 notice.text = "已选守将 · 可点空位调位，或查看升阶。";

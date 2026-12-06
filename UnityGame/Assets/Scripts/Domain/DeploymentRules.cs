@@ -59,9 +59,19 @@ namespace YanyiSandpan.Domain
         public static int FindNearest(LevelDefinition level, Point2 point)
         {
             if (!Active(level) || !Finite(point.X) || !Finite(point.Y)) return -1;
-            float best = level.Deployment.Step * .72f; int result = -1;
-            foreach (SlotDefinition slot in level.Slots) {
-                float distance = Distance(point, slot.Position, level.Deployment.ProjectionY);
+            return FindNearestSlot(level, point, level.Deployment.Step * .72f);
+        }
+
+        public static int FindNearestSlot(LevelDefinition level, Point2 point, float maxDistance)
+        {
+            if (level == null || level.Slots == null || !Finite(point.X) || !Finite(point.Y) || !Finite(maxDistance) || maxDistance <= 0) return -1;
+            float projectionY = Active(level) ? level.Deployment.ProjectionY : 0.828f;
+            float best = maxDistance;
+            int result = -1;
+            foreach (SlotDefinition slot in level.Slots)
+            {
+                if (slot == null) continue;
+                float distance = Distance(point, slot.Position, projectionY);
                 if (distance < best || (Math.Abs(distance - best) < .001f && slot.Id < result)) { best = distance; result = slot.Id; }
             }
             return result;

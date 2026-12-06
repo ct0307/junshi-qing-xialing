@@ -173,6 +173,23 @@ internal static class RaceRecordTests
             Equal(200000L, p.GetFastestRecord("huangjin", "sensation-hj-mn-v1-army").ElapsedMilliseconds);
             Equal(300000L, p.GetFastestRecord("huangjin").ElapsedMilliseconds);
         });
+        Run("支持备战撤回动作并完整编解码竞速存档", delegate {
+            RaceSnapshot snap = Good(5);
+            RaceAction[] withRecall = {
+                new RaceAction("recruit", "hero", 0, 1, 120, 0),
+                new RaceAction("recall", "hero", 0, 1, 120, 0),
+                new RaceAction("recruit", "hero", 1, 1, 120, 0)
+            };
+            Set(snap, "Actions", Array.AsReadOnly(withRecall));
+            var s = new Storage();
+            object result = Record(s.Open(), snap);
+            Check(Value<bool>(result, "IsFirstRecord"), "包含 recall 动作的合格竞速快照应可写入");
+            object stored = Read(s.Open(), "test", "faction-army-v1");
+            Check(stored != null, "包含 recall 动作的竞速存档应可正确读出");
+            var actions = (System.Collections.IList)Value<object>(stored, "Actions");
+            Equal(3, actions.Count);
+            Equal("recall", Value<string>(actions[1], "Kind"));
+        });
         Run("旧最快记录完整回归", UiFastestRecordChecks.Run);
         Console.WriteLine("竞速存档专项：" + passed + " 通过，" + failed + " 失败"); return failed == 0 ? 0 : 1;
     }

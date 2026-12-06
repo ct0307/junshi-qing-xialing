@@ -381,6 +381,77 @@ internal static class ReliefDomainTests
             Require(elite.StunUntil >= session.Time + 1.9f, "八阵图应定身精锐约2秒");
         });
 
+        Run("免费备战期全员0费出阵、互换阵位与撤回且开战后补将仍扣费", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("huangjin");
+            lv.FreePrepDeployment = true;
+            lv.InitialGold = 80;
+            var session = new BattleSession(db, lv, new List<string>(lv.RecommendedRoster), true);
+            Require(session.IsFreePrepDeployment, "备战期应处于免费出阵模式");
+            Require(session.GetRecruitCost(db.FindHero("guan_yu")) == 0, "免费备战期招募费应为0");
+            for (int i = 0; i < lv.RecommendedRoster.Count - 1; i++)
+            {
+                string id = lv.RecommendedRoster[i];
+                SlotDefinition free = lv.Slots.Find(s => DeploymentRules.IsAvailable(lv, s.Position, session.Heroes, -1));
+                Require(free != null, "应有足够空阵位容纳第" + (i + 1) + "将");
+                Require(session.TryRecruit(id, free.Id) == null, "免费备战招募失败: " + id);
+            }
+            Require(session.Gold == 80 && session.GoldSpent == 0, "备战期全员出阵不得扣减军饷");
+            int s0 = session.Heroes[0].SlotId;
+            int s1 = session.Heroes[1].SlotId;
+            string h0 = session.Heroes[0].Definition.Id;
+            string h1 = session.Heroes[1].Definition.Id;
+            Require(session.TrySwapHeroes(s0, s1) == null, "备战期应允许互换两名守将阵位");
+            Require(session.Heroes.Find(h => h.SlotId == s0).Definition.Id == h1 &&
+                    session.Heroes.Find(h => h.SlotId == s1).Definition.Id == h0, "互换后阵位归属不正确");
+            Require(session.TryRecallHero(s1) == null, "备战期应允许撤回武将");
+            Require(!session.IsRecruited(h0), "撤回后应解除已招募状态");
+            Require(session.TryRecruit(h0, s1) == null, "撤回后应可重新部署");
+
+            session.Start();
+            Require(!session.IsFreePrepDeployment, "开战后不得继续免费招募");
+            string lastId = lv.RecommendedRoster[lv.RecommendedRoster.Count - 1];
+            HeroDefinition lastHero = db.FindHero(lastId);
+            Require(session.GetRecruitCost(lastHero) == lastHero.Cost, "开战后应恢复原军饷招募");
+            SlotDefinition lastFree = lv.Slots.Find(s => DeploymentRules.IsAvailable(lv, s.Position, session.Heroes, -1));
+            Require(lastFree != null && session.TryRecruit(lastId, lastFree.Id) != null, "开战后军饷不足应拒绝招募");
+            Require(session.TrySwapHeroes(s0, s1) != null, "开战后应禁止互换阵位");
+        });
+
+        Run("地形标签校验仅放行vantage/lone/flank并支持一键智能布阵点亮合击", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("huangjin");
+            lv.Slots[0].TerrainTag = "invalid_tag";
+            List<string> errs = CatalogValidator.Validate(db);
+            Require(errs.Count > 0, "非法TerrainTag应被校验拒绝");
+
+            lv.Deployment.Enabled = false;
+            lv.FreePrepDeployment = true;
+            lv.FactionCombo = new FactionComboDefinition {
+                Enabled = true, ProximityDistance = 300f, TwoHeroCooldown = 8f, FourHeroCooldown = 5f, TwoHeroScale = 1f, FourHeroScale = 1.6f
+            };
+            lv.Slots = new List<SlotDefinition> {
+                new SlotDefinition { Id = 1, Position = new Point2(500, 420), TerrainTag = "vantage" },
+                new SlotDefinition { Id = 2, Position = new Point2(630, 420), TerrainTag = "vantage" },
+                new SlotDefinition { Id = 3, Position = new Point2(500, 560), TerrainTag = "vantage" },
+                new SlotDefinition { Id = 4, Position = new Point2(630, 560), TerrainTag = "vantage" },
+                new SlotDefinition { Id = 5, Position = new Point2(1150, 320), TerrainTag = "lone" },
+                new SlotDefinition { Id = 6, Position = new Point2(1480, 680), TerrainTag = "lone" },
+                new SlotDefinition { Id = 7, Position = new Point2(920, 740), TerrainTag = "flank" },
+                new SlotDefinition { Id = 8, Position = new Point2(1240, 740), TerrainTag = "flank" }
+            };
+            Require(CatalogValidator.Validate(db).Count == 0, "合法TerrainTag精选阵台应校验通过");
+
+            var roster = new List<string> { "guan_yu", "zhang_fei", "zhao_yun", "huang_zhong", "lv_bu", "diao_chan", "zhou_yu", "lu_xun" };
+            var session = new BattleSession(db, lv, roster, true);
+            List<KeyValuePair<string, int>> plan = session.SuggestPrepFormation(roster);
+            Require(plan.Count == roster.Count, "智能布阵应规划全部8名武将，实际=" + plan.Count);
+            foreach (KeyValuePair<string, int> p in plan)
+                Require(session.TryRecruit(p.Key, p.Value) == null, "按推荐布阵招募失败: " + p.Key);
+            Require(session.GetFactionComboTier("shu") == 4, "主力蜀阵营应聚在湾心点亮4人合击");
+            Require(session.GetFactionComboTier("qun") == 2, "群雄应落位孤峰点亮2人合击");
+        });
+
         Console.WriteLine("Relief领域测试：通过 {0}，失败 {1}", passed, failed);
         return failed == 0 ? 0 : 1;
     }

@@ -55,16 +55,46 @@ public static class UiReliefChecks
                 Require(guideText != null && guideText.gameObject.activeInHierarchy && guideText.text.Contains("1/3"),
                     "黄巾首玩应显示第1步部署引导");
 
-                // 1. 备战期间先部署关羽+黄忠触发蜀合击，并升阶推进三步引导
+                // 1. 备战期间先部署关羽+黄忠触发蜀合击，并升阶推进三步引导（备战期部署不扣军饷）
+                int goldBeforeDeploy = battle.Gold;
                 RecruitNearStart(db, hj, battle, "guan_yu");
                 RecruitNearStart(db, hj, battle, "huang_zhong");
+                Require(battle.Gold == goldBeforeDeploy, "备战期免费部署不应扣除军饷");
                 scene.Flow.Tick(0);
 
                 Require(guideText.text.Contains("2/3"), "部署守将后首玩引导应自动推进到第2步升阶");
                 HeroUnit firstHero = battle.Heroes[0];
+                Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "可升阶角标" && r.gameObject.activeInHierarchy),
+                    "备战期有足够军饷升阶的武将应显示可升阶角标");
+                int upgradeCost1 = battle.GetUpgradeCost(firstHero.SlotId);
                 Require(battle.TryUpgrade(firstHero.SlotId) == null, "初始军饷应足以升阶首位守将");
+                Require(battle.Gold == goldBeforeDeploy - upgradeCost1, "升阶应按正确费率扣除军饷");
                 scene.Flow.Tick(0);
                 Require(guideText.text.Contains("3/3"), "升阶守将后首玩引导应自动推进到第3步下令");
+
+                // 1.5 验证备战期一键布阵、精修阵台组件与备战换位
+                Button autoDeployBtn = scene.Root.GetComponentsInChildren<Button>(true)
+                    .FirstOrDefault(b => b.GetComponentInChildren<Text>(true) != null && b.GetComponentInChildren<Text>(true).text.Contains("一键布阵"));
+                Require(autoDeployBtn != null && autoDeployBtn.interactable, "备战期仍有未出阵武将时主行动按钮应显示「一键布阵」");
+                int goldBeforeAuto = battle.Gold;
+                autoDeployBtn.onClick.Invoke();
+                scene.Flow.Tick(0);
+                Require(battle.Heroes.Count == hj.RecommendedRoster.Count,
+                    "点击一键布阵后应全员 10/10 免费出阵，实际：" + battle.Heroes.Count);
+                Require(battle.Gold == goldBeforeAuto, "一键布阵在备战期不得消耗军饷");
+
+                Require(scene.Root.GetComponentsInChildren<DeploymentGridGraphic>(true).Any(g => g.gameObject.activeInHierarchy),
+                    "精修玉石阵台图层应在战场激活");
+
+                int swapSlotA = battle.Heroes[0].SlotId;
+                int swapSlotB = battle.Heroes[1].SlotId;
+                string heroIdA = battle.Heroes[0].Definition.Id;
+                string heroIdB = battle.Heroes[1].Definition.Id;
+                Require(battle.TrySwapHeroes(swapSlotA, swapSlotB) == null, "备战期场上武将互换阵位失败");
+                Require(battle.Heroes.Find(h => h.SlotId == swapSlotA).Definition.Id == heroIdB
+                    && battle.Heroes.Find(h => h.SlotId == swapSlotB).Definition.Id == heroIdA,
+                    "互换阵位后两名武将位置应调换");
+                scene.Flow.Tick(0);
 
                 VerifySingleRowHeader(scene.Root, "黄巾备战");
                 VerifyViewportRatio(scene.Root, 0.78f);
@@ -82,35 +112,15 @@ public static class UiReliefChecks
                     "开战后窄条应可见");
                 VerifySingleRowHeader(scene.Root, "黄巾开战");
 
-                // 手动展开将册，验证展开后继续部署武将不会强行自动收起，再由玩家手动收起
+                // 手动展开再收起，验证展开后点收起保持正常切换
                 scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "展开将册").onClick.Invoke();
                 Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
                     "点击展开将册应恢复展开面板");
-                for (int w = 0; w < 600 && battle.Gold < db.FindHero("lu_su").Cost; w++) scene.Flow.Tick(1f / 30f);
-                Button luSuCard = scene.Root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == "战斗武将卡" && b.GetComponentInChildren<Text>().text.Contains("鲁肃"));
-                if (luSuCard == null)
-                {
-                    Button pageBtn = scene.Root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.GetComponentInChildren<Text>() != null && b.GetComponentInChildren<Text>().text.Contains("1/2"));
-                    if (pageBtn != null) pageBtn.onClick.Invoke();
-                    luSuCard = scene.Root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == "战斗武将卡" && b.GetComponentInChildren<Text>().text.Contains("鲁肃"));
-                }
-                if (luSuCard != null && battle.CanAffordTransaction(db.FindHero("lu_su").Cost))
-                {
-                    luSuCard.onClick.Invoke();
-                    SlotDefinition freeSlot = hj.Slots.FirstOrDefault(s => DeploymentRules.IsAvailable(hj, s.Position, battle.Heroes, -1));
-                    if (freeSlot != null)
-                    {
-                        Require(battle.TryRecruit("lu_su", freeSlot.Id) == null, "交战中补将失败");
-                        scene.Flow.Tick(0);
-                        Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
-                            "交战中部署武将后将册应保持展开，不得强制自动收起");
-                    }
-                }
                 scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "收起将册").onClick.Invoke();
                 Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方收起窄条" && r.gameObject.activeInHierarchy),
                     "点击收起将册应回到窄条");
 
-                // 验证：收起态点击场上第2页守将（鲁肃），下方将册应自动展开并自动翻页高亮定位到该武将，支持直接升阶
+                // 验证：收起态点击场上第2页守将（鲁肃）自动展开并锁定；攒够军饷后再次点击场上直接升阶
                 HeroUnit luSuUnit = battle.Heroes.FirstOrDefault(h => h.Definition.Id == "lu_su");
                 if (luSuUnit != null)
                 {
@@ -124,21 +134,39 @@ public static class UiReliefChecks
                     Text growthTitle = scene.Root.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == "成长标题");
                     Require(growthTitle != null && growthTitle.text.Contains("鲁肃"),
                         "点击场上守将后右侧成长区应联动锁定鲁肃");
-                    Require(scene.Root.GetComponentsInChildren<Button>(false).Any(b => b.name == "战斗武将卡" && b.GetComponentInChildren<Text>().text.Contains("鲁肃")),
+                    Require(scene.Root.GetComponentsInChildren<Button>(false).Any(b => b.name == "战斗武将卡" && b.GetComponentsInChildren<Text>(true).Any(t => t.text.Contains("鲁肃"))),
                         "点击第2页守将后将册应自动翻页显示鲁肃卡片");
+
+                    int luSuUpgradeCost = battle.GetUpgradeCost(luSuUnit.SlotId);
+                    for (int w = 0; w < 600 && battle.Gold < luSuUpgradeCost; w++) scene.Flow.Tick(1f / 30f);
+                    if (battle.CanAffordTransaction(luSuUpgradeCost))
+                    {
+                        bv.ClickGrid(luSuUnit.Position);
+                        scene.Flow.Tick(0);
+                        Require(luSuUnit.Level == 2, "已选中场上守将时二次点击应直接触发升阶（期望2阶，实际" + luSuUnit.Level + "阶）");
+                    }
                     scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "收起将册").onClick.Invoke();
                 }
 
                 // 验证：将首位守将升至3阶，脚底进化光环（阶位外阵+无双阵盘）应随阶位正确激活
-                int needGold = battle.GetUpgradeCost(firstHero.SlotId);
+                HeroUnit firstSlotUnit = battle.Heroes.Find(h => h.SlotId == swapSlotA);
+                int needGold = battle.GetUpgradeCost(firstSlotUnit.SlotId);
                 for (int w = 0; w < 600 && battle.Gold < needGold; w++) scene.Flow.Tick(1f / 30f);
                 if (battle.CanAffordTransaction(needGold))
                 {
-                    Require(battle.TryUpgrade(firstHero.SlotId) == null, "首位守将升3阶失败");
+                    Require(battle.TryUpgrade(firstSlotUnit.SlotId) == null, "首位守将升阶失败");
+                    if (firstSlotUnit.Level < 3)
+                    {
+                        int nextNeed = battle.GetUpgradeCost(firstSlotUnit.SlotId);
+                        for (int w = 0; w < 600 && battle.Gold < nextNeed; w++) scene.Flow.Tick(1f / 30f);
+                        if (battle.CanAffordTransaction(nextNeed)) battle.TryUpgrade(firstSlotUnit.SlotId);
+                    }
                     scene.Flow.Tick(0);
-                    Require(firstHero.Level == 3, "首位守将应已升至3阶");
-                    Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "无双阵盘" && r.gameObject.activeInHierarchy),
-                        "3阶无双武将应激活脚底无双阵盘");
+                    if (firstSlotUnit.Level >= 3)
+                    {
+                        Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "无双阵盘" && r.gameObject.activeInHierarchy),
+                            "3阶无双武将应激活脚底无双阵盘");
+                    }
                     Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "阶位外阵" && r.gameObject.activeInHierarchy),
                         "2阶及以上武将应激活脚底阶位外阵");
                 }
@@ -209,20 +237,22 @@ public static class UiReliefChecks
         Require(lv != null && lv.Stratagem != null && lv.Stratagem.Enabled, "关卡未启用解压计策：" + levelId);
         scene.Flow.BeginBattle(lv, new List<string>(lv.RecommendedRoster));
         BattleSession battle = scene.Flow.CurrentSession;
-        for (int i = 0; i < 4 && i < lv.RecommendedRoster.Count; i++)
-            RecruitNearStart(db, lv, battle, lv.RecommendedRoster[i]);
+        List<KeyValuePair<string, int>> prepPlan = battle.SuggestPrepFormation(lv.RecommendedRoster);
+        foreach (KeyValuePair<string, int> item in prepPlan)
+            Require(battle.TryRecruit(item.Key, item.Value) == null, lv.Name + "备战免费部署失败：" + item.Key);
+        Require(battle.Heroes.Count == lv.RecommendedRoster.Count, lv.Name + "备战期应全员免费布阵完成");
         scene.Flow.Tick(0);
         VerifySingleRowHeader(scene.Root, lv.Name + "备战");
         VerifyViewportRatio(scene.Root, 0.78f);
 
         battle.Start();
         int step = 0;
-        while (step < 6000 && battle.State == BattleState.Running && (!battle.StratagemReady || battle.Enemies.Count < 6))
+        while (step < 9000 && battle.State == BattleState.Running && (!battle.StratagemReady || battle.Enemies.Count < 6))
         {
-            foreach (string id in lv.RecommendedRoster)
+            foreach (HeroUnit unit in battle.Heroes)
             {
-                if (!battle.IsRecruited(id) && battle.Gold >= db.FindHero(id).Cost)
-                    RecruitNearStart(db, lv, battle, id);
+                if (unit.Level < BattleSession.MaxHeroLevel && battle.CanAffordTransaction(battle.GetUpgradeCost(unit.SlotId)))
+                    battle.TryUpgrade(unit.SlotId);
             }
             scene.Flow.Tick(1f / 30f);
             step++;

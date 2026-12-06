@@ -68,6 +68,8 @@ namespace YanyiSandpan.Domain
     {
         public int Id;
         public Point2 Position;
+        // 地形标签：vantage（湾心聚阵）、lone（孤峰瞭望）、flank（关隘侧翼），旧版为空。
+        public string TerrainTag;
     }
 
     [Serializable]
@@ -170,6 +172,8 @@ namespace YanyiSandpan.Domain
         public StratagemDefinition Stratagem;
         // 启用后取消百分比军势增伤，改为自动联合出手“阵营合击”。
         public FactionComboDefinition FactionCombo;
+        // 启用后备战期可 0 费将全部所选武将出阵，战中军饷专注升阶。
+        public bool FreePrepDeployment;
         public string Name;
         public string Subtitle;
         public string Story;

@@ -154,24 +154,38 @@ internal static class ReliefMetricsTests
 
         for (int step = 0; step < 8000 && (battle.State == BattleState.Preparation || battle.State == BattleState.Running); step++)
         {
-            foreach (string id in roster)
+            if (battle.State == BattleState.Preparation && level.FreePrepDeployment)
             {
-                HeroDefinition hero = db.FindHero(id);
-                if (battle.IsRecruited(id) || battle.Gold < hero.Cost) continue;
-                int best = -1;
-                double bestScore = -1;
-                double[] defended = level.Routes.Select(r => battle.Heroes.Sum(h => Coverage(r, h.Position, BattleSession.GetMaximumRange(h.Definition, h.Level)) * 0.6)).ToArray();
-                for (int i = 0; i < level.Slots.Count; i++)
+                List<KeyValuePair<string, int>> plan = battle.SuggestPrepFormation(roster);
+                foreach (KeyValuePair<string, int> item in plan)
                 {
-                    SlotDefinition slot = level.Slots[i];
-                    if (!DeploymentRules.IsAvailable(level, slot.Position, battle.Heroes, -1)) continue;
-                    double score = 0;
-                    for (int r = 0; r < defended.Length; r++) score += scores[id][i][r] / (0.18 + defended[r]);
-                    if (hero.Skill == "assist" || hero.Skill == "buff")
-                        score *= 1 + battle.Heroes.Count(h => Point2.Distance(h.Position, slot.Position) < hero.Range) * 0.3;
-                    if (score > bestScore) { bestScore = score; best = i; }
+                    HeroDefinition hDef = db.FindHero(item.Key);
+                    int recruitCost = battle.GetRecruitCost(hDef);
+                    if (battle.TryRecruit(item.Key, item.Value) == null) spent += recruitCost;
                 }
-                if (best >= 0 && battle.TryRecruit(id, level.Slots[best].Id) == null) spent += hero.Cost;
+            }
+            else
+            {
+                foreach (string id in roster)
+                {
+                    HeroDefinition hero = db.FindHero(id);
+                    int recruitCost = battle.GetRecruitCost(hero);
+                    if (battle.IsRecruited(id) || battle.Gold < recruitCost) continue;
+                    int best = -1;
+                    double bestScore = -1;
+                    double[] defended = level.Routes.Select(r => battle.Heroes.Sum(h => Coverage(r, h.Position, BattleSession.GetMaximumRange(h.Definition, h.Level)) * 0.6)).ToArray();
+                    for (int i = 0; i < level.Slots.Count; i++)
+                    {
+                        SlotDefinition slot = level.Slots[i];
+                        if (!DeploymentRules.IsAvailable(level, slot.Position, battle.Heroes, -1)) continue;
+                        double score = 0;
+                        for (int r = 0; r < defended.Length; r++) score += scores[id][i][r] / (0.18 + defended[r]);
+                        if (hero.Skill == "assist" || hero.Skill == "buff")
+                            score *= 1 + battle.Heroes.Count(h => Point2.Distance(h.Position, slot.Position) < hero.Range) * 0.3;
+                        if (score > bestScore) { bestScore = score; best = i; }
+                    }
+                    if (best >= 0 && battle.TryRecruit(id, level.Slots[best].Id) == null) spent += recruitCost;
+                }
             }
 
             if (battle.Heroes.Count == roster.Count)

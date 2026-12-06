@@ -26,6 +26,7 @@ namespace YanyiSandpan.Presentation
         private readonly Text levelText;
         private readonly Image levelBadgeBg;
         private readonly Outline levelBadgeBorder;
+        private readonly Text upgradeArrow;
         private readonly Text status;
         private readonly bool enemy;
         private readonly CanvasGroup visibility;
@@ -115,6 +116,13 @@ namespace YanyiSandpan.Presentation
             levelBadgeBorder = levelBadgeBg.GetComponent<Outline>();
             levelText = ui.Label(levelBadgeBg.transform, "", 0, 0, 28, 30, 18, BattlePalette.Silk, TextAnchor.MiddleCenter);
             levelBadgeBg.gameObject.SetActive(false);
+            if (!enemy)
+            {
+                upgradeArrow = ui.Label(nameParent, "▲", 18, -2, 28, 28, 20, UiFactory.Gold, TextAnchor.MiddleCenter);
+                upgradeArrow.gameObject.name = "可升阶角标";
+                upgradeArrow.raycastTarget = false;
+                upgradeArrow.gameObject.SetActive(false);
+            }
             status = ui.Label(Root, "", -48, -130, 96, 30, 23, UiFactory.Gold, TextAnchor.MiddleCenter);
             enemyMarker.rectTransform.SetAsLastSibling();
         }
@@ -225,6 +233,10 @@ namespace YanyiSandpan.Presentation
         public RectTransform RankRect { get { return (RectTransform)levelText.transform.parent; } }
         public RectTransform BodyRect { get { return body.rectTransform; } }
         public void SetRankVisible(bool visible) { RankRect.gameObject.SetActive(!enemy && visible && displayedLevel > 0 && !IsRetiring); }
+        public void SetUpgradeAvailable(bool available)
+        {
+            if (upgradeArrow != null) upgradeArrow.gameObject.SetActive(!enemy && available && !IsRetiring);
+        }
         public void Charge(float time, float until) { chargeAt = time; chargeUntil = until; }
         public void Cast(float time, string skill, Point2 target)
         {
@@ -411,6 +423,8 @@ namespace YanyiSandpan.Presentation
                 tierInnerGlow.rectTransform.localScale = new Vector3(pulse, pulse, 1f);
             if (tierEmblemRoot != null && tierEmblem != null && tierEmblemRoot.gameObject.activeSelf)
                 tierEmblem.rectTransform.localRotation = Quaternion.Euler(0, 0, time * 42f);
+            if (upgradeArrow != null && upgradeArrow.gameObject.activeSelf)
+                UiFactory.Move(upgradeArrow.rectTransform, 18f, -4f - Mathf.Abs(Mathf.Sin(time * 4.2f)) * 5f);
         }
 
         public void Hide()
@@ -418,6 +432,7 @@ namespace YanyiSandpan.Presentation
             chargeAt = chargeUntil = -10;
             status.text = "";
             ApplyTierVisuals(0);
+            if (upgradeArrow != null) upgradeArrow.gameObject.SetActive(false);
             Root.gameObject.SetActive(false);
             if (labelGroup != null) labelGroup.gameObject.SetActive(false);
         }
