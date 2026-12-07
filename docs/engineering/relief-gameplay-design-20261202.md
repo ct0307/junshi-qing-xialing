@@ -228,8 +228,7 @@
 - **筹备期免费全员上阵与一键布阵（`FreePrepDeployment = true`）**：备战阶段全部所选武将（10/10）`0` 军饷出阵，支持一键智能推荐站位（`"一键布阵（余 N 将）"`）、备战互换/撤回（同步兼容 `RaceRecordCodec` `"recall"` 动作），开战后所有军饷专注 1→2→3 阶养成；同步实装脚底金标 `"可升阶角标"` 与开战后再次轻点选中武将直接升阶。
 
 ### 12.2 地图素材状态
-- **AI 绘卷底图（1920×1080）**：`MapsRelief/huangjin.png` 与新生成的 `MapsRelief/hulao.png`。
-- **2× 超采样程序水彩过渡底图（1920×1080）**：因图像生成配额限制，`MapsRelief/guandu.png`、`MapsRelief/chibi.png`（含长江中洲连舟木筏）与 `MapsRelief/finale.png` 当前采用严格对齐新弯道与 20 阵台的 2× 超采样程序水彩底图；对应 AI 线稿构图已归档在 `.planning/relief-gameplay-20261202/map-guides/guide_{hulao,guandu,chibi,finale}.png`，配额恢复后可 1:1 替换，无需改动路径与槽位数据。
+- **五关全量 AI 绘卷底图（1920×1080）**：`MapsRelief/huangjin.png`、`MapsRelief/hulao.png`、`MapsRelief/guandu.png`、`MapsRelief/chibi.png`（含江心 4 连木筏铁索与两岸长弯道）与 `MapsRelief/finale.png`（三路汇合与金顶皇城关楼）已全部替换完成，路线中心线与每关 20 处阵台经叠加核验全部精准贴合。对应构图线稿留档于 `.planning/relief-gameplay-20261202/map-guides/guide_{hulao,guandu,chibi,finale}.png`。
 
 ### 12.3 实测指标与交付验收
 - **五关 15 局平衡指标（`Run-ReliefMetrics.ps1`，全 `账本=True`）**：
@@ -237,4 +236,4 @@
   - `2×` 五关全 `Victory`、`城防=30`、零漏兵。
   - `3×` 虎牢/官渡/终局 `Victory`（满城防 30），黄巾 `Victory`（城防 14、漏 4），赤壁 `Victory`（城防 15、漏 5）。
 - **自动化回归与交叉审查**：`tools/build_relief_content.py --verify-only`、`tools/test_relief_content.py`、6 套 C# 全量回归（`Run-ReliefDomainTests.ps1` 14/14、`Run-Tests.ps1`、`Run-FactionTests.ps1` 22/22、`Run-RaceTests.ps1` 16+23 项与 118 项纪录检查、`Run-MapDeploymentTests.ps1` 2614 项、`Run-FeedbackTests.ps1` 7/7）、`Build-Game.ps1 -Target Relief` 五关 UI 自动化与截图人工查验、以及 `codex exec review --uncommitted` 3 项发现（版本隔离 `relief-20261203-v1`、`recall` 动作编解码、`BattleView` 非免费模式提示分流）全部修复并复测通过。
-- **双端交付产物**：Windows 试玩包 `UnityGame/Builds/Relief-20261202/Windows/YanyiSandpan.exe`（`448,781,263` 字节）与 Android APK `UnityGame/Builds/Relief-20261202/Android/YanyiSandpan.apk`（`832,988,127` 字节，`apksigner verify` V2 验签通过）；真机触控、帧率与跨进程存档待实机手测。
+- **双端交付产物**：Windows 试玩包 `UnityGame/Builds/Relief-20261202/Windows/YanyiSandpan.exe`（BuildReport 总大小 `448,781,263` 字节）与 Android APK `UnityGame/Builds/Relief-20261202/Android/YanyiSandpan.apk`（APK 实际大小 `120,260,614` 字节 / BuildReport `843,617,343` 字节，`apksigner verify` V2 验签通过）；真机触控、帧率与跨进程存档待实机手测。
