@@ -1856,6 +1856,70 @@
             "Y": 540
           },
           "TerrainTag": "flank"
+        },
+        {
+          "Id": 21,
+          "Position": {
+            "X": 950,
+            "Y": 390
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 22,
+          "Position": {
+            "X": 950,
+            "Y": 690
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 23,
+          "Position": {
+            "X": 950,
+            "Y": 225
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 24,
+          "Position": {
+            "X": 950,
+            "Y": 855
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 25,
+          "Position": {
+            "X": 350,
+            "Y": 405
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 26,
+          "Position": {
+            "X": 215,
+            "Y": 375
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 27,
+          "Position": {
+            "X": 1700,
+            "Y": 855
+          },
+          "TerrainTag": "flank"
+        },
+        {
+          "Id": 28,
+          "Position": {
+            "X": 1700,
+            "Y": 225
+          },
+          "TerrainTag": "flank"
         }
       ],
       "Waves": [
@@ -1869,8 +1933,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 0.0,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.12
+              "HealthScale": 1.241,
+              "SpeedScale": 1.229
             },
             {
               "EnemyId": "cavalry",
@@ -1878,8 +1942,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 3.9,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.12
+              "HealthScale": 1.241,
+              "SpeedScale": 1.229
             },
             {
               "EnemyId": "infantry",
@@ -1887,8 +1951,8 @@
               "Count": 7,
               "Interval": 0.22,
               "Delay": 3.0,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.12
+              "HealthScale": 1.241,
+              "SpeedScale": 1.229
             },
             {
               "EnemyId": "infantry",
@@ -1896,8 +1960,8 @@
               "Count": 7,
               "Interval": 0.22,
               "Delay": 7.12,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.12
+              "HealthScale": 1.241,
+              "SpeedScale": 1.229
             }
           ]
         },
@@ -1911,8 +1975,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 0.0,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.12
+              "HealthScale": 1.333,
+              "SpeedScale": 1.24
             },
             {
               "EnemyId": "cavalry",
@@ -1920,8 +1984,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 3.9,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.12
+              "HealthScale": 1.333,
+              "SpeedScale": 1.24
             },
             {
               "EnemyId": "cavalry",
@@ -1929,8 +1993,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 3.2,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.12
+              "HealthScale": 1.333,
+              "SpeedScale": 1.24
             },
             {
               "EnemyId": "cavalry",
@@ -1938,8 +2002,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 7.1,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.12
+              "HealthScale": 1.333,
+              "SpeedScale": 1.24
             },
             {
               "EnemyId": "archer",
@@ -1947,8 +2011,8 @@
               "Count": 5,
               "Interval": 0.22,
               "Delay": 7.0,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.12
+              "HealthScale": 1.333,
+              "SpeedScale": 1.24
             },
             {
               "EnemyId": "archer",
@@ -1956,8 +2020,8 @@
               "Count": 5,
               "Interval": 0.22,
               "Delay": 10.68,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.12
+              "HealthScale": 1.333,
+              "SpeedScale": 1.24
             }
           ]
         },
@@ -1971,8 +2035,8 @@
               "Count": 3,
               "Interval": 0.24,
               "Delay": 0.0,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.12
+              "HealthScale": 1.883,
+              "SpeedScale": 1.252
             },
             {
               "EnemyId": "shield",
@@ -1980,8 +2044,8 @@
               "Count": 3,
               "Interval": 0.24,
               "Delay": 3.48,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.12
+              "HealthScale": 1.883,
+              "SpeedScale": 1.252
             },
             {
               "EnemyId": "cavalry",
@@ -1989,8 +2053,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 2.0,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.12
+              "HealthScale": 1.429,
+              "SpeedScale": 1.252
             },
             {
               "EnemyId": "cavalry",
@@ -1998,8 +2062,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 5.8,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.12
+              "HealthScale": 1.429,
+              "SpeedScale": 1.252
             },
             {
               "EnemyId": "cavalry",
@@ -2007,8 +2071,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 9.6,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.12
+              "HealthScale": 1.429,
+              "SpeedScale": 1.252
             },
             {
               "EnemyId": "infantry",
@@ -2016,8 +2080,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 5.4,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.12
+              "HealthScale": 1.429,
+              "SpeedScale": 1.252
             },
             {
               "EnemyId": "infantry",
@@ -2025,8 +2089,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 9.4,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.12
+              "HealthScale": 1.429,
+              "SpeedScale": 1.252
             },
             {
               "EnemyId": "infantry",
@@ -2034,8 +2098,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 13.4,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.12
+              "HealthScale": 1.429,
+              "SpeedScale": 1.252
             }
           ]
         },
@@ -2049,8 +2113,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.12
+              "HealthScale": 1.528,
+              "SpeedScale": 1.263
             },
             {
               "EnemyId": "cavalry",
@@ -2058,8 +2122,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 4.0,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.12
+              "HealthScale": 1.528,
+              "SpeedScale": 1.263
             },
             {
               "EnemyId": "cavalry",
@@ -2067,8 +2131,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 8.0,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.12
+              "HealthScale": 1.528,
+              "SpeedScale": 1.263
             },
             {
               "EnemyId": "cavalry",
@@ -2076,8 +2140,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 4.2,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.12
+              "HealthScale": 1.528,
+              "SpeedScale": 1.263
             },
             {
               "EnemyId": "cavalry",
@@ -2085,8 +2149,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 8.2,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.12
+              "HealthScale": 1.528,
+              "SpeedScale": 1.263
             },
             {
               "EnemyId": "archer",
@@ -2094,8 +2158,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 8.6,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.12
+              "HealthScale": 1.5,
+              "SpeedScale": 1.263
             },
             {
               "EnemyId": "archer",
@@ -2103,8 +2167,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 12.5,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.12
+              "HealthScale": 1.5,
+              "SpeedScale": 1.263
             }
           ]
         },
@@ -2118,8 +2182,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.14
+              "HealthScale": 1.616,
+              "SpeedScale": 1.297
             },
             {
               "EnemyId": "cavalry",
@@ -2127,8 +2191,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 4.0,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.14
+              "HealthScale": 1.616,
+              "SpeedScale": 1.297
             },
             {
               "EnemyId": "cavalry",
@@ -2136,8 +2200,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 8.0,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.14
+              "HealthScale": 1.616,
+              "SpeedScale": 1.297
             },
             {
               "EnemyId": "cavalry",
@@ -2145,8 +2209,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 4.2,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.14
+              "HealthScale": 1.616,
+              "SpeedScale": 1.297
             },
             {
               "EnemyId": "cavalry",
@@ -2154,8 +2218,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 8.0,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.14
+              "HealthScale": 1.616,
+              "SpeedScale": 1.297
             },
             {
               "EnemyId": "cavalry",
@@ -2163,8 +2227,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 11.8,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.14
+              "HealthScale": 1.616,
+              "SpeedScale": 1.297
             },
             {
               "EnemyId": "shield",
@@ -2172,8 +2236,8 @@
               "Count": 3,
               "Interval": 0.24,
               "Delay": 8.2,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.12
+              "HealthScale": 2.13,
+              "SpeedScale": 1.274
             },
             {
               "EnemyId": "shield",
@@ -2181,8 +2245,8 @@
               "Count": 3,
               "Interval": 0.24,
               "Delay": 11.68,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.12
+              "HealthScale": 2.13,
+              "SpeedScale": 1.274
             },
             {
               "EnemyId": "boss_zhang_liao",
@@ -2190,8 +2254,8 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 10.2,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.08
+              "HealthScale": 2.235,
+              "SpeedScale": 1.228
             }
           ]
         },
@@ -2205,8 +2269,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 0.0,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.12
+              "HealthScale": 2.318,
+              "SpeedScale": 1.285
             },
             {
               "EnemyId": "elite",
@@ -2214,8 +2278,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 4.05,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.12
+              "HealthScale": 2.318,
+              "SpeedScale": 1.285
             },
             {
               "EnemyId": "cavalry",
@@ -2223,8 +2287,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 2.4,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.14
+              "HealthScale": 1.706,
+              "SpeedScale": 1.308
             },
             {
               "EnemyId": "cavalry",
@@ -2232,8 +2296,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 6.4,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.14
+              "HealthScale": 1.706,
+              "SpeedScale": 1.308
             },
             {
               "EnemyId": "cavalry",
@@ -2241,8 +2305,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 10.4,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.14
+              "HealthScale": 1.706,
+              "SpeedScale": 1.308
             },
             {
               "EnemyId": "infantry",
@@ -2250,8 +2314,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 6.4,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.14
+              "HealthScale": 1.706,
+              "SpeedScale": 1.308
             },
             {
               "EnemyId": "infantry",
@@ -2259,8 +2323,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 10.4,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.14
+              "HealthScale": 1.706,
+              "SpeedScale": 1.308
             },
             {
               "EnemyId": "infantry",
@@ -2268,8 +2332,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 14.4,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.14
+              "HealthScale": 1.706,
+              "SpeedScale": 1.308
             }
           ]
         },
@@ -2283,8 +2347,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 0.0,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.24
+              "HealthScale": 1.695,
+              "SpeedScale": 1.435
             },
             {
               "EnemyId": "cavalry",
@@ -2292,8 +2356,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 4.23,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.24
+              "HealthScale": 1.695,
+              "SpeedScale": 1.435
             },
             {
               "EnemyId": "cavalry",
@@ -2301,8 +2365,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 8.46,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.24
+              "HealthScale": 1.695,
+              "SpeedScale": 1.435
             },
             {
               "EnemyId": "cavalry",
@@ -2310,8 +2374,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 6.4,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.24
+              "HealthScale": 1.695,
+              "SpeedScale": 1.435
             },
             {
               "EnemyId": "cavalry",
@@ -2319,8 +2383,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 10.44,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.24
+              "HealthScale": 1.695,
+              "SpeedScale": 1.435
             },
             {
               "EnemyId": "cavalry",
@@ -2328,8 +2392,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 14.48,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.24
+              "HealthScale": 1.695,
+              "SpeedScale": 1.435
             },
             {
               "EnemyId": "archer",
@@ -2337,8 +2401,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 11.8,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.24
+              "HealthScale": 1.666,
+              "SpeedScale": 1.435
             },
             {
               "EnemyId": "archer",
@@ -2346,8 +2410,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 15.8,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.24
+              "HealthScale": 1.666,
+              "SpeedScale": 1.435
             }
           ]
         },
@@ -2361,8 +2425,8 @@
               "Count": 3,
               "Interval": 0.24,
               "Delay": 0.0,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.22
+              "HealthScale": 2.297,
+              "SpeedScale": 1.424
             },
             {
               "EnemyId": "shield",
@@ -2370,8 +2434,8 @@
               "Count": 3,
               "Interval": 0.24,
               "Delay": 3.48,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.22
+              "HealthScale": 2.297,
+              "SpeedScale": 1.424
             },
             {
               "EnemyId": "cavalry",
@@ -2379,8 +2443,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 2.6,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.26
+              "HealthScale": 1.742,
+              "SpeedScale": 1.471
             },
             {
               "EnemyId": "cavalry",
@@ -2388,8 +2452,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 6.64,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.26
+              "HealthScale": 1.742,
+              "SpeedScale": 1.471
             },
             {
               "EnemyId": "cavalry",
@@ -2397,8 +2461,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 10.68,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.26
+              "HealthScale": 1.742,
+              "SpeedScale": 1.471
             },
             {
               "EnemyId": "elite",
@@ -2406,8 +2470,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 7.2,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.22
+              "HealthScale": 2.429,
+              "SpeedScale": 1.424
             },
             {
               "EnemyId": "elite",
@@ -2415,8 +2479,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 11.25,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.22
+              "HealthScale": 2.429,
+              "SpeedScale": 1.424
             },
             {
               "EnemyId": "infantry",
@@ -2424,8 +2488,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 11.4,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.26
+              "HealthScale": 1.742,
+              "SpeedScale": 1.471
             },
             {
               "EnemyId": "infantry",
@@ -2433,8 +2497,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 15.7,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.26
+              "HealthScale": 1.742,
+              "SpeedScale": 1.471
             }
           ]
         },
@@ -2448,8 +2512,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.28
+              "HealthScale": 1.805,
+              "SpeedScale": 1.507
             },
             {
               "EnemyId": "cavalry",
@@ -2457,8 +2521,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 4.16,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.28
+              "HealthScale": 1.805,
+              "SpeedScale": 1.507
             },
             {
               "EnemyId": "cavalry",
@@ -2466,8 +2530,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 8.32,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.28
+              "HealthScale": 1.805,
+              "SpeedScale": 1.507
             },
             {
               "EnemyId": "cavalry",
@@ -2475,8 +2539,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 6.8,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.28
+              "HealthScale": 1.805,
+              "SpeedScale": 1.507
             },
             {
               "EnemyId": "cavalry",
@@ -2484,8 +2548,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 10.96,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.28
+              "HealthScale": 1.805,
+              "SpeedScale": 1.507
             },
             {
               "EnemyId": "cavalry",
@@ -2493,8 +2557,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 15.12,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.28
+              "HealthScale": 1.805,
+              "SpeedScale": 1.507
             },
             {
               "EnemyId": "archer",
@@ -2502,8 +2566,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 12.6,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.28
+              "HealthScale": 1.789,
+              "SpeedScale": 1.507
             },
             {
               "EnemyId": "archer",
@@ -2511,8 +2575,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 16.7,
-              "HealthScale": 1.14,
-              "SpeedScale": 1.28
+              "HealthScale": 1.789,
+              "SpeedScale": 1.507
             }
           ]
         },
@@ -2526,8 +2590,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.9,
+              "SpeedScale": 1.52
             },
             {
               "EnemyId": "cavalry",
@@ -2535,8 +2599,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 4.16,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.9,
+              "SpeedScale": 1.52
             },
             {
               "EnemyId": "cavalry",
@@ -2544,8 +2608,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 8.32,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.9,
+              "SpeedScale": 1.52
             },
             {
               "EnemyId": "cavalry",
@@ -2553,8 +2617,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 6.8,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.9,
+              "SpeedScale": 1.52
             },
             {
               "EnemyId": "cavalry",
@@ -2562,8 +2626,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 10.96,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.9,
+              "SpeedScale": 1.52
             },
             {
               "EnemyId": "cavalry",
@@ -2571,8 +2635,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 15.12,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.9,
+              "SpeedScale": 1.52
             },
             {
               "EnemyId": "elite",
@@ -2580,8 +2644,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 11.4,
-              "HealthScale": 1.16,
-              "SpeedScale": 1.24
+              "HealthScale": 2.604,
+              "SpeedScale": 1.472
             },
             {
               "EnemyId": "boss_lv_bu",
@@ -2589,13 +2653,13 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 14.2,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.18
+              "HealthScale": 2.562,
+              "SpeedScale": 1.401
             }
           ]
         }
       ],
-      "CombatRuleVersion": "relief-20261203-v1",
+      "CombatRuleVersion": "relief-20261207-v1",
       "Deployment": {
         "Enabled": false,
         "Minimum": {
@@ -3991,6 +4055,70 @@
             "Y": 805
           },
           "TerrainTag": "flank"
+        },
+        {
+          "Id": 21,
+          "Position": {
+            "X": 1535,
+            "Y": 390
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 22,
+          "Position": {
+            "X": 320,
+            "Y": 585
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 23,
+          "Position": {
+            "X": 320,
+            "Y": 765
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 24,
+          "Position": {
+            "X": 590,
+            "Y": 810
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 25,
+          "Position": {
+            "X": 1250,
+            "Y": 795
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 26,
+          "Position": {
+            "X": 470,
+            "Y": 780
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 27,
+          "Position": {
+            "X": 1430,
+            "Y": 345
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 28,
+          "Position": {
+            "X": 1130,
+            "Y": 810
+          },
+          "TerrainTag": "vantage"
         }
       ],
       "Waves": [
@@ -4004,8 +4132,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.18
+              "HealthScale": 1.166,
+              "SpeedScale": 1.26
             },
             {
               "EnemyId": "infantry",
@@ -4013,8 +4141,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 3.8,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.18
+              "HealthScale": 1.166,
+              "SpeedScale": 1.26
             },
             {
               "EnemyId": "infantry",
@@ -4022,8 +4150,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 7.6,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.18
+              "HealthScale": 1.166,
+              "SpeedScale": 1.26
             }
           ]
         },
@@ -4037,8 +4165,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 1.05,
-              "SpeedScale": 1.22
+              "HealthScale": 1.264,
+              "SpeedScale": 1.315
             },
             {
               "EnemyId": "infantry",
@@ -4046,8 +4174,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 3.8,
-              "HealthScale": 1.05,
-              "SpeedScale": 1.22
+              "HealthScale": 1.264,
+              "SpeedScale": 1.315
             },
             {
               "EnemyId": "infantry",
@@ -4055,8 +4183,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 7.6,
-              "HealthScale": 1.05,
-              "SpeedScale": 1.22
+              "HealthScale": 1.264,
+              "SpeedScale": 1.315
             },
             {
               "EnemyId": "archer",
@@ -4064,8 +4192,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 2.8,
-              "HealthScale": 1.05,
-              "SpeedScale": 1.22
+              "HealthScale": 1.264,
+              "SpeedScale": 1.315
             },
             {
               "EnemyId": "archer",
@@ -4073,8 +4201,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 6.4,
-              "HealthScale": 1.05,
-              "SpeedScale": 1.22
+              "HealthScale": 1.264,
+              "SpeedScale": 1.315
             }
           ]
         },
@@ -4088,8 +4216,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 0.0,
-              "HealthScale": 1.25,
-              "SpeedScale": 1.24
+              "HealthScale": 1.979,
+              "SpeedScale": 1.349
             },
             {
               "EnemyId": "shield",
@@ -4097,8 +4225,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 3.24,
-              "HealthScale": 1.25,
-              "SpeedScale": 1.24
+              "HealthScale": 1.979,
+              "SpeedScale": 1.349
             },
             {
               "EnemyId": "shield",
@@ -4106,8 +4234,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 6.48,
-              "HealthScale": 1.25,
-              "SpeedScale": 1.24
+              "HealthScale": 1.979,
+              "SpeedScale": 1.349
             },
             {
               "EnemyId": "infantry",
@@ -4115,8 +4243,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 1.6,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.24
+              "HealthScale": 1.367,
+              "SpeedScale": 1.349
             },
             {
               "EnemyId": "infantry",
@@ -4124,8 +4252,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 5.24,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.24
+              "HealthScale": 1.367,
+              "SpeedScale": 1.349
             },
             {
               "EnemyId": "infantry",
@@ -4133,8 +4261,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 8.88,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.24
+              "HealthScale": 1.367,
+              "SpeedScale": 1.349
             }
           ]
         },
@@ -4148,8 +4276,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 0.0,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.32
+              "HealthScale": 1.538,
+              "SpeedScale": 1.448
             },
             {
               "EnemyId": "cavalry",
@@ -4157,8 +4285,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 3.65,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.32
+              "HealthScale": 1.538,
+              "SpeedScale": 1.448
             },
             {
               "EnemyId": "cavalry",
@@ -4166,8 +4294,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 7.3,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.32
+              "HealthScale": 1.538,
+              "SpeedScale": 1.448
             },
             {
               "EnemyId": "infantry",
@@ -4175,8 +4303,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 3.2,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.26
+              "HealthScale": 1.435,
+              "SpeedScale": 1.383
             },
             {
               "EnemyId": "infantry",
@@ -4184,8 +4312,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 6.65,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.26
+              "HealthScale": 1.435,
+              "SpeedScale": 1.383
             },
             {
               "EnemyId": "infantry",
@@ -4193,8 +4321,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 10.1,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.26
+              "HealthScale": 1.435,
+              "SpeedScale": 1.383
             },
             {
               "EnemyId": "archer",
@@ -4202,8 +4330,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 7.4,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.26
+              "HealthScale": 1.435,
+              "SpeedScale": 1.383
             },
             {
               "EnemyId": "archer",
@@ -4211,8 +4339,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 11.0,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.26
+              "HealthScale": 1.435,
+              "SpeedScale": 1.383
             }
           ]
         },
@@ -4226,8 +4354,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 0.0,
-              "HealthScale": 1.38,
-              "SpeedScale": 1.28
+              "HealthScale": 2.321,
+              "SpeedScale": 1.417
             },
             {
               "EnemyId": "shield",
@@ -4235,8 +4363,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 3.34,
-              "HealthScale": 1.38,
-              "SpeedScale": 1.28
+              "HealthScale": 2.321,
+              "SpeedScale": 1.417
             },
             {
               "EnemyId": "infantry",
@@ -4244,8 +4372,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 1.8,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.557,
+              "SpeedScale": 1.417
             },
             {
               "EnemyId": "infantry",
@@ -4253,8 +4381,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 5.28,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.557,
+              "SpeedScale": 1.417
             },
             {
               "EnemyId": "infantry",
@@ -4262,8 +4390,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 8.76,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.557,
+              "SpeedScale": 1.417
             },
             {
               "EnemyId": "infantry",
@@ -4271,8 +4399,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 12.24,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.28
+              "HealthScale": 1.557,
+              "SpeedScale": 1.417
             },
             {
               "EnemyId": "cavalry",
@@ -4280,8 +4408,8 @@
               "Count": 5,
               "Interval": 0.19,
               "Delay": 5.4,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.36
+              "HealthScale": 1.637,
+              "SpeedScale": 1.505
             },
             {
               "EnemyId": "cavalry",
@@ -4289,8 +4417,8 @@
               "Count": 5,
               "Interval": 0.19,
               "Delay": 8.86,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.36
+              "HealthScale": 1.637,
+              "SpeedScale": 1.505
             }
           ]
         },
@@ -4304,8 +4432,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 0.0,
-              "HealthScale": 1.35,
-              "SpeedScale": 1.45
+              "HealthScale": 1.834,
+              "SpeedScale": 1.619
             },
             {
               "EnemyId": "infantry",
@@ -4313,8 +4441,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 3.12,
-              "HealthScale": 1.35,
-              "SpeedScale": 1.45
+              "HealthScale": 1.834,
+              "SpeedScale": 1.619
             },
             {
               "EnemyId": "infantry",
@@ -4322,8 +4450,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 6.24,
-              "HealthScale": 1.35,
-              "SpeedScale": 1.45
+              "HealthScale": 1.834,
+              "SpeedScale": 1.619
             },
             {
               "EnemyId": "infantry",
@@ -4331,8 +4459,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 9.36,
-              "HealthScale": 1.35,
-              "SpeedScale": 1.45
+              "HealthScale": 1.834,
+              "SpeedScale": 1.619
             },
             {
               "EnemyId": "infantry",
@@ -4340,8 +4468,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 12.48,
-              "HealthScale": 1.35,
-              "SpeedScale": 1.45
+              "HealthScale": 1.834,
+              "SpeedScale": 1.619
             },
             {
               "EnemyId": "shield",
@@ -4349,8 +4477,8 @@
               "Count": 3,
               "Interval": 0.2,
               "Delay": 3.0,
-              "HealthScale": 1.85,
-              "SpeedScale": 1.45
+              "HealthScale": 3.202,
+              "SpeedScale": 1.619
             },
             {
               "EnemyId": "shield",
@@ -4358,8 +4486,8 @@
               "Count": 3,
               "Interval": 0.2,
               "Delay": 5.8,
-              "HealthScale": 1.85,
-              "SpeedScale": 1.45
+              "HealthScale": 3.202,
+              "SpeedScale": 1.619
             },
             {
               "EnemyId": "cavalry",
@@ -4367,8 +4495,8 @@
               "Count": 6,
               "Interval": 0.17,
               "Delay": 6.2,
-              "HealthScale": 1.55,
-              "SpeedScale": 1.65
+              "HealthScale": 2.106,
+              "SpeedScale": 1.842
             },
             {
               "EnemyId": "cavalry",
@@ -4376,8 +4504,8 @@
               "Count": 6,
               "Interval": 0.17,
               "Delay": 9.25,
-              "HealthScale": 1.55,
-              "SpeedScale": 1.65
+              "HealthScale": 2.106,
+              "SpeedScale": 1.842
             }
           ]
         },
@@ -4391,8 +4519,8 @@
               "Count": 2,
               "Interval": 0.32,
               "Delay": 0.0,
-              "HealthScale": 2.25,
-              "SpeedScale": 1.5
+              "HealthScale": 4.183,
+              "SpeedScale": 1.69
             },
             {
               "EnemyId": "elite",
@@ -4400,8 +4528,8 @@
               "Count": 2,
               "Interval": 0.32,
               "Delay": 3.32,
-              "HealthScale": 2.25,
-              "SpeedScale": 1.5
+              "HealthScale": 4.183,
+              "SpeedScale": 1.69
             },
             {
               "EnemyId": "infantry",
@@ -4409,8 +4537,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 1.2,
-              "HealthScale": 1.4,
-              "SpeedScale": 1.48
+              "HealthScale": 1.956,
+              "SpeedScale": 1.667
             },
             {
               "EnemyId": "infantry",
@@ -4418,8 +4546,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 4.32,
-              "HealthScale": 1.4,
-              "SpeedScale": 1.48
+              "HealthScale": 1.956,
+              "SpeedScale": 1.667
             },
             {
               "EnemyId": "infantry",
@@ -4427,8 +4555,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 7.44,
-              "HealthScale": 1.4,
-              "SpeedScale": 1.48
+              "HealthScale": 1.956,
+              "SpeedScale": 1.667
             },
             {
               "EnemyId": "cavalry",
@@ -4436,8 +4564,8 @@
               "Count": 5,
               "Interval": 0.17,
               "Delay": 4.4,
-              "HealthScale": 1.6,
-              "SpeedScale": 1.7
+              "HealthScale": 2.235,
+              "SpeedScale": 1.915
             },
             {
               "EnemyId": "cavalry",
@@ -4445,8 +4573,8 @@
               "Count": 5,
               "Interval": 0.17,
               "Delay": 7.28,
-              "HealthScale": 1.6,
-              "SpeedScale": 1.7
+              "HealthScale": 2.235,
+              "SpeedScale": 1.915
             }
           ]
         },
@@ -4460,8 +4588,8 @@
               "Count": 3,
               "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 2.0,
-              "SpeedScale": 1.5
+              "HealthScale": 3.659,
+              "SpeedScale": 1.704
             },
             {
               "EnemyId": "shield",
@@ -4469,8 +4597,8 @@
               "Count": 3,
               "Interval": 0.2,
               "Delay": 2.8,
-              "HealthScale": 2.0,
-              "SpeedScale": 1.5
+              "HealthScale": 3.659,
+              "SpeedScale": 1.704
             },
             {
               "EnemyId": "cavalry",
@@ -4478,8 +4606,8 @@
               "Count": 6,
               "Interval": 0.16,
               "Delay": 1.4,
-              "HealthScale": 1.65,
-              "SpeedScale": 1.75
+              "HealthScale": 2.369,
+              "SpeedScale": 1.988
             },
             {
               "EnemyId": "cavalry",
@@ -4487,8 +4615,8 @@
               "Count": 6,
               "Interval": 0.16,
               "Delay": 4.3,
-              "HealthScale": 1.65,
-              "SpeedScale": 1.75
+              "HealthScale": 2.369,
+              "SpeedScale": 1.988
             },
             {
               "EnemyId": "cavalry",
@@ -4496,8 +4624,8 @@
               "Count": 6,
               "Interval": 0.16,
               "Delay": 7.2,
-              "HealthScale": 1.65,
-              "SpeedScale": 1.75
+              "HealthScale": 2.369,
+              "SpeedScale": 1.988
             },
             {
               "EnemyId": "infantry",
@@ -4505,8 +4633,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 5.0,
-              "HealthScale": 1.45,
-              "SpeedScale": 1.5
+              "HealthScale": 2.082,
+              "SpeedScale": 1.704
             },
             {
               "EnemyId": "infantry",
@@ -4514,8 +4642,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 8.12,
-              "HealthScale": 1.45,
-              "SpeedScale": 1.5
+              "HealthScale": 2.082,
+              "SpeedScale": 1.704
             },
             {
               "EnemyId": "infantry",
@@ -4523,8 +4651,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 11.24,
-              "HealthScale": 1.45,
-              "SpeedScale": 1.5
+              "HealthScale": 2.082,
+              "SpeedScale": 1.704
             },
             {
               "EnemyId": "archer",
@@ -4532,8 +4660,8 @@
               "Count": 5,
               "Interval": 0.17,
               "Delay": 7.8,
-              "HealthScale": 1.4,
-              "SpeedScale": 1.5
+              "HealthScale": 2.01,
+              "SpeedScale": 1.704
             },
             {
               "EnemyId": "archer",
@@ -4541,8 +4669,8 @@
               "Count": 5,
               "Interval": 0.17,
               "Delay": 10.68,
-              "HealthScale": 1.4,
-              "SpeedScale": 1.5
+              "HealthScale": 2.01,
+              "SpeedScale": 1.704
             }
           ]
         },
@@ -4556,8 +4684,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 0.0,
-              "HealthScale": 1.48,
-              "SpeedScale": 1.52
+              "HealthScale": 2.182,
+              "SpeedScale": 1.741
             },
             {
               "EnemyId": "infantry",
@@ -4565,8 +4693,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 3.02,
-              "HealthScale": 1.48,
-              "SpeedScale": 1.52
+              "HealthScale": 2.182,
+              "SpeedScale": 1.741
             },
             {
               "EnemyId": "infantry",
@@ -4574,8 +4702,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 6.04,
-              "HealthScale": 1.48,
-              "SpeedScale": 1.52
+              "HealthScale": 2.182,
+              "SpeedScale": 1.741
             },
             {
               "EnemyId": "infantry",
@@ -4583,8 +4711,8 @@
               "Count": 8,
               "Interval": 0.16,
               "Delay": 9.06,
-              "HealthScale": 1.48,
-              "SpeedScale": 1.52
+              "HealthScale": 2.182,
+              "SpeedScale": 1.741
             },
             {
               "EnemyId": "cavalry",
@@ -4592,8 +4720,8 @@
               "Count": 5,
               "Interval": 0.16,
               "Delay": 3.8,
-              "HealthScale": 1.75,
-              "SpeedScale": 1.78
+              "HealthScale": 2.58,
+              "SpeedScale": 2.039
             },
             {
               "EnemyId": "cavalry",
@@ -4601,8 +4729,8 @@
               "Count": 5,
               "Interval": 0.16,
               "Delay": 6.54,
-              "HealthScale": 1.75,
-              "SpeedScale": 1.78
+              "HealthScale": 2.58,
+              "SpeedScale": 2.039
             },
             {
               "EnemyId": "elite",
@@ -4610,8 +4738,8 @@
               "Count": 2,
               "Interval": 0.32,
               "Delay": 6.2,
-              "HealthScale": 2.35,
-              "SpeedScale": 1.55
+              "HealthScale": 4.61,
+              "SpeedScale": 1.776
             }
           ]
         },
@@ -4625,8 +4753,8 @@
               "Count": 3,
               "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 2.1,
-              "SpeedScale": 1.55
+              "HealthScale": 4.048,
+              "SpeedScale": 1.791
             },
             {
               "EnemyId": "shield",
@@ -4634,8 +4762,8 @@
               "Count": 3,
               "Interval": 0.2,
               "Delay": 2.6,
-              "HealthScale": 2.1,
-              "SpeedScale": 1.55
+              "HealthScale": 4.048,
+              "SpeedScale": 1.791
             },
             {
               "EnemyId": "infantry",
@@ -4643,8 +4771,8 @@
               "Count": 7,
               "Interval": 0.16,
               "Delay": 1.2,
-              "HealthScale": 1.5,
-              "SpeedScale": 1.55
+              "HealthScale": 2.269,
+              "SpeedScale": 1.791
             },
             {
               "EnemyId": "infantry",
@@ -4652,8 +4780,8 @@
               "Count": 7,
               "Interval": 0.16,
               "Delay": 4.06,
-              "HealthScale": 1.5,
-              "SpeedScale": 1.55
+              "HealthScale": 2.269,
+              "SpeedScale": 1.791
             },
             {
               "EnemyId": "infantry",
@@ -4661,8 +4789,8 @@
               "Count": 7,
               "Interval": 0.16,
               "Delay": 6.92,
-              "HealthScale": 1.5,
-              "SpeedScale": 1.55
+              "HealthScale": 2.269,
+              "SpeedScale": 1.791
             },
             {
               "EnemyId": "infantry",
@@ -4670,8 +4798,8 @@
               "Count": 7,
               "Interval": 0.16,
               "Delay": 9.78,
-              "HealthScale": 1.5,
-              "SpeedScale": 1.55
+              "HealthScale": 2.269,
+              "SpeedScale": 1.791
             },
             {
               "EnemyId": "cavalry",
@@ -4679,8 +4807,8 @@
               "Count": 5,
               "Interval": 0.16,
               "Delay": 4.2,
-              "HealthScale": 1.8,
-              "SpeedScale": 1.82
+              "HealthScale": 2.723,
+              "SpeedScale": 2.103
             },
             {
               "EnemyId": "cavalry",
@@ -4688,8 +4816,8 @@
               "Count": 5,
               "Interval": 0.16,
               "Delay": 6.84,
-              "HealthScale": 1.8,
-              "SpeedScale": 1.82
+              "HealthScale": 2.723,
+              "SpeedScale": 2.103
             },
             {
               "EnemyId": "boss_zhang_jiao",
@@ -4697,13 +4825,13 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 5.4,
-              "HealthScale": 2.2,
-              "SpeedScale": 1.62
+              "HealthScale": 5.234,
+              "SpeedScale": 1.872
             }
           ]
         }
       ],
-      "CombatRuleVersion": "relief-20261203-v1",
+      "CombatRuleVersion": "relief-20261207-v1",
       "Deployment": {
         "Enabled": false,
         "Minimum": {
@@ -6068,6 +6196,70 @@
             "Y": 625
           },
           "TerrainTag": "flank"
+        },
+        {
+          "Id": 21,
+          "Position": {
+            "X": 1505,
+            "Y": 405
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 22,
+          "Position": {
+            "X": 1700,
+            "Y": 510
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 23,
+          "Position": {
+            "X": 380,
+            "Y": 735
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 24,
+          "Position": {
+            "X": 275,
+            "Y": 390
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 25,
+          "Position": {
+            "X": 1610,
+            "Y": 600
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 26,
+          "Position": {
+            "X": 395,
+            "Y": 360
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 27,
+          "Position": {
+            "X": 290,
+            "Y": 630
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 28,
+          "Position": {
+            "X": 1010,
+            "Y": 390
+          },
+          "TerrainTag": "vantage"
         }
       ],
       "Waves": [
@@ -6081,8 +6273,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 0.0,
-              "HealthScale": 1.18,
-              "SpeedScale": 0.9
+              "HealthScale": 2.352,
+              "SpeedScale": 1.058
             },
             {
               "EnemyId": "shield",
@@ -6090,8 +6282,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 3.22,
-              "HealthScale": 1.18,
-              "SpeedScale": 0.9
+              "HealthScale": 2.352,
+              "SpeedScale": 1.058
             },
             {
               "EnemyId": "archer",
@@ -6099,8 +6291,8 @@
               "Count": 7,
               "Interval": 0.22,
               "Delay": 1.6,
-              "HealthScale": 1.18,
-              "SpeedScale": 0.9
+              "HealthScale": 1.708,
+              "SpeedScale": 1.058
             },
             {
               "EnemyId": "archer",
@@ -6108,8 +6300,8 @@
               "Count": 7,
               "Interval": 0.22,
               "Delay": 5.42,
-              "HealthScale": 1.18,
-              "SpeedScale": 0.9
+              "HealthScale": 1.708,
+              "SpeedScale": 1.058
             },
             {
               "EnemyId": "infantry",
@@ -6117,8 +6309,8 @@
               "Count": 7,
               "Interval": 0.22,
               "Delay": 3.0,
-              "HealthScale": 1.18,
-              "SpeedScale": 0.9
+              "HealthScale": 1.708,
+              "SpeedScale": 1.058
             },
             {
               "EnemyId": "infantry",
@@ -6126,8 +6318,8 @@
               "Count": 7,
               "Interval": 0.22,
               "Delay": 6.82,
-              "HealthScale": 1.18,
-              "SpeedScale": 0.9
+              "HealthScale": 1.708,
+              "SpeedScale": 1.058
             }
           ]
         },
@@ -6141,8 +6333,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 0.0,
-              "HealthScale": 1.24,
-              "SpeedScale": 0.88
+              "HealthScale": 2.563,
+              "SpeedScale": 1.045
             },
             {
               "EnemyId": "shield",
@@ -6150,8 +6342,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 3.32,
-              "HealthScale": 1.24,
-              "SpeedScale": 0.88
+              "HealthScale": 2.563,
+              "SpeedScale": 1.045
             },
             {
               "EnemyId": "shield",
@@ -6159,8 +6351,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 6.64,
-              "HealthScale": 1.24,
-              "SpeedScale": 0.88
+              "HealthScale": 2.563,
+              "SpeedScale": 1.045
             },
             {
               "EnemyId": "archer",
@@ -6168,8 +6360,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 1.8,
-              "HealthScale": 1.24,
-              "SpeedScale": 0.88
+              "HealthScale": 1.862,
+              "SpeedScale": 1.045
             },
             {
               "EnemyId": "archer",
@@ -6177,8 +6369,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 5.8,
-              "HealthScale": 1.24,
-              "SpeedScale": 0.88
+              "HealthScale": 1.862,
+              "SpeedScale": 1.045
             },
             {
               "EnemyId": "healer",
@@ -6186,8 +6378,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 2.8,
-              "HealthScale": 1.18,
-              "SpeedScale": 0.88
+              "HealthScale": 2.646,
+              "SpeedScale": 1.045
             },
             {
               "EnemyId": "infantry",
@@ -6195,8 +6387,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 3.4,
-              "HealthScale": 1.24,
-              "SpeedScale": 0.88
+              "HealthScale": 1.862,
+              "SpeedScale": 1.045
             },
             {
               "EnemyId": "infantry",
@@ -6204,8 +6396,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 7.2,
-              "HealthScale": 1.24,
-              "SpeedScale": 0.88
+              "HealthScale": 1.862,
+              "SpeedScale": 1.045
             },
             {
               "EnemyId": "infantry",
@@ -6213,8 +6405,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 11.0,
-              "HealthScale": 1.24,
-              "SpeedScale": 0.88
+              "HealthScale": 1.862,
+              "SpeedScale": 1.045
             }
           ]
         },
@@ -6228,8 +6420,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 0.0,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 2.741,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "shield",
@@ -6237,8 +6429,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 3.32,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 2.741,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "shield",
@@ -6246,8 +6438,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 6.64,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 2.741,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "healer",
@@ -6255,8 +6447,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 1.6,
-              "HealthScale": 1.22,
-              "SpeedScale": 0.88
+              "HealthScale": 2.834,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "healer",
@@ -6264,8 +6456,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 5.02,
-              "HealthScale": 1.22,
-              "SpeedScale": 0.88
+              "HealthScale": 2.834,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "archer",
@@ -6273,8 +6465,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 2.2,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 1.991,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "archer",
@@ -6282,8 +6474,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 6.2,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 1.991,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "archer",
@@ -6291,8 +6483,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 10.2,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 1.991,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "cavalry",
@@ -6300,8 +6492,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 5.6,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 1.991,
+              "SpeedScale": 1.056
             },
             {
               "EnemyId": "cavalry",
@@ -6309,8 +6501,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 9.4,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 1.991,
+              "SpeedScale": 1.056
             }
           ]
         },
@@ -6324,8 +6516,8 @@
               "Count": 5,
               "Interval": 0.24,
               "Delay": 0.0,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.924,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "shield",
@@ -6333,8 +6525,8 @@
               "Count": 5,
               "Interval": 0.24,
               "Delay": 3.56,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.924,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "shield",
@@ -6342,8 +6534,8 @@
               "Count": 5,
               "Interval": 0.24,
               "Delay": 7.12,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.924,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "archer",
@@ -6351,8 +6543,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 1.8,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.124,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "archer",
@@ -6360,8 +6552,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 5.8,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.124,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "archer",
@@ -6369,8 +6561,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 9.8,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.124,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "healer",
@@ -6378,8 +6570,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 2.8,
-              "HealthScale": 1.26,
-              "SpeedScale": 0.88
+              "HealthScale": 3.028,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "healer",
@@ -6387,8 +6579,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 6.22,
-              "HealthScale": 1.26,
-              "SpeedScale": 0.88
+              "HealthScale": 3.028,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "shield",
@@ -6396,8 +6588,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 3.6,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.924,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "shield",
@@ -6405,8 +6597,8 @@
               "Count": 4,
               "Interval": 0.24,
               "Delay": 6.92,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.924,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "infantry",
@@ -6414,8 +6606,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 6.0,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.124,
+              "SpeedScale": 1.067
             },
             {
               "EnemyId": "infantry",
@@ -6423,8 +6615,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 10.0,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 2.124,
+              "SpeedScale": 1.067
             }
           ]
         },
@@ -6438,8 +6630,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 0.0,
-              "HealthScale": 1.3,
-              "SpeedScale": 0.88
+              "HealthScale": 3.229,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "elite",
@@ -6447,8 +6639,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 3.62,
-              "HealthScale": 1.3,
-              "SpeedScale": 0.88
+              "HealthScale": 3.229,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "shield",
@@ -6456,8 +6648,8 @@
               "Count": 5,
               "Interval": 0.24,
               "Delay": 1.6,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 3.114,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "shield",
@@ -6465,8 +6657,8 @@
               "Count": 5,
               "Interval": 0.24,
               "Delay": 5.16,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 3.114,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "healer",
@@ -6474,8 +6666,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 2.6,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 3.18,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "healer",
@@ -6483,8 +6675,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 6.02,
-              "HealthScale": 1.28,
-              "SpeedScale": 0.88
+              "HealthScale": 3.18,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "archer",
@@ -6492,8 +6684,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 3.4,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 2.262,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "archer",
@@ -6501,8 +6693,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 7.4,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 2.262,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "archer",
@@ -6510,8 +6702,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 11.4,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 2.262,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "cavalry",
@@ -6519,8 +6711,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 6.6,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 2.262,
+              "SpeedScale": 1.077
             },
             {
               "EnemyId": "cavalry",
@@ -6528,8 +6720,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 10.4,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 2.262,
+              "SpeedScale": 1.077
             }
           ]
         },
@@ -6543,8 +6735,8 @@
               "Count": 5,
               "Interval": 0.23,
               "Delay": 0.0,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.262,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "shield",
@@ -6552,8 +6744,8 @@
               "Count": 5,
               "Interval": 0.23,
               "Delay": 3.52,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.262,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "shield",
@@ -6561,8 +6753,8 @@
               "Count": 5,
               "Interval": 0.23,
               "Delay": 7.04,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.262,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "healer",
@@ -6570,8 +6762,8 @@
               "Count": 3,
               "Interval": 0.4,
               "Delay": 1.8,
-              "HealthScale": 1.3,
-              "SpeedScale": 0.88
+              "HealthScale": 3.334,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "healer",
@@ -6579,8 +6771,8 @@
               "Count": 3,
               "Interval": 0.4,
               "Delay": 5.6,
-              "HealthScale": 1.3,
-              "SpeedScale": 0.88
+              "HealthScale": 3.334,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "archer",
@@ -6588,8 +6780,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 2.4,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 2.37,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "archer",
@@ -6597,8 +6789,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 6.6,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 2.37,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "archer",
@@ -6606,8 +6798,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 10.8,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 2.37,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "shield",
@@ -6615,8 +6807,8 @@
               "Count": 4,
               "Interval": 0.23,
               "Delay": 3.4,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.262,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "shield",
@@ -6624,8 +6816,8 @@
               "Count": 4,
               "Interval": 0.23,
               "Delay": 6.69,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.262,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "shield",
@@ -6633,8 +6825,8 @@
               "Count": 4,
               "Interval": 0.23,
               "Delay": 9.98,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.262,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "infantry",
@@ -6642,8 +6834,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 6.4,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 2.37,
+              "SpeedScale": 1.088
             },
             {
               "EnemyId": "infantry",
@@ -6651,8 +6843,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 10.6,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 2.37,
+              "SpeedScale": 1.088
             }
           ]
         },
@@ -6666,8 +6858,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 0.0,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 3.597,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "elite",
@@ -6675,8 +6867,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 3.62,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 3.597,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "shield",
@@ -6684,8 +6876,8 @@
               "Count": 5,
               "Interval": 0.23,
               "Delay": 1.4,
-              "HealthScale": 1.4,
-              "SpeedScale": 0.88
+              "HealthScale": 3.413,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "shield",
@@ -6693,8 +6885,8 @@
               "Count": 5,
               "Interval": 0.23,
               "Delay": 4.92,
-              "HealthScale": 1.4,
-              "SpeedScale": 0.88
+              "HealthScale": 3.413,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "shield",
@@ -6702,8 +6894,8 @@
               "Count": 5,
               "Interval": 0.23,
               "Delay": 8.44,
-              "HealthScale": 1.4,
-              "SpeedScale": 0.88
+              "HealthScale": 3.413,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "healer",
@@ -6711,8 +6903,8 @@
               "Count": 3,
               "Interval": 0.4,
               "Delay": 2.4,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 3.491,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "healer",
@@ -6720,8 +6912,8 @@
               "Count": 2,
               "Interval": 0.4,
               "Delay": 6.2,
-              "HealthScale": 1.32,
-              "SpeedScale": 0.88
+              "HealthScale": 3.491,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "archer",
@@ -6729,8 +6921,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 3.2,
-              "HealthScale": 1.4,
-              "SpeedScale": 0.88
+              "HealthScale": 2.479,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "archer",
@@ -6738,8 +6930,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 7.4,
-              "HealthScale": 1.4,
-              "SpeedScale": 0.88
+              "HealthScale": 2.479,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "archer",
@@ -6747,8 +6939,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 11.6,
-              "HealthScale": 1.4,
-              "SpeedScale": 0.88
+              "HealthScale": 2.479,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "cavalry",
@@ -6756,8 +6948,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 6.8,
-              "HealthScale": 1.4,
-              "SpeedScale": 0.88
+              "HealthScale": 2.479,
+              "SpeedScale": 1.098
             },
             {
               "EnemyId": "cavalry",
@@ -6765,8 +6957,8 @@
               "Count": 6,
               "Interval": 0.22,
               "Delay": 10.6,
-              "HealthScale": 1.4,
-              "SpeedScale": 0.88
+              "HealthScale": 2.479,
+              "SpeedScale": 1.098
             }
           ]
         },
@@ -6780,8 +6972,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 0.0,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.761,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "elite",
@@ -6789,8 +6981,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 3.62,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.761,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "shield",
@@ -6798,8 +6990,8 @@
               "Count": 6,
               "Interval": 0.23,
               "Delay": 1.4,
-              "HealthScale": 1.42,
-              "SpeedScale": 0.88
+              "HealthScale": 3.567,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "shield",
@@ -6807,8 +6999,8 @@
               "Count": 6,
               "Interval": 0.23,
               "Delay": 5.15,
-              "HealthScale": 1.42,
-              "SpeedScale": 0.88
+              "HealthScale": 3.567,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "shield",
@@ -6816,8 +7008,8 @@
               "Count": 6,
               "Interval": 0.23,
               "Delay": 8.9,
-              "HealthScale": 1.42,
-              "SpeedScale": 0.88
+              "HealthScale": 3.567,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "healer",
@@ -6825,8 +7017,8 @@
               "Count": 3,
               "Interval": 0.4,
               "Delay": 2.4,
-              "HealthScale": 1.34,
-              "SpeedScale": 0.88
+              "HealthScale": 3.652,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "healer",
@@ -6834,8 +7026,8 @@
               "Count": 3,
               "Interval": 0.4,
               "Delay": 6.2,
-              "HealthScale": 1.34,
-              "SpeedScale": 0.88
+              "HealthScale": 3.652,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "archer",
@@ -6843,8 +7035,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 3.2,
-              "HealthScale": 1.42,
-              "SpeedScale": 0.88
+              "HealthScale": 2.591,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "archer",
@@ -6852,8 +7044,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 7.4,
-              "HealthScale": 1.42,
-              "SpeedScale": 0.88
+              "HealthScale": 2.591,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "archer",
@@ -6861,8 +7053,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 11.6,
-              "HealthScale": 1.42,
-              "SpeedScale": 0.88
+              "HealthScale": 2.591,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "shield",
@@ -6870,8 +7062,8 @@
               "Count": 4,
               "Interval": 0.23,
               "Delay": 6.2,
-              "HealthScale": 1.42,
-              "SpeedScale": 0.88
+              "HealthScale": 3.567,
+              "SpeedScale": 1.109
             },
             {
               "EnemyId": "shield",
@@ -6879,8 +7071,8 @@
               "Count": 4,
               "Interval": 0.23,
               "Delay": 9.49,
-              "HealthScale": 1.42,
-              "SpeedScale": 0.88
+              "HealthScale": 3.567,
+              "SpeedScale": 1.109
             }
           ]
         },
@@ -6894,8 +7086,8 @@
               "Count": 6,
               "Interval": 0.23,
               "Delay": 0.0,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 3.724,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "shield",
@@ -6903,8 +7095,8 @@
               "Count": 6,
               "Interval": 0.23,
               "Delay": 3.75,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 3.724,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "shield",
@@ -6912,8 +7104,8 @@
               "Count": 6,
               "Interval": 0.23,
               "Delay": 7.5,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 3.724,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "healer",
@@ -6921,8 +7113,8 @@
               "Count": 3,
               "Interval": 0.4,
               "Delay": 1.8,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 3.816,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "healer",
@@ -6930,8 +7122,8 @@
               "Count": 3,
               "Interval": 0.4,
               "Delay": 5.6,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 3.816,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "healer",
@@ -6939,8 +7131,8 @@
               "Count": 2,
               "Interval": 0.4,
               "Delay": 9.4,
-              "HealthScale": 1.36,
-              "SpeedScale": 0.88
+              "HealthScale": 3.816,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "archer",
@@ -6948,8 +7140,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 2.6,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 2.705,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "archer",
@@ -6957,8 +7149,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 6.8,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 2.705,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "archer",
@@ -6966,8 +7158,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 11.0,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 2.705,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "elite",
@@ -6975,8 +7167,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 3.4,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.872,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "elite",
@@ -6984,8 +7176,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 7.02,
-              "HealthScale": 1.38,
-              "SpeedScale": 0.88
+              "HealthScale": 3.872,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "infantry",
@@ -6993,8 +7185,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 5.0,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 2.705,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "infantry",
@@ -7002,8 +7194,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 9.2,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 2.705,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "infantry",
@@ -7011,8 +7203,8 @@
               "Count": 9,
               "Interval": 0.2,
               "Delay": 13.4,
-              "HealthScale": 1.44,
-              "SpeedScale": 0.88
+              "HealthScale": 2.705,
+              "SpeedScale": 1.119
             },
             {
               "EnemyId": "boss_yuan_shao",
@@ -7020,13 +7212,13 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 8.2,
-              "HealthScale": 0.95,
-              "SpeedScale": 0.95
+              "HealthScale": 3.071,
+              "SpeedScale": 1.208
             }
           ]
         }
       ],
-      "CombatRuleVersion": "relief-20261203-v1",
+      "CombatRuleVersion": "relief-20261207-v1",
       "Deployment": {
         "Enabled": false,
         "Minimum": {
@@ -8436,6 +8628,70 @@
             "Y": 540
           },
           "TerrainTag": "lone"
+        },
+        {
+          "Id": 21,
+          "Position": {
+            "X": 305,
+            "Y": 150
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 22,
+          "Position": {
+            "X": 1355,
+            "Y": 915
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 23,
+          "Position": {
+            "X": 1355,
+            "Y": 165
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 24,
+          "Position": {
+            "X": 620,
+            "Y": 720
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 25,
+          "Position": {
+            "X": 620,
+            "Y": 360
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 26,
+          "Position": {
+            "X": 920,
+            "Y": 915
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 27,
+          "Position": {
+            "X": 920,
+            "Y": 165
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 28,
+          "Position": {
+            "X": 1490,
+            "Y": 150
+          },
+          "TerrainTag": "vantage"
         }
       ],
       "Waves": [
@@ -8449,8 +8705,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 0.92,
-              "SpeedScale": 1.5
+              "HealthScale": 0.969,
+              "SpeedScale": 1.544
             },
             {
               "EnemyId": "infantry",
@@ -8458,8 +8714,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 3.8,
-              "HealthScale": 0.92,
-              "SpeedScale": 1.5
+              "HealthScale": 0.969,
+              "SpeedScale": 1.544
             },
             {
               "EnemyId": "archer",
@@ -8467,8 +8723,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 4.8,
-              "HealthScale": 0.92,
-              "SpeedScale": 1.5
+              "HealthScale": 0.969,
+              "SpeedScale": 1.544
             },
             {
               "EnemyId": "archer",
@@ -8476,8 +8732,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 8.6,
-              "HealthScale": 0.92,
-              "SpeedScale": 1.5
+              "HealthScale": 0.969,
+              "SpeedScale": 1.544
             },
             {
               "EnemyId": "cavalry",
@@ -8485,8 +8741,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 8.6,
-              "HealthScale": 0.94,
-              "SpeedScale": 1.5
+              "HealthScale": 0.99,
+              "SpeedScale": 1.544
             },
             {
               "EnemyId": "cavalry",
@@ -8494,8 +8750,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 12.4,
-              "HealthScale": 0.94,
-              "SpeedScale": 1.5
+              "HealthScale": 0.99,
+              "SpeedScale": 1.544
             }
           ]
         },
@@ -8509,8 +8765,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 0.95,
-              "SpeedScale": 1.5
+              "HealthScale": 1.043,
+              "SpeedScale": 1.562
             },
             {
               "EnemyId": "infantry",
@@ -8518,8 +8774,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 3.8,
-              "HealthScale": 0.95,
-              "SpeedScale": 1.5
+              "HealthScale": 1.043,
+              "SpeedScale": 1.562
             },
             {
               "EnemyId": "infantry",
@@ -8527,8 +8783,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 7.6,
-              "HealthScale": 0.95,
-              "SpeedScale": 1.5
+              "HealthScale": 1.043,
+              "SpeedScale": 1.562
             },
             {
               "EnemyId": "shield",
@@ -8536,8 +8792,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 4.0,
-              "HealthScale": 0.96,
-              "SpeedScale": 1.46
+              "HealthScale": 1.279,
+              "SpeedScale": 1.52
             },
             {
               "EnemyId": "shield",
@@ -8545,8 +8801,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 7.66,
-              "HealthScale": 0.96,
-              "SpeedScale": 1.46
+              "HealthScale": 1.279,
+              "SpeedScale": 1.52
             },
             {
               "EnemyId": "archer",
@@ -8554,8 +8810,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 7.0,
-              "HealthScale": 0.95,
-              "SpeedScale": 1.5
+              "HealthScale": 1.043,
+              "SpeedScale": 1.562
             },
             {
               "EnemyId": "archer",
@@ -8563,8 +8819,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 10.8,
-              "HealthScale": 0.95,
-              "SpeedScale": 1.5
+              "HealthScale": 1.043,
+              "SpeedScale": 1.562
             },
             {
               "EnemyId": "cavalry",
@@ -8572,8 +8828,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 11.0,
-              "HealthScale": 0.96,
-              "SpeedScale": 1.5
+              "HealthScale": 1.054,
+              "SpeedScale": 1.562
             },
             {
               "EnemyId": "cavalry",
@@ -8581,8 +8837,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 14.95,
-              "HealthScale": 0.96,
-              "SpeedScale": 1.5
+              "HealthScale": 1.054,
+              "SpeedScale": 1.562
             },
             {
               "EnemyId": "elite",
@@ -8590,8 +8846,8 @@
               "Count": 2,
               "Interval": 0.4,
               "Delay": 14.2,
-              "HealthScale": 0.96,
-              "SpeedScale": 1.44
+              "HealthScale": 1.374,
+              "SpeedScale": 1.499
             }
           ]
         },
@@ -8605,8 +8861,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 0.98,
-              "SpeedScale": 1.52
+              "HealthScale": 1.12,
+              "SpeedScale": 1.601
             },
             {
               "EnemyId": "infantry",
@@ -8614,8 +8870,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 3.8,
-              "HealthScale": 0.98,
-              "SpeedScale": 1.52
+              "HealthScale": 1.12,
+              "SpeedScale": 1.601
             },
             {
               "EnemyId": "shield",
@@ -8623,8 +8879,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 3.8,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.46
+              "HealthScale": 1.387,
+              "SpeedScale": 1.537
             },
             {
               "EnemyId": "shield",
@@ -8632,8 +8888,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 7.46,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.46
+              "HealthScale": 1.387,
+              "SpeedScale": 1.537
             },
             {
               "EnemyId": "archer",
@@ -8641,8 +8897,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 6.8,
-              "HealthScale": 0.98,
-              "SpeedScale": 1.52
+              "HealthScale": 1.12,
+              "SpeedScale": 1.601
             },
             {
               "EnemyId": "archer",
@@ -8650,8 +8906,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 10.6,
-              "HealthScale": 0.98,
-              "SpeedScale": 1.52
+              "HealthScale": 1.12,
+              "SpeedScale": 1.601
             },
             {
               "EnemyId": "cavalry",
@@ -8659,8 +8915,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 10.6,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.52
+              "HealthScale": 1.142,
+              "SpeedScale": 1.601
             },
             {
               "EnemyId": "cavalry",
@@ -8668,8 +8924,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 14.55,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.52
+              "HealthScale": 1.142,
+              "SpeedScale": 1.601
             },
             {
               "EnemyId": "elite",
@@ -8677,8 +8933,8 @@
               "Count": 2,
               "Interval": 0.4,
               "Delay": 13.8,
-              "HealthScale": 0.98,
-              "SpeedScale": 1.44
+              "HealthScale": 1.459,
+              "SpeedScale": 1.516
             },
             {
               "EnemyId": "elite",
@@ -8686,8 +8942,8 @@
               "Count": 2,
               "Interval": 0.4,
               "Delay": 17.6,
-              "HealthScale": 0.98,
-              "SpeedScale": 1.44
+              "HealthScale": 1.459,
+              "SpeedScale": 1.516
             }
           ]
         },
@@ -8701,8 +8957,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 0.0,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.48
+              "HealthScale": 1.47,
+              "SpeedScale": 1.576
             },
             {
               "EnemyId": "shield",
@@ -8710,8 +8966,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 3.66,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.48
+              "HealthScale": 1.47,
+              "SpeedScale": 1.576
             },
             {
               "EnemyId": "infantry",
@@ -8719,8 +8975,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 3.2,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.54
+              "HealthScale": 1.211,
+              "SpeedScale": 1.64
             },
             {
               "EnemyId": "infantry",
@@ -8728,8 +8984,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 7.0,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.54
+              "HealthScale": 1.211,
+              "SpeedScale": 1.64
             },
             {
               "EnemyId": "archer",
@@ -8737,8 +8993,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 6.8,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.54
+              "HealthScale": 1.211,
+              "SpeedScale": 1.64
             },
             {
               "EnemyId": "archer",
@@ -8746,8 +9002,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 10.6,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.54
+              "HealthScale": 1.211,
+              "SpeedScale": 1.64
             },
             {
               "EnemyId": "cavalry",
@@ -8755,8 +9011,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 10.4,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.54
+              "HealthScale": 1.211,
+              "SpeedScale": 1.64
             },
             {
               "EnemyId": "cavalry",
@@ -8764,8 +9020,8 @@
               "Count": 6,
               "Interval": 0.19,
               "Delay": 14.35,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.54
+              "HealthScale": 1.211,
+              "SpeedScale": 1.64
             },
             {
               "EnemyId": "elite",
@@ -8773,8 +9029,8 @@
               "Count": 3,
               "Interval": 0.38,
               "Delay": 13.8,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.46
+              "HealthScale": 1.548,
+              "SpeedScale": 1.555
             },
             {
               "EnemyId": "elite",
@@ -8782,8 +9038,8 @@
               "Count": 3,
               "Interval": 0.38,
               "Delay": 17.96,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.46
+              "HealthScale": 1.548,
+              "SpeedScale": 1.555
             },
             {
               "EnemyId": "healer",
@@ -8791,8 +9047,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 15.6,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.46
+              "HealthScale": 1.548,
+              "SpeedScale": 1.555
             },
             {
               "EnemyId": "boss_xu_chu",
@@ -8800,8 +9056,8 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 17.6,
-              "HealthScale": 0.65,
-              "SpeedScale": 1.32
+              "HealthScale": 1.089,
+              "SpeedScale": 1.406
             }
           ]
         },
@@ -8815,8 +9071,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.56
+              "HealthScale": 1.281,
+              "SpeedScale": 1.68
             },
             {
               "EnemyId": "infantry",
@@ -8824,8 +9080,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 3.8,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.56
+              "HealthScale": 1.281,
+              "SpeedScale": 1.68
             },
             {
               "EnemyId": "infantry",
@@ -8833,8 +9089,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 7.6,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.56
+              "HealthScale": 1.281,
+              "SpeedScale": 1.68
             },
             {
               "EnemyId": "archer",
@@ -8842,8 +9098,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 6.0,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.56
+              "HealthScale": 1.281,
+              "SpeedScale": 1.68
             },
             {
               "EnemyId": "archer",
@@ -8851,8 +9107,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 9.8,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.56
+              "HealthScale": 1.281,
+              "SpeedScale": 1.68
             },
             {
               "EnemyId": "healer",
@@ -8860,8 +9116,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 9.0,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.46
+              "HealthScale": 1.638,
+              "SpeedScale": 1.572
             },
             {
               "EnemyId": "healer",
@@ -8869,8 +9125,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 13.02,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.46
+              "HealthScale": 1.638,
+              "SpeedScale": 1.572
             },
             {
               "EnemyId": "cavalry",
@@ -8878,8 +9134,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 12.0,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.56
+              "HealthScale": 1.281,
+              "SpeedScale": 1.68
             },
             {
               "EnemyId": "cavalry",
@@ -8887,8 +9143,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 16.14,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.56
+              "HealthScale": 1.281,
+              "SpeedScale": 1.68
             },
             {
               "EnemyId": "elite",
@@ -8896,8 +9152,8 @@
               "Count": 3,
               "Interval": 0.38,
               "Delay": 15.0,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.48
+              "HealthScale": 1.638,
+              "SpeedScale": 1.594
             },
             {
               "EnemyId": "elite",
@@ -8905,8 +9161,8 @@
               "Count": 3,
               "Interval": 0.38,
               "Delay": 19.16,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.48
+              "HealthScale": 1.638,
+              "SpeedScale": 1.594
             },
             {
               "EnemyId": "elite",
@@ -8914,8 +9170,8 @@
               "Count": 2,
               "Interval": 0.38,
               "Delay": 23.32,
-              "HealthScale": 1.02,
-              "SpeedScale": 1.48
+              "HealthScale": 1.638,
+              "SpeedScale": 1.594
             }
           ]
         },
@@ -8929,8 +9185,8 @@
               "Count": 3,
               "Interval": 0.38,
               "Delay": 0.0,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.48
+              "HealthScale": 1.731,
+              "SpeedScale": 1.612
             },
             {
               "EnemyId": "elite",
@@ -8938,8 +9194,8 @@
               "Count": 3,
               "Interval": 0.38,
               "Delay": 4.16,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.48
+              "HealthScale": 1.731,
+              "SpeedScale": 1.612
             },
             {
               "EnemyId": "elite",
@@ -8947,8 +9203,8 @@
               "Count": 2,
               "Interval": 0.38,
               "Delay": 8.32,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.48
+              "HealthScale": 1.731,
+              "SpeedScale": 1.612
             },
             {
               "EnemyId": "infantry",
@@ -8956,8 +9212,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 4.2,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.58
+              "HealthScale": 1.353,
+              "SpeedScale": 1.721
             },
             {
               "EnemyId": "infantry",
@@ -8965,8 +9221,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 8.0,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.58
+              "HealthScale": 1.353,
+              "SpeedScale": 1.721
             },
             {
               "EnemyId": "infantry",
@@ -8974,8 +9230,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 11.8,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.58
+              "HealthScale": 1.353,
+              "SpeedScale": 1.721
             },
             {
               "EnemyId": "shield",
@@ -8983,8 +9239,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 8.2,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.48
+              "HealthScale": 1.643,
+              "SpeedScale": 1.612
             },
             {
               "EnemyId": "shield",
@@ -8992,8 +9248,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 12.0,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.48
+              "HealthScale": 1.643,
+              "SpeedScale": 1.612
             },
             {
               "EnemyId": "archer",
@@ -9001,8 +9257,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 12.0,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.58
+              "HealthScale": 1.353,
+              "SpeedScale": 1.721
             },
             {
               "EnemyId": "archer",
@@ -9010,8 +9266,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 15.8,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.58
+              "HealthScale": 1.353,
+              "SpeedScale": 1.721
             },
             {
               "EnemyId": "cavalry",
@@ -9019,8 +9275,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 15.8,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.56
+              "HealthScale": 1.353,
+              "SpeedScale": 1.699
             },
             {
               "EnemyId": "cavalry",
@@ -9028,8 +9284,8 @@
               "Count": 7,
               "Interval": 0.19,
               "Delay": 19.94,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.56
+              "HealthScale": 1.353,
+              "SpeedScale": 1.699
             },
             {
               "EnemyId": "healer",
@@ -9037,8 +9293,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 18.0,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.48
+              "HealthScale": 1.731,
+              "SpeedScale": 1.612
             },
             {
               "EnemyId": "healer",
@@ -9046,8 +9302,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 22.02,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.48
+              "HealthScale": 1.731,
+              "SpeedScale": 1.612
             }
           ]
         },
@@ -9061,8 +9317,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.58
+              "HealthScale": 1.427,
+              "SpeedScale": 1.74
             },
             {
               "EnemyId": "infantry",
@@ -9070,8 +9326,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 3.8,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.58
+              "HealthScale": 1.427,
+              "SpeedScale": 1.74
             },
             {
               "EnemyId": "infantry",
@@ -9079,8 +9335,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 7.6,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.58
+              "HealthScale": 1.427,
+              "SpeedScale": 1.74
             },
             {
               "EnemyId": "infantry",
@@ -9088,8 +9344,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 6.0,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.58
+              "HealthScale": 1.427,
+              "SpeedScale": 1.74
             },
             {
               "EnemyId": "infantry",
@@ -9097,8 +9353,8 @@
               "Count": 6,
               "Interval": 0.18,
               "Delay": 9.8,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.58
+              "HealthScale": 1.427,
+              "SpeedScale": 1.74
             },
             {
               "EnemyId": "shield",
@@ -9106,8 +9362,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 10.2,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.48
+              "HealthScale": 1.733,
+              "SpeedScale": 1.629
             },
             {
               "EnemyId": "shield",
@@ -9115,8 +9371,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 14.0,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.48
+              "HealthScale": 1.733,
+              "SpeedScale": 1.629
             },
             {
               "EnemyId": "elite",
@@ -9124,8 +9380,8 @@
               "Count": 3,
               "Interval": 0.38,
               "Delay": 13.0,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.48
+              "HealthScale": 1.826,
+              "SpeedScale": 1.629
             },
             {
               "EnemyId": "elite",
@@ -9133,8 +9389,8 @@
               "Count": 3,
               "Interval": 0.38,
               "Delay": 17.16,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.48
+              "HealthScale": 1.826,
+              "SpeedScale": 1.629
             },
             {
               "EnemyId": "elite",
@@ -9142,8 +9398,8 @@
               "Count": 4,
               "Interval": 0.38,
               "Delay": 21.32,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.48
+              "HealthScale": 1.826,
+              "SpeedScale": 1.629
             },
             {
               "EnemyId": "healer",
@@ -9151,8 +9407,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 15.6,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.48
+              "HealthScale": 1.792,
+              "SpeedScale": 1.629
             },
             {
               "EnemyId": "healer",
@@ -9160,8 +9416,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 19.62,
-              "HealthScale": 1.04,
-              "SpeedScale": 1.48
+              "HealthScale": 1.792,
+              "SpeedScale": 1.629
             },
             {
               "EnemyId": "cavalry",
@@ -9169,8 +9425,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 18.4,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.56
+              "HealthScale": 1.427,
+              "SpeedScale": 1.718
             },
             {
               "EnemyId": "cavalry",
@@ -9178,8 +9434,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 22.66,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.56
+              "HealthScale": 1.427,
+              "SpeedScale": 1.718
             }
           ]
         },
@@ -9193,8 +9449,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.6
+              "HealthScale": 1.503,
+              "SpeedScale": 1.781
             },
             {
               "EnemyId": "infantry",
@@ -9202,8 +9458,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 3.98,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.6
+              "HealthScale": 1.503,
+              "SpeedScale": 1.781
             },
             {
               "EnemyId": "infantry",
@@ -9211,8 +9467,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 7.96,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.6
+              "HealthScale": 1.503,
+              "SpeedScale": 1.781
             },
             {
               "EnemyId": "archer",
@@ -9220,8 +9476,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 6.0,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.6
+              "HealthScale": 1.503,
+              "SpeedScale": 1.781
             },
             {
               "EnemyId": "archer",
@@ -9229,8 +9485,8 @@
               "Count": 7,
               "Interval": 0.18,
               "Delay": 9.98,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.6
+              "HealthScale": 1.503,
+              "SpeedScale": 1.781
             },
             {
               "EnemyId": "shield",
@@ -9238,8 +9494,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 11.2,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.5
+              "HealthScale": 1.825,
+              "SpeedScale": 1.67
             },
             {
               "EnemyId": "shield",
@@ -9247,8 +9503,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 15.2,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.5
+              "HealthScale": 1.825,
+              "SpeedScale": 1.67
             },
             {
               "EnemyId": "cavalry",
@@ -9256,8 +9512,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 14.8,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.58
+              "HealthScale": 1.503,
+              "SpeedScale": 1.759
             },
             {
               "EnemyId": "cavalry",
@@ -9265,8 +9521,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 19.06,
-              "HealthScale": 1.1,
-              "SpeedScale": 1.58
+              "HealthScale": 1.503,
+              "SpeedScale": 1.759
             },
             {
               "EnemyId": "elite",
@@ -9274,8 +9530,8 @@
               "Count": 4,
               "Interval": 0.38,
               "Delay": 18.0,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.5
+              "HealthScale": 1.924,
+              "SpeedScale": 1.67
             },
             {
               "EnemyId": "elite",
@@ -9283,8 +9539,8 @@
               "Count": 4,
               "Interval": 0.38,
               "Delay": 22.54,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.5
+              "HealthScale": 1.924,
+              "SpeedScale": 1.67
             },
             {
               "EnemyId": "elite",
@@ -9292,8 +9548,8 @@
               "Count": 4,
               "Interval": 0.38,
               "Delay": 27.08,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.5
+              "HealthScale": 1.924,
+              "SpeedScale": 1.67
             },
             {
               "EnemyId": "healer",
@@ -9301,8 +9557,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 20.4,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.5
+              "HealthScale": 1.888,
+              "SpeedScale": 1.67
             },
             {
               "EnemyId": "healer",
@@ -9310,8 +9566,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 24.42,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.5
+              "HealthScale": 1.888,
+              "SpeedScale": 1.67
             },
             {
               "EnemyId": "boss_cao_cao",
@@ -9319,13 +9575,13 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 22.8,
-              "HealthScale": 0.65,
-              "SpeedScale": 1.32
+              "HealthScale": 1.253,
+              "SpeedScale": 1.469
             }
           ]
         }
       ],
-      "CombatRuleVersion": "relief-20261203-v1",
+      "CombatRuleVersion": "relief-20261207-v1",
       "Deployment": {
         "Enabled": false,
         "Minimum": {
@@ -11188,6 +11444,70 @@
             "Y": 755
           },
           "TerrainTag": "flank"
+        },
+        {
+          "Id": 21,
+          "Position": {
+            "X": 515,
+            "Y": 405
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 22,
+          "Position": {
+            "X": 650,
+            "Y": 405
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 23,
+          "Position": {
+            "X": 485,
+            "Y": 765
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 24,
+          "Position": {
+            "X": 845,
+            "Y": 435
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 25,
+          "Position": {
+            "X": 275,
+            "Y": 495
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 26,
+          "Position": {
+            "X": 695,
+            "Y": 735
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 27,
+          "Position": {
+            "X": 935,
+            "Y": 345
+          },
+          "TerrainTag": "vantage"
+        },
+        {
+          "Id": 28,
+          "Position": {
+            "X": 125,
+            "Y": 705
+          },
+          "TerrainTag": "lone"
         }
       ],
       "Waves": [
@@ -11201,8 +11521,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.0
+              "HealthScale": 1.278,
+              "SpeedScale": 1.107
             },
             {
               "EnemyId": "infantry",
@@ -11210,8 +11530,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 4.3,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.0
+              "HealthScale": 1.278,
+              "SpeedScale": 1.107
             },
             {
               "EnemyId": "cavalry",
@@ -11219,8 +11539,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 1.2,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.0
+              "HealthScale": 1.278,
+              "SpeedScale": 1.107
             },
             {
               "EnemyId": "cavalry",
@@ -11228,8 +11548,8 @@
               "Count": 5,
               "Interval": 0.2,
               "Delay": 5.3,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.0
+              "HealthScale": 1.278,
+              "SpeedScale": 1.107
             },
             {
               "EnemyId": "archer",
@@ -11237,8 +11557,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 2.0,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.0
+              "HealthScale": 1.278,
+              "SpeedScale": 1.107
             },
             {
               "EnemyId": "archer",
@@ -11246,8 +11566,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 6.1,
-              "HealthScale": 1.0,
-              "SpeedScale": 1.0
+              "HealthScale": 1.278,
+              "SpeedScale": 1.107
             }
           ]
         },
@@ -11261,8 +11581,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 0.0,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.0
+              "HealthScale": 1.849,
+              "SpeedScale": 1.12
             },
             {
               "EnemyId": "shield",
@@ -11270,8 +11590,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 3.84,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.0
+              "HealthScale": 1.849,
+              "SpeedScale": 1.12
             },
             {
               "EnemyId": "infantry",
@@ -11279,8 +11599,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 1.6,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.0
+              "HealthScale": 1.413,
+              "SpeedScale": 1.12
             },
             {
               "EnemyId": "infantry",
@@ -11288,8 +11608,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 5.8,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.0
+              "HealthScale": 1.413,
+              "SpeedScale": 1.12
             },
             {
               "EnemyId": "cavalry",
@@ -11297,8 +11617,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 1.2,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.0
+              "HealthScale": 1.413,
+              "SpeedScale": 1.12
             },
             {
               "EnemyId": "cavalry",
@@ -11306,8 +11626,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 5.4,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.0
+              "HealthScale": 1.413,
+              "SpeedScale": 1.12
             },
             {
               "EnemyId": "archer",
@@ -11315,8 +11635,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 2.2,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.0
+              "HealthScale": 1.413,
+              "SpeedScale": 1.12
             },
             {
               "EnemyId": "archer",
@@ -11324,8 +11644,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 6.4,
-              "HealthScale": 1.06,
-              "SpeedScale": 1.0
+              "HealthScale": 1.413,
+              "SpeedScale": 1.12
             }
           ]
         },
@@ -11339,8 +11659,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 0.0,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 1.554,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "infantry",
@@ -11348,8 +11668,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 4.3,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 1.554,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "cavalry",
@@ -11357,8 +11677,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 1.0,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 1.554,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "cavalry",
@@ -11366,8 +11686,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 5.1,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 1.554,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "cavalry",
@@ -11375,8 +11695,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 9.2,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 1.554,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "shield",
@@ -11384,8 +11704,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 1.6,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 2.033,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "shield",
@@ -11393,8 +11713,8 @@
               "Count": 3,
               "Interval": 0.22,
               "Delay": 5.44,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 2.033,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "healer",
@@ -11402,8 +11722,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 3.2,
-              "HealthScale": 1.08,
-              "SpeedScale": 1.0
+              "HealthScale": 2.115,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "archer",
@@ -11411,8 +11731,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 3.8,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 1.554,
+              "SpeedScale": 1.133
             },
             {
               "EnemyId": "archer",
@@ -11420,8 +11740,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 8.0,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 1.554,
+              "SpeedScale": 1.133
             }
           ]
         },
@@ -11435,8 +11755,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 0.0,
-              "HealthScale": 1.16,
-              "SpeedScale": 1.0
+              "HealthScale": 1.672,
+              "SpeedScale": 1.146
             },
             {
               "EnemyId": "infantry",
@@ -11444,8 +11764,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 4.23,
-              "HealthScale": 1.16,
-              "SpeedScale": 1.0
+              "HealthScale": 1.672,
+              "SpeedScale": 1.146
             },
             {
               "EnemyId": "infantry",
@@ -11453,8 +11773,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 8.46,
-              "HealthScale": 1.16,
-              "SpeedScale": 1.0
+              "HealthScale": 1.672,
+              "SpeedScale": 1.146
             },
             {
               "EnemyId": "cavalry",
@@ -11462,8 +11782,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 1.2,
-              "HealthScale": 1.16,
-              "SpeedScale": 1.0
+              "HealthScale": 1.672,
+              "SpeedScale": 1.146
             },
             {
               "EnemyId": "cavalry",
@@ -11471,8 +11791,8 @@
               "Count": 6,
               "Interval": 0.2,
               "Delay": 5.4,
-              "HealthScale": 1.16,
-              "SpeedScale": 1.0
+              "HealthScale": 1.672,
+              "SpeedScale": 1.146
             },
             {
               "EnemyId": "archer",
@@ -11480,8 +11800,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 1.6,
-              "HealthScale": 1.16,
-              "SpeedScale": 1.0
+              "HealthScale": 1.672,
+              "SpeedScale": 1.146
             },
             {
               "EnemyId": "archer",
@@ -11489,8 +11809,8 @@
               "Count": 7,
               "Interval": 0.2,
               "Delay": 5.8,
-              "HealthScale": 1.16,
-              "SpeedScale": 1.0
+              "HealthScale": 1.672,
+              "SpeedScale": 1.146
             },
             {
               "EnemyId": "elite",
@@ -11498,8 +11818,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 4.2,
-              "HealthScale": 1.15,
-              "SpeedScale": 1.0
+              "HealthScale": 2.34,
+              "SpeedScale": 1.146
             },
             {
               "EnemyId": "boss_guan_yu",
@@ -11507,8 +11827,8 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 7.4,
-              "HealthScale": 0.42,
-              "SpeedScale": 1.0
+              "HealthScale": 0.899,
+              "SpeedScale": 1.146
             }
           ]
         },
@@ -11522,8 +11842,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 0.0,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.795,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "cavalry",
@@ -11531,8 +11851,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 4.43,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.795,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "cavalry",
@@ -11540,8 +11860,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 8.86,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.795,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "shield",
@@ -11549,8 +11869,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 1.0,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 2.35,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "shield",
@@ -11558,8 +11878,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 4.96,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 2.35,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "healer",
@@ -11567,8 +11887,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 2.4,
-              "HealthScale": 1.12,
-              "SpeedScale": 1.0
+              "HealthScale": 2.365,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "infantry",
@@ -11576,8 +11896,8 @@
               "Count": 9,
               "Interval": 0.19,
               "Delay": 1.2,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.795,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "infantry",
@@ -11585,8 +11905,8 @@
               "Count": 9,
               "Interval": 0.19,
               "Delay": 5.62,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.795,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "infantry",
@@ -11594,8 +11914,8 @@
               "Count": 9,
               "Interval": 0.19,
               "Delay": 10.04,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.795,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "archer",
@@ -11603,8 +11923,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 5.4,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.795,
+              "SpeedScale": 1.159
             },
             {
               "EnemyId": "archer",
@@ -11612,8 +11932,8 @@
               "Count": 8,
               "Interval": 0.2,
               "Delay": 9.9,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.795,
+              "SpeedScale": 1.159
             }
           ]
         },
@@ -11627,8 +11947,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 0.0,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 2.627,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "elite",
@@ -11636,8 +11956,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 4.85,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 2.627,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "infantry",
@@ -11645,8 +11965,8 @@
               "Count": 9,
               "Interval": 0.19,
               "Delay": 1.2,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 1.891,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "infantry",
@@ -11654,8 +11974,8 @@
               "Count": 9,
               "Interval": 0.19,
               "Delay": 5.52,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 1.891,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "infantry",
@@ -11663,8 +11983,8 @@
               "Count": 9,
               "Interval": 0.19,
               "Delay": 9.84,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 1.891,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "cavalry",
@@ -11672,8 +11992,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 1.0,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 1.891,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "cavalry",
@@ -11681,8 +12001,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 5.43,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 1.891,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "cavalry",
@@ -11690,8 +12010,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 9.86,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 1.891,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "shield",
@@ -11699,8 +12019,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 1.8,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 2.476,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "shield",
@@ -11708,8 +12028,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 5.76,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 2.476,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "archer",
@@ -11717,8 +12037,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 3.6,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 1.891,
+              "SpeedScale": 1.172
             },
             {
               "EnemyId": "archer",
@@ -11726,8 +12046,8 @@
               "Count": 8,
               "Interval": 0.19,
               "Delay": 7.93,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 1.891,
+              "SpeedScale": 1.172
             }
           ]
         },
@@ -11741,8 +12061,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.0
+              "HealthScale": 1.99,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "infantry",
@@ -11750,8 +12070,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 4.24,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.0
+              "HealthScale": 1.99,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "infantry",
@@ -11759,8 +12079,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 8.48,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.0
+              "HealthScale": 1.99,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "cavalry",
@@ -11768,8 +12088,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 0.8,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.0
+              "HealthScale": 1.99,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "cavalry",
@@ -11777,8 +12097,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 5.06,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.0
+              "HealthScale": 1.99,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "cavalry",
@@ -11786,8 +12106,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 9.32,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.0
+              "HealthScale": 1.99,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "shield",
@@ -11795,8 +12115,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 1.4,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.0
+              "HealthScale": 2.604,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "shield",
@@ -11804,8 +12124,8 @@
               "Count": 4,
               "Interval": 0.22,
               "Delay": 5.26,
-              "HealthScale": 1.24,
-              "SpeedScale": 1.0
+              "HealthScale": 2.604,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "healer",
@@ -11813,8 +12133,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 2.8,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.0
+              "HealthScale": 2.673,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "healer",
@@ -11822,8 +12142,8 @@
               "Count": 2,
               "Interval": 0.42,
               "Delay": 7.42,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.0
+              "HealthScale": 2.673,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "elite",
@@ -11831,8 +12151,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 5.2,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 2.764,
+              "SpeedScale": 1.185
             },
             {
               "EnemyId": "elite",
@@ -11840,8 +12160,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 9.85,
-              "HealthScale": 1.22,
-              "SpeedScale": 1.0
+              "HealthScale": 2.764,
+              "SpeedScale": 1.185
             }
           ]
         },
@@ -11855,8 +12175,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 0.0,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "infantry",
@@ -11864,8 +12184,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 4.24,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "infantry",
@@ -11873,8 +12193,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 8.48,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "cavalry",
@@ -11882,8 +12202,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 0.8,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "cavalry",
@@ -11891,8 +12211,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 5.06,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "cavalry",
@@ -11900,8 +12220,8 @@
               "Count": 8,
               "Interval": 0.18,
               "Delay": 9.32,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "archer",
@@ -11909,8 +12229,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 1.4,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "archer",
@@ -11918,8 +12238,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 5.74,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "archer",
@@ -11927,8 +12247,8 @@
               "Count": 9,
               "Interval": 0.18,
               "Delay": 10.08,
-              "HealthScale": 1.2,
-              "SpeedScale": 1.0
+              "HealthScale": 1.991,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "elite",
@@ -11936,8 +12256,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 4.2,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.0
+              "HealthScale": 2.764,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "elite",
@@ -11945,8 +12265,8 @@
               "Count": 2,
               "Interval": 0.45,
               "Delay": 8.85,
-              "HealthScale": 1.18,
-              "SpeedScale": 1.0
+              "HealthScale": 2.764,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "boss_lv_bu",
@@ -11954,8 +12274,8 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 7.6,
-              "HealthScale": 0.64,
-              "SpeedScale": 1.0
+              "HealthScale": 1.577,
+              "SpeedScale": 1.198
             },
             {
               "EnemyId": "boss_sima_yi",
@@ -11963,13 +12283,13 @@
               "Count": 1,
               "Interval": 1.0,
               "Delay": 15.2,
-              "HealthScale": 0.56,
-              "SpeedScale": 1.0
+              "HealthScale": 1.38,
+              "SpeedScale": 1.198
             }
           ]
         }
       ],
-      "CombatRuleVersion": "relief-20261203-v1",
+      "CombatRuleVersion": "relief-20261207-v1",
       "Deployment": {
         "Enabled": false,
         "Minimum": {

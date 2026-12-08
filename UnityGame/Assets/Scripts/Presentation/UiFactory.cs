@@ -122,8 +122,10 @@ namespace YanyiSandpan.Presentation
             if (string.IsNullOrEmpty(path)) return null;
             Sprite sprite;
             if (sprites.TryGetValue(path, out sprite)) return sprite;
+            if (path.StartsWith("Game/Characters/"))
+                sprite = LoadRawSprite("Game/CharactersRelief/" + path.Substring("Game/Characters/".Length));
             string refined = ResolveRefinedPath(path);
-            if (refined != null) sprite = LoadRawSprite(refined);
+            if (sprite == null && refined != null) sprite = LoadRawSprite(refined);
             if (sprite == null) sprite = LoadRawSprite(path);
             if (sprite == null && path.StartsWith("Game/PortraitsRefined/"))
                 sprite = LoadRawSprite("Game/Portraits/" + path.Substring("Game/PortraitsRefined/".Length));

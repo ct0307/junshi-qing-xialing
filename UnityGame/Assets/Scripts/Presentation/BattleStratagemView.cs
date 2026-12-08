@@ -120,7 +120,7 @@ namespace YanyiSandpan.Presentation
                     ? "新手引导 1/3 · 布阵：点右下「一键布阵」或拖武将到玉石阵台（备战期全员免费）"
                     : "新手引导 1/3 · 部署：先点下方将册武将，再点道路旁绿点空位出阵";
             else if (onboardingStep == 1)
-                onboardingText.text = "新手引导 2/3 · 升阶：点击已出阵守将，军饷足够时点右下「升阶」解锁新能力";
+                onboardingText.text = "新手引导 2/3 · 升阶：点击已出阵守将，在弹出气泡中点「升阶」解锁新能力";
             else
                 onboardingText.text = "新手引导 3/3 · 下令：击退敌军攒满右下「令」印，点击施放「" + Session.GetStratagemDisplayName() + "」";
         }

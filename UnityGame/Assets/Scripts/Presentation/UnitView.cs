@@ -17,6 +17,7 @@ namespace YanyiSandpan.Presentation
         private readonly Image contactShadow;
         private readonly Image tierOuterRing;
         private readonly Image tierInnerGlow;
+        private readonly Image selectRing;
         private readonly RectTransform tierEmblemRoot;
         private readonly Image tierEmblem;
         private readonly Image enemyMarker;
@@ -50,6 +51,8 @@ namespace YanyiSandpan.Presentation
         private float lastY;
         private float marchPhase;
         private bool stunnedState;
+        private bool selectedState;
+        private float selectPulseAt = -10f;
         private float upgradePulseAt = -10f;
         private Vector2 retireVelocity;
         private float retireSpin;
@@ -83,6 +86,11 @@ namespace YanyiSandpan.Presentation
                 tierEmblem.rectTransform.pivot = new Vector2(.5f, .5f);
                 tierEmblem.rectTransform.anchoredPosition = Vector2.zero;
                 tierEmblemRoot.gameObject.SetActive(false);
+
+                selectRing = ui.Circle(Root, "选中高亮环", 0, 0, 148, 62, new Color(.22f, .88f, .64f, .95f), true);
+                selectRing.rectTransform.pivot = new Vector2(.5f, .5f);
+                selectRing.rectTransform.anchoredPosition = new Vector2(0f, -6f);
+                selectRing.gameObject.SetActive(false);
             }
             enemyMarker = ui.Box(Root, "敌军识别", -6, 4, 12, 12, BattlePalette.Danger, false);
             enemyMarker.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
@@ -162,6 +170,9 @@ namespace YanyiSandpan.Presentation
             lastY = 0f;
             marchPhase = (displayName != null ? displayName.GetHashCode() & 0xFF : 0) * 0.05f;
             stunnedState = false;
+            selectedState = false;
+            selectPulseAt = -10f;
+            if (selectRing != null) selectRing.gameObject.SetActive(false);
             upgradePulseAt = -10f;
             ApplyTierVisuals(0);
             this.displayName = displayName;
@@ -228,6 +239,23 @@ namespace YanyiSandpan.Presentation
             // 技能动作短暂优先；普攻仍有独立规则事件和弹道，不重启技能姿态。
             if (skill) skillAt = time;
             attackAt = time;
+        }
+        public void Attack(float time, bool skill, Point2 target)
+        {
+            Vector2 direction = new Vector2(target.X - Position.X, Position.Y - target.Y);
+            if (direction.sqrMagnitude > .01f)
+            {
+                attackDirection = direction.normalized;
+                if (!enemy && Mathf.Abs(direction.x) > 8f) facing = direction.x >= 0f ? 1f : -1f;
+            }
+            Attack(time, skill);
+        }
+        public void SetSelected(bool selected, float time)
+        {
+            if (enemy) return;
+            if (selected && !selectedState) selectPulseAt = time;
+            selectedState = selected;
+            if (selectRing != null) selectRing.gameObject.SetActive(selected && !IsRetiring);
         }
 
         public RectTransform RankRect { get { return (RectTransform)levelText.transform.parent; } }
@@ -357,18 +385,30 @@ namespace YanyiSandpan.Presentation
             float bob = breath * 1.4f;
             float upgradeElapsed = time - upgradePulseAt;
             float upgradePulse = upgradeElapsed >= 0 && upgradeElapsed < .42f ? Mathf.Sin(upgradeElapsed / .42f * Mathf.PI) : 0f;
+            float selectElapsed = time - selectPulseAt;
+            float selectPulse = selectElapsed >= 0 && selectElapsed < .26f ? Mathf.Sin(selectElapsed / .26f * Mathf.PI) : 0f;
             if (upgradePulse > 0.01f)
                 body.color = Color.Lerp(body.color, new Color(1f, 0.92f, 0.52f, 1f), upgradePulse * 0.72f);
-            float reach = skillActive ? (skillId == "cleave" ? 24 : skillId == "rain" ? 6 : skillId == "fire" ? 9 : 19) : 8;
-            Vector2 movement = skillActive ? attackDirection * (attack * reach) : Vector2.right * (attack * reach);
-            body.rectTransform.anchoredPosition = bodyOrigin + movement + new Vector2(0, bob + attack * 4f);
-            float lean = skillActive ? -attack * 6.0f * facing : 0f;
+            else if (selectPulse > 0.01f)
+                body.color = Color.Lerp(body.color, new Color(0.86f, 1f, 0.92f, 1f), selectPulse * 0.58f);
+            else if (attack > 0.12f)
+                body.color = Color.Lerp(body.color, new Color(1f, 0.96f, 0.84f, 1f), attack * (skillActive ? 0.36f : 0.20f));
+            float reach = skillActive ? (skillId == "cleave" ? 25 : skillId == "rain" ? 7 : skillId == "fire" ? 10 : 20) : 14;
+            Vector2 movement = attackDirection * (attack * reach);
+            body.rectTransform.anchoredPosition = bodyOrigin + movement + new Vector2(0, bob + attack * 3.5f + selectPulse * 8f);
+            float lean = skillActive ? -attack * 5.8f * facing : -attack * 3.5f * facing;
             body.rectTransform.localRotation = Quaternion.Euler(0, 0, lean);
-            // 友军保持严格等比缩放并严守顶栏安全边界；升阶以金光闪烁、底座法阵与徽标进化表达。
+            // 友军保持严格等比缩放并严守顶栏安全边界；升阶与选中以金翠光环、弹跳与徽标进化表达。
             float idleBreathScale = attack < 0.05f ? breath * 0.012f : 0f;
-            float uniformScale = 1f + idleBreathScale + attack * (skillActive ? .10f : .06f);
+            float uniformScale = 1f + idleBreathScale + attack * (skillActive ? .095f : .065f) + selectPulse * .07f;
             body.rectTransform.localScale = new Vector3(uniformScale * facing, uniformScale, 1f);
-            contactShadow.rectTransform.localScale = Vector3.one * (1f + attack * 0.06f + upgradePulse * 0.14f);
+            contactShadow.rectTransform.localScale = Vector3.one * (1f + attack * 0.08f + upgradePulse * 0.14f + selectPulse * 0.10f);
+            if (selectRing != null && selectRing.gameObject.activeSelf)
+            {
+                float ringBreath = 1f + 0.05f * Mathf.Sin(time * 5.2f) + selectPulse * 0.12f;
+                selectRing.rectTransform.localScale = new Vector3(ringBreath, ringBreath, 1f);
+                selectRing.color = new Color(.22f, .88f, .64f, 0.78f + 0.20f * Mathf.Sin(time * 5.2f));
+            }
             AnimateTierBase(time, upgradePulse);
         }
 

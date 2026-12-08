@@ -119,13 +119,15 @@ namespace YanyiSandpan.Presentation
                 SwapOrMoveToSlot(selectedSlot, hero);
                 return;
             }
-            if (reliefMode && Session.State == BattleState.Running && hero >= 0 && hero == selectedSlot)
+            if (reliefMode && hero >= 0 && hero == selectedSlot)
             {
-                if (TryDirectUpgradeOnField(hero)) return;
+                GameAudio.Button();
+                ClearHeroSelection();
+                return;
             }
-            if (selectedSlot >= 0 && hero < 0 && (CuratedSlots ? nearestCurated < 0 : DeploymentRules.FindNearest(level, point) < 0))
+            if (selectedSlot >= 0 && hero < 0 && (Session.State == BattleState.Running || (CuratedSlots ? nearestCurated < 0 : DeploymentRules.FindNearest(level, point) < 0)))
             {
-                selectedSlot = -1; previewSlot = -1; gridPointer = false; BuildCards(); RefreshHud(); return;
+                ClearHeroSelection(); gridPointer = false; return;
             }
             int id = hero >= 0 ? hero : (selectedSlot >= 0 && Session.State == BattleState.Preparation ? FindSmartSlot(point, selectedSlot) : (CuratedSlots ? nearestCurated : DeploymentRules.FindNearest(level, point)));
             if (id < 0) { GameAudio.Reject(); SetNotice(CuratedSlots ? "请点击玉石阵台部署或选中守将。" : "道路、水面和边界不能落将，请选择亮绿菱格空地。", true); return; }

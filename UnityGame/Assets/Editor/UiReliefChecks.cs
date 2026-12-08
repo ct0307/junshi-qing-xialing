@@ -102,25 +102,21 @@ public static class UiReliefChecks
                     "备战期应默认展开将册");
                 CaptureThree(scene, output, "huangjin-prep");
 
-                // 2. 点击开战按钮：将册自动收起，沙盘释放约80%视野
+                // 2. 点击开战按钮：自动切为底部常驻单行10将紧凑指挥条，取消冗余收起/展开按钮，沙盘释放约82%视野
                 Button mainOp = scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "战场主操作");
                 mainOp.onClick.Invoke();
                 scene.Flow.Tick(0.1f);
                 Require(!scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
-                    "开战后将册应自动收起为窄条");
+                    "开战后备战大将册应切换为常驻单行指挥条");
                 Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方收起窄条" && r.gameObject.activeInHierarchy),
-                    "开战后窄条应可见");
+                    "开战后常驻单行指挥条应可见");
+                Require(!scene.Root.GetComponentsInChildren<Button>(true).Any(b => b.name == "展开将册" || b.name == "收起将册"),
+                    "不应再保留冗余的收起/展开将册切换按钮");
+                Require(scene.Root.GetComponentsInChildren<Button>(false).Count(b => b.name.StartsWith("快捷将牌_")) == hj.RecommendedRoster.Count,
+                    "开战后底部单行指挥条应常驻显示全部10名随军快捷将牌");
                 VerifySingleRowHeader(scene.Root, "黄巾开战");
 
-                // 手动展开再收起，验证展开后点收起保持正常切换
-                scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "展开将册").onClick.Invoke();
-                Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
-                    "点击展开将册应恢复展开面板");
-                scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "收起将册").onClick.Invoke();
-                Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方收起窄条" && r.gameObject.activeInHierarchy),
-                    "点击收起将册应回到窄条");
-
-                // 验证：收起态点击场上第2页守将（鲁肃）自动展开并锁定；攒够军饷后再次点击场上直接升阶
+                // 验证：点击场上守将（鲁肃）就地弹出操作气泡并激活选中高亮环；攒够军饷后点击气泡升阶升至2阶
                 HeroUnit luSuUnit = battle.Heroes.FirstOrDefault(h => h.Definition.Id == "lu_su");
                 if (luSuUnit != null)
                 {
@@ -129,23 +125,28 @@ public static class UiReliefChecks
                     BattleView bv = (BattleView)battleViewField.GetValue(scene.Flow);
                     bv.ClickGrid(luSuUnit.Position);
                     scene.Flow.Tick(0);
-                    Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
-                        "点击场上守将后下方将册应自动展开以便快速升阶");
-                    Text growthTitle = scene.Root.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == "成长标题");
-                    Require(growthTitle != null && growthTitle.text.Contains("鲁肃"),
-                        "点击场上守将后右侧成长区应联动锁定鲁肃");
-                    Require(scene.Root.GetComponentsInChildren<Button>(false).Any(b => b.name == "战斗武将卡" && b.GetComponentsInChildren<Text>(true).Any(t => t.text.Contains("鲁肃"))),
-                        "点击第2页守将后将册应自动翻页显示鲁肃卡片");
+                    Require(!scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "下方展开将册" && r.gameObject.activeInHierarchy),
+                        "开战点击场上守将不应再弹回大将册遮挡战场");
+                    RectTransform popup = scene.Root.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "武将就地气泡");
+                    Require(popup != null && popup.gameObject.activeInHierarchy, "点击场上守将应就地弹出武将操作气泡");
+                    Text popupTitle = popup.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == "气泡将名");
+                    Require(popupTitle != null && popupTitle.text.Contains("鲁肃"), "就地气泡应准确显示被选中守将名称");
+                    Require(scene.Root.GetComponentsInChildren<RectTransform>(true).Any(r => r.name == "选中高亮环" && r.gameObject.activeInHierarchy),
+                        "点击场上守将应点亮脚底选中高亮环");
 
                     int luSuUpgradeCost = battle.GetUpgradeCost(luSuUnit.SlotId);
                     for (int w = 0; w < 600 && battle.Gold < luSuUpgradeCost; w++) scene.Flow.Tick(1f / 30f);
                     if (battle.CanAffordTransaction(luSuUpgradeCost))
                     {
-                        bv.ClickGrid(luSuUnit.Position);
+                        Button popupUpgrade = popup.GetComponentsInChildren<Button>(true).First(b => b.name == "气泡升阶");
+                        Require(popupUpgrade.interactable, "军饷足够时气泡升阶按钮必须可点击");
+                        popupUpgrade.onClick.Invoke();
                         scene.Flow.Tick(0);
-                        Require(luSuUnit.Level == 2, "已选中场上守将时二次点击应直接触发升阶（期望2阶，实际" + luSuUnit.Level + "阶）");
+                        Require(luSuUnit.Level == 2, "点击气泡升阶按钮后应成功升至2阶（实际" + luSuUnit.Level + "阶）");
                     }
-                    scene.Root.GetComponentsInChildren<Button>().First(b => b.name == "收起将册").onClick.Invoke();
+                    popup.GetComponentsInChildren<Button>(true).First(b => b.name == "气泡关闭").onClick.Invoke();
+                    scene.Flow.Tick(0);
+                    Require(!popup.gameObject.activeInHierarchy, "点击关闭后就地气泡应关闭");
                 }
 
                 // 验证：将首位守将升至3阶，脚底进化光环（阶位外阵+无双阵盘）应随阶位正确激活

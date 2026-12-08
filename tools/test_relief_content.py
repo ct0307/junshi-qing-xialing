@@ -39,7 +39,7 @@ class ReliefContentTest(unittest.TestCase):
         for old_lv, lv in zip(topo["Levels"], relief["Levels"]):
             lid = lv["Id"]
             with self.subTest(level=lid):
-                self.assertEqual(lv["CombatRuleVersion"], "relief-20261203-v1")
+                self.assertEqual(lv["CombatRuleVersion"], "relief-20261207-v1")
                 self.assertTrue(lv["WavePacing"]["Enabled"])
                 self.assertTrue(lv["Stratagem"]["Enabled"])
                 self.assertEqual(lv["Stratagem"]["Id"], expected_stratagems[lid])
@@ -62,8 +62,8 @@ class ReliefContentTest(unittest.TestCase):
                     self.assertGreaterEqual(rlen, 3350.0, f"{lid}/{r['Id']} 路径过短: {rlen:.1f}")
 
                 slots = lv["Slots"]
-                self.assertGreaterEqual(len(slots), 16, f"{lid} 阵台过少: {len(slots)}")
-                self.assertLessEqual(len(slots), 24, f"{lid} 阵台过多: {len(slots)}")
+                self.assertGreaterEqual(len(slots), 24, f"{lid} 阵台过少: {len(slots)}")
+                self.assertLessEqual(len(slots), 32, f"{lid} 阵台过多: {len(slots)}")
                 valid_tags = {"vantage", "lone", "flank"}
                 for s in slots:
                     self.assertIn(s.get("TerrainTag"), valid_tags, f"{lid} 阵台 {s['Id']} TerrainTag 无效: {s.get('TerrainTag')}")

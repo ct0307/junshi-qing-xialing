@@ -104,17 +104,17 @@ namespace YanyiSandpan.Presentation
             {
                 string fid = factionIds[i];
                 Color fColor = BattlePalette.FactionColor(fid);
-                UiButton button = ui.Button(parent, "", 200 + i * 140, 1014, 132, 54, ShowFactionRules, BattlePalette.Card, 18, false);
+                UiButton button = ui.Button(parent, "", 24 + i * 108, 1012, 102, 58, ShowFactionRules, BattlePalette.Card, 15, false);
                 button.Rect.name = "窄条军势_" + fid;
                 BattleTypography.Flat(button.Background);
                 UiSkin.ButtonRim(ui, button, false);
-                Image seal = ui.Box(button.Rect, "窄条军势印_" + fid, 6, 12, 28, 28, BattlePalette.Line, false);
+                Image seal = ui.Box(button.Rect, "窄条军势印_" + fid, 5, 16, 24, 24, BattlePalette.Line, false);
                 Sprite stamp = ui.LoadSprite("Game/UiSkin/stamp_seal_solid");
                 if (stamp != null) { seal.sprite = stamp; seal.preserveAspect = false; }
-                Text glyph = ui.Label(seal.transform, FactionName(fid), 0, 0, 28, 28, 17, BattlePalette.Silk, TextAnchor.MiddleCenter);
-                BattleTypography.Display(glyph, 17);
-                button.Label.rectTransform.anchoredPosition = new Vector2(38, 0);
-                button.Label.rectTransform.sizeDelta = new Vector2(88, 54);
+                Text glyph = ui.Label(seal.transform, FactionName(fid), 0, 0, 24, 24, 15, BattlePalette.Silk, TextAnchor.MiddleCenter);
+                BattleTypography.Display(glyph, 15);
+                button.Label.rectTransform.anchoredPosition = new Vector2(32, 0);
+                button.Label.rectTransform.sizeDelta = new Vector2(68, 58);
                 button.Label.alignment = TextAnchor.MiddleLeft;
                 button.Label.color = fColor;
                 collapsedFactionSeals.Add(seal);

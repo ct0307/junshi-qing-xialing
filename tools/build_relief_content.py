@@ -17,7 +17,7 @@ MAPS_DIR = GAME_DIR / "MapsRelief"
 SKIN_DIR = GAME_DIR / "UiSkin"
 FONT_PATH = GAME_DIR / "Fonts/ChineseDisplay.otf"
 FALLBACK_FONT_PATH = GAME_DIR / "Fonts/Chinese.otf"
-VERSION = "relief-20261203-v1"
+VERSION = "relief-20261207-v1"
 
 
 def smooth_route(points: list[tuple[float, float]]) -> list[dict]:
@@ -39,7 +39,7 @@ def smooth_route(points: list[tuple[float, float]]) -> list[dict]:
     return [{"X": round(x, 3), "Y": round(y, 3)} for x, y in result]
 
 
-# 五关长弯道折点与精选 20 战术阵台（vantage=湾心聚阵群, lone=孤峰瞭望台, flank=关隘侧翼位）
+# 五关长弯道折点与精选 28 战术阵台（vantage=湾心聚阵群, lone=孤峰瞭望台, flank=关隘侧翼位）
 RELIEF_ROUTE_POINTS = {
     "hulao": {
         "north": [(1815, 125), (1320, 128), (835, 138), (800, 315), (1565, 320), (1595, 445), (960, 455), (795, 540), (610, 415), (445, 665), (285, 440), (195, 520)],
@@ -68,6 +68,8 @@ RELIEF_CURATED_SLOTS = {
         (1085, 598, "vantage"), (1235, 608, "vantage"), (1375, 595, "vantage"),
         (935, 152, "lone"), (1665, 575, "lone"), (905, 835, "lone"), (1195, 175, "flank"),
         (680, 170, "flank"), (1375, 805, "flank"),
+        (1535, 390, "vantage"), (320, 585, "vantage"), (320, 765, "vantage"), (590, 810, "vantage"),
+        (1250, 795, "vantage"), (470, 780, "vantage"), (1430, 345, "vantage"), (1130, 810, "vantage"),
     ],
     "hulao": [
         (980, 540, "vantage"), (1100, 540, "vantage"), (1220, 540, "vantage"), (1340, 540, "vantage"),
@@ -75,6 +77,8 @@ RELIEF_CURATED_SLOTS = {
         (1080, 225, "vantage"), (1320, 225, "vantage"), (1080, 855, "vantage"), (1320, 855, "vantage"),
         (585, 200, "lone"), (1745, 540, "lone"), (555, 880, "lone"), (285, 755, "lone"),
         (1535, 225, "flank"), (1535, 855, "flank"), (375, 285, "flank"), (1485, 540, "flank"),
+        (950, 390, "vantage"), (950, 690, "vantage"), (950, 225, "vantage"), (950, 855, "vantage"),
+        (350, 405, "vantage"), (215, 375, "vantage"), (1700, 855, "flank"), (1700, 225, "flank"),
     ],
     "guandu": [
         (365, 520, "vantage"), (495, 535, "vantage"), (630, 535, "vantage"), (760, 535, "vantage"),
@@ -83,6 +87,8 @@ RELIEF_CURATED_SLOTS = {
         (1515, 275, "vantage"), (720, 815, "vantage"),
         (1425, 835, "lone"), (1070, 845, "lone"), (85, 230, "lone"), (1725, 795, "lone"),
         (1465, 535, "flank"), (340, 935, "flank"), (100, 625, "flank"),
+        (1505, 405, "vantage"), (1700, 510, "vantage"), (380, 735, "vantage"), (275, 390, "vantage"),
+        (1610, 600, "vantage"), (395, 360, "vantage"), (290, 630, "vantage"), (1010, 390, "vantage"),
     ],
     "chibi": [
         (695, 540, "vantage"), (835, 540, "vantage"), (975, 540, "vantage"), (1115, 540, "vantage"),
@@ -90,6 +96,8 @@ RELIEF_CURATED_SLOTS = {
         (305, 795, "vantage"), (535, 815, "vantage"), (835, 825, "vantage"), (1135, 885, "vantage"), (1135, 745, "vantage"),
         (1435, 265, "flank"), (1435, 815, "flank"),
         (1695, 255, "lone"), (1695, 825, "lone"), (325, 540, "lone"), (1660, 540, "lone"),
+        (305, 150, "vantage"), (1355, 915, "vantage"), (1355, 165, "vantage"), (620, 720, "vantage"),
+        (620, 360, "vantage"), (920, 915, "vantage"), (920, 165, "vantage"), (1490, 150, "vantage"),
     ],
     "finale": [
         (725, 605, "vantage"), (565, 545, "vantage"), (415, 645, "vantage"), (955, 215, "vantage"),
@@ -97,6 +105,8 @@ RELIEF_CURATED_SLOTS = {
         (645, 215, "vantage"), (1320, 240, "vantage"), (1280, 835, "vantage"), (1605, 815, "vantage"),
         (285, 245, "lone"), (1585, 255, "lone"), (285, 875, "lone"), (965, 835, "lone"),
         (1600, 480, "flank"), (1570, 680, "flank"), (635, 845, "flank"), (1725, 755, "flank"),
+        (515, 405, "vantage"), (650, 405, "vantage"), (485, 765, "vantage"), (845, 435, "vantage"),
+        (275, 495, "vantage"), (695, 735, "vantage"), (935, 345, "vantage"), (125, 705, "lone"),
     ],
 }
 
@@ -781,7 +791,43 @@ def build_database() -> dict:
                 "BossMaxHealthRatio": 0.08,
                 "BossStunSeconds": 2.0,
             }
+        # 方案 A 难度重平衡：保留备战 10 将全员免费上阵与杂兵脆皮清屏底色，
+        # 按关序与波次递增强化盾兵/精锐/军医/Boss 血量及推进速度，拉出 1×/2×/3× 真实战术张力。
+        apply_difficulty_pressure(lv["Waves"], lid)
     return relief
+
+
+DIFFICULTY_PROFILES = {
+    "huangjin": {"fodder": 1.24, "shield": 1.58, "elite": 1.65, "boss": 1.95, "speed": 1.09},
+    "hulao":    {"fodder": 1.32, "shield": 1.74, "elite": 1.84, "boss": 2.10, "speed": 1.12},
+    "guandu":   {"fodder": 1.54, "shield": 2.12, "elite": 2.30, "boss": 2.65, "speed": 1.20},
+    "chibi":    {"fodder": 1.12, "shield": 1.36, "elite": 1.46, "boss": 1.58, "speed": 1.05},
+    "finale":   {"fodder": 1.36, "shield": 1.78, "elite": 1.92, "boss": 2.02, "speed": 1.13},
+}
+
+
+def apply_difficulty_pressure(waves: list[dict], level_id: str) -> None:
+    prof = DIFFICULTY_PROFILES.get(level_id)
+    if not prof or not waves:
+        return
+    total = max(1, len(waves) - 1)
+    for idx, wave in enumerate(waves):
+        progress = idx / total
+        # 前期温和、中后段显著抬升压迫感
+        wave_hp_ramp = 0.94 + 0.28 * progress
+        wave_spd_ramp = 0.98 + 0.08 * progress
+        for g in wave["Groups"]:
+            eid = g["EnemyId"]
+            if eid in ("infantry", "archer", "cavalry"):
+                hp_mul = prof["fodder"]
+            elif eid == "shield":
+                hp_mul = prof["shield"]
+            elif eid in ("elite", "healer"):
+                hp_mul = prof["elite"]
+            else:
+                hp_mul = prof["boss"]
+            g["HealthScale"] = round(g.get("HealthScale", 1.0) * hp_mul * wave_hp_ramp, 3)
+            g["SpeedScale"] = round(g.get("SpeedScale", 1.0) * prof["speed"] * wave_spd_ramp, 3)
 
 
 def generate_stratagem_assets() -> None:

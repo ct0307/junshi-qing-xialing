@@ -12,6 +12,7 @@ namespace YanyiSandpan.Presentation
         private readonly RectTransform parent;
         private readonly RectTransform fieldParent;
         private readonly Dictionary<string, Sprite[]> atlases = new Dictionary<string, Sprite[]>();
+        private readonly Dictionary<string, Sprite> vfxSprites = new Dictionary<string, Sprite>();
         private readonly List<Effect> active = new List<Effect>();
         private readonly Stack<Effect> pool = new Stack<Effect>();
         private readonly List<CueStamp> recentCues = new List<CueStamp>();
@@ -40,7 +41,10 @@ namespace YanyiSandpan.Presentation
 
         public void Emit(BattleEvent item, HeroDefinition hero, BattleFeedbackResult feedback)
         {
-            EmitCore(item, hero, feedback, Mathf.Max(0, gameTime - item.OccurredAt));
+            // item.OccurredAt 使用规则时钟 Session.Time，必须与同源时钟 sessionTime 相减，
+            // 既避免备战停留期间实秒 gameTime 偏移吞掉全场出手特效，也确保真正过期的历史事件不会重播。
+            float age = Mathf.Max(0f, sessionTime - item.OccurredAt);
+            EmitCore(item, hero, feedback, age);
         }
 
         private void EmitCore(BattleEvent item, HeroDefinition hero, BattleFeedbackResult feedback, float age)
@@ -136,29 +140,30 @@ namespace YanyiSandpan.Presentation
             switch (skill)
             {
                 case "focus":
-                    Streak(item.Position, item.Target, new Color(.46f, .90f, .70f, .90f), .16f, 7f);
-                    Ring(item.Target, 40, .18f, new Color(.84f, .96f, .64f, .85f), false);
+                    DualStreak(item.Position, item.Target, new Color(.28f, .92f, .64f, .96f), new Color(.92f, 1f, .92f, .96f), .24f, 14f);
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 30), .26f, 138, false, 1);
                     break;
                 case "cleave":
-                    Streak(item.Position, item.Target, new Color(.98f, .44f, .24f, .92f), .16f, 8f);
-                    Ring(item.Target, 42, .18f, new Color(1f, .72f, .32f, .85f), false);
+                    DualStreak(item.Position, item.Target, new Color(1f, .38f, .18f, .98f), new Color(1f, .94f, .74f, .96f), .25f, 16f);
+                    Sequence("slash_crimson", new Point2(item.Target.X, item.Target.Y - 32), .28f, 152, false, 1);
                     break;
                 case "duelist":
-                    Streak(item.Position, item.Target, new Color(.90f, .66f, .30f, .90f), .16f, 8f);
-                    Ring(item.Target, 40, .18f, BattlePalette.Copper, false);
+                    DualStreak(item.Position, item.Target, new Color(.96f, .68f, .22f, .96f), new Color(1f, .96f, .80f, .96f), .24f, 15f);
+                    Sequence("slash_crimson", new Point2(item.Target.X, item.Target.Y - 30), .26f, 138, false, 1);
                     break;
                 case "stun":
-                    Streak(item.Position, item.Target, new Color(1f, .76f, .28f, .90f), .16f, 7f);
-                    Ring(item.Target, 40, .18f, UiFactory.Gold, false);
+                    DualStreak(item.Position, item.Target, new Color(1f, .78f, .24f, .96f), new Color(1f, .97f, .82f, .96f), .24f, 14f);
+                    Sequence("slash_crimson", new Point2(item.Target.X, item.Target.Y - 30), .26f, 136, false, 1);
                     break;
                 case "splash":
-                    Streak(item.Position, item.Target, new Color(.56f, .84f, .96f, .90f), .16f, 7f);
-                    Ring(item.Target, 40, .18f, new Color(.82f, .92f, 1f, .85f), false);
+                    DualStreak(item.Position, item.Target, new Color(.44f, .86f, 1f, .96f), new Color(.92f, .98f, 1f, .96f), .24f, 14f);
+                    Sequence("slash", new Point2(item.Target.X, item.Target.Y - 30), .26f, 136, false, 1);
                     break;
                 case "pierce":
                 case "knockback":
                 case "adaptive":
-                    Projectile(item.Position, item.Target, new Color(.74f, .96f, .94f, 1f), .16f, 30f);
+                    SpriteProjectile(item.Position, item.Target, "vfx_arrow_gold", new Color(.78f, 1f, .96f, 1f), .22f, 92f, 44f, 1);
+                    Ring(item.Target, 54, .22f, new Color(.74f, .98f, .96f, .90f), false, 1);
                     break;
                 case "sniper":
                 case "twin":
@@ -166,30 +171,35 @@ namespace YanyiSandpan.Presentation
                 case "execute":
                 case "assist":
                 case "ambush":
-                    Projectile(item.Position, item.Target, skill == "execute" ? new Color(1f, .52f, .40f, 1f) : new Color(1f, .88f, .50f, 1f), .17f, 28f);
+                    Color arrowTint = skill == "execute" ? new Color(1f, .76f, .68f, 1f) : Color.white;
+                    SpriteProjectile(item.Position, item.Target, "vfx_arrow_gold", arrowTint, .22f, 94f, 46f, 1);
+                    Ring(item.Target, 52, .20f, new Color(1f, .86f, .38f, .90f), false, 1);
                     break;
                 case "fire":
                 case "spread_fire":
-                    Projectile(item.Position, item.Target, new Color(1f, .54f, .20f, 1f), .18f, 22f);
+                    SpriteProjectile(item.Position, item.Target, "vfx_fire_burst", Color.white, .24f, 58f, 58f, 1);
+                    Sequence("fire", new Point2(item.Target.X, item.Target.Y - 26), .30f, 106, false, 1);
                     break;
                 case "slow":
-                    Projectile(item.Position, item.Target, UiFactory.Hex("7BD8C6"), .18f, 22f);
+                    SpriteProjectile(item.Position, item.Target, "vfx_frost_wind", Color.white, .24f, 56f, 56f, 1);
+                    Sequence("frost", new Point2(item.Target.X, item.Target.Y - 28), .28f, 108, false, 1);
                     break;
                 case "chain":
                 case "disrupt":
-                    Projectile(item.Position, item.Target, new Color(.78f, .58f, 1f, 1f), .16f, 24f);
+                    DualStreak(item.Position, item.Target, new Color(.74f, .48f, 1f, .95f), new Color(.95f, .88f, 1f, .95f), .22f, 11f);
+                    Sequence("lightning", new Point2(item.Target.X, item.Target.Y - 30), .26f, 124, false, 1);
                     break;
                 case "mark":
-                    Projectile(item.Position, item.Target, UiFactory.Hex("70CBE0"), .18f, 23f);
-                    break;
                 case "vulnerable":
-                    Projectile(item.Position, item.Target, new Color(.98f, .48f, .64f, 1f), .18f, 22f);
-                    break;
                 case "heal":
-                    Projectile(item.Position, item.Target, new Color(.44f, .88f, .56f, 1f), .18f, 20f);
+                    Color orbTint = skill == "vulnerable" ? new Color(1f, .72f, .86f, 1f)
+                        : skill == "heal" ? new Color(.76f, 1f, .82f, 1f) : Color.white;
+                    SpriteProjectile(item.Position, item.Target, "vfx_frost_wind", orbTint, .23f, 52f, 52f, 1);
+                    Sequence("frost", new Point2(item.Target.X, item.Target.Y - 28), .26f, 96, false, 1);
                     break;
                 default:
-                    Projectile(item.Position, item.Target, UiFactory.Gold, .18f, 22f);
+                    SpriteProjectile(item.Position, item.Target, "vfx_arrow_gold", Color.white, .22f, 88f, 42f, 1);
+                    Ring(item.Target, 48, .20f, UiFactory.Gold, false, 1);
                     break;
             }
         }
@@ -686,9 +696,50 @@ namespace YanyiSandpan.Presentation
             UiFactory.Move(effect.Root, point.X, point.Y);
         }
 
-        private void Streak(Point2 from, Point2 to, Color color, float duration, float width)
+        private Sprite LoadVfxSprite(string name)
         {
-            Effect effect = Take(duration);
+            Sprite cached;
+            if (vfxSprites.TryGetValue(name, out cached)) return cached;
+            Sprite loaded = ui.LoadSprite("Game/EffectsRelief/" + name);
+            vfxSprites[name] = loaded;
+            return loaded;
+        }
+
+        private void SpriteProjectile(Point2 from, Point2 to, string spriteName, Color tint, float duration, float width, float height, int priority = 1)
+        {
+            Sprite sp = LoadVfxSprite(spriteName);
+            if (sp == null)
+            {
+                Projectile(from, to, tint, duration, Mathf.Max(46f, width * 0.6f), false, 8f, 14f, priority);
+                return;
+            }
+            Effect effect = Take(duration, false, priority);
+            if (effect == null) return;
+            effect.Projectile = true;
+            effect.Color = tint;
+            effect.Start = new Vector2(from.X, from.Y - 64);
+            effect.End = new Vector2(to.X, to.Y - 38);
+            Vector2 delta = effect.End - effect.Start;
+            effect.Root.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            effect.Image.gameObject.SetActive(true);
+            effect.Image.sprite = sp;
+            effect.Image.color = tint;
+            effect.Image.rectTransform.pivot = new Vector2(.5f, .5f);
+            effect.Image.rectTransform.sizeDelta = new Vector2(width, height);
+            UiFactory.Move(effect.Image.rectTransform, -width * .28f, 0f);
+            effect.Head.gameObject.SetActive(false);
+            UiFactory.Move(effect.Root, effect.Start.x, effect.Start.y);
+        }
+
+        private void DualStreak(Point2 from, Point2 to, Color outerColor, Color coreColor, float duration, float width)
+        {
+            Streak(from, to, outerColor, duration, width, 1);
+            Streak(from, to, coreColor, duration * 0.82f, Mathf.Max(4f, width * 0.36f), 1);
+        }
+
+        private void Streak(Point2 from, Point2 to, Color color, float duration, float width, int priority = 0)
+        {
+            Effect effect = Take(duration, false, priority);
             if (effect == null) return;
             UiFactory.Move(effect.Root, from.X, from.Y - 64);
             Vector2 delta = new Vector2(to.X - from.X, to.Y - from.Y + 23);
@@ -701,9 +752,9 @@ namespace YanyiSandpan.Presentation
             effect.Image.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
         }
 
-        private void Projectile(Point2 from, Point2 to, Color color, float duration, float length, bool important = false)
+        private void Projectile(Point2 from, Point2 to, Color color, float duration, float length, bool important = false, float thickness = 7.5f, float headSize = 14f, int priority = 0)
         {
-            Effect effect = Take(duration, important);
+            Effect effect = Take(duration, important, priority);
             if (effect == null) return;
             effect.Projectile = true;
             effect.Color = color;
@@ -713,20 +764,22 @@ namespace YanyiSandpan.Presentation
             effect.Root.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
             effect.Image.gameObject.SetActive(true);
             effect.Image.color = color;
-            effect.Image.rectTransform.sizeDelta = new Vector2(length, 3);
-            UiFactory.Move(effect.Image.rectTransform, -length, -1.5f);
+            effect.Image.rectTransform.sizeDelta = new Vector2(length, thickness);
+            UiFactory.Move(effect.Image.rectTransform, -length, -thickness * 0.5f);
             effect.Head.gameObject.SetActive(true);
-            effect.Head.color = color;
+            effect.Head.rectTransform.sizeDelta = new Vector2(headSize, headSize);
+            UiFactory.Move(effect.Head.rectTransform, -headSize * 0.5f, -headSize * 0.5f);
+            effect.Head.color = Color.Lerp(color, Color.white, 0.45f);
             UiFactory.Move(effect.Root, effect.Start.x, effect.Start.y);
         }
 
-        private void Ring(Point2 position, float size, float duration, Color color, bool important)
+        private void Ring(Point2 position, float size, float duration, Color color, bool important, int priority = 0)
         {
-            Effect effect = Take(duration, important);
+            Effect effect = Take(duration, important, priority);
             if (effect == null) return;
             effect.Expanding = true;
             effect.Size = size;
-            effect.Color = new Color(color.r, color.g, color.b, .75f);
+            effect.Color = new Color(color.r, color.g, color.b, .84f);
             effect.Image.gameObject.SetActive(true);
             effect.Image.sprite = effect.RingSprite;
             effect.Image.color = effect.Color;
@@ -848,7 +901,13 @@ namespace YanyiSandpan.Presentation
         {
             Sprite[] result;
             if (atlases.TryGetValue(name, out result)) return result;
-            Texture2D texture = Resources.Load<Texture2D>("Game/Effects/" + name + "_atlas");
+            Texture2D texture = Resources.Load<Texture2D>("Game/EffectsRelief/" + name + "_atlas");
+            if (texture == null)
+            {
+                Sprite reliefSprite = Resources.Load<Sprite>("Game/EffectsRelief/" + name + "_atlas");
+                if (reliefSprite != null) texture = reliefSprite.texture;
+            }
+            if (texture == null) texture = Resources.Load<Texture2D>("Game/Effects/" + name + "_atlas");
             if (texture == null)
             {
                 Sprite atlasSprite = Resources.Load<Sprite>("Game/Effects/" + name + "_atlas");

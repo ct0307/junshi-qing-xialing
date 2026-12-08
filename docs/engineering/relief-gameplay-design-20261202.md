@@ -236,4 +236,14 @@
   - `2×` 五关全 `Victory`、`城防=30`、零漏兵。
   - `3×` 虎牢/官渡/终局 `Victory`（满城防 30），黄巾 `Victory`（城防 14、漏 4），赤壁 `Victory`（城防 15、漏 5）。
 - **自动化回归与交叉审查**：`tools/build_relief_content.py --verify-only`、`tools/test_relief_content.py`、6 套 C# 全量回归（`Run-ReliefDomainTests.ps1` 14/14、`Run-Tests.ps1`、`Run-FactionTests.ps1` 22/22、`Run-RaceTests.ps1` 16+23 项与 118 项纪录检查、`Run-MapDeploymentTests.ps1` 2614 项、`Run-FeedbackTests.ps1` 7/7）、`Build-Game.ps1 -Target Relief` 五关 UI 自动化与截图人工查验、以及 `codex exec review --uncommitted` 3 项发现（版本隔离 `relief-20261203-v1`、`recall` 动作编解码、`BattleView` 非免费模式提示分流）全部修复并复测通过。
-- **双端交付产物**：Windows 试玩包 `UnityGame/Builds/Relief-20261202/Windows/YanyiSandpan.exe`（BuildReport 总大小 `448,781,263` 字节）与 Android APK `UnityGame/Builds/Relief-20261202/Android/YanyiSandpan.apk`（APK 实际大小 `120,260,614` 字节 / BuildReport `843,617,343` 字节，`apksigner verify` V2 验签通过）；真机触控、帧率与跨进程存档待实机手测。
+- **双端交付产物**：Windows 试玩包 `UnityGame/Builds/Relief-20261202/Windows/YanyiSandpan.exe`（BuildReport 总大小 `519,901,791` 字节）与 Android APK `UnityGame/Builds/Relief-20261202/Android/YanyiSandpan.apk`（APK 实际大小 `137,607,618` 字节 / BuildReport `932,270,978` 字节，`apksigner verify` V2 验签通过）；真机触控、帧率与跨进程存档待实机手测。
+
+## 13. M4 全面试玩反馈精修（2026-12-08）
+
+基于真人实机试玩提出的 6 项核心反馈完成端到端升级（新成绩隔离版本 `relief-20261207-v1`）：
+1. **后三关 2K 厚涂古风绘卷重塑**：借 Google Flow（Nano Banana 2.1 2K）以黄巾为质感标杆 1:1 锁定重绘 `MapsRelief/{guandu,chibi,finale}.png`，拉齐五关阳光草坪、野花树影、车辙古道与城楼品质，经 28 阵位与路线红线叠加零误差核验。
+2. **每关扩充至 28 处战术阵台**：在保留每关 ≥3 处孤峰独守位（≥220px）与赤壁江心 4 连木筏的前提下，每关从 20 槽扩充至 28 槽（距路 ≥68px、两两间距 ≥108px）。
+3. **方案 A 难度重平衡**：保留备战 10 将免费出阵与杂兵脆皮清屏底色，按关序与波次递进强化盾兵/精锐/军医/Boss 压迫力（`m4-rebalanced-metrics.json` 实测 15/15 账本全通：1× 五关全胜满城防 30、空窗 1.9%–5.8%；2× 五关险胜有明显压力；3× 不再无脑满血碾压，赤壁与终局自动阵翻车、黄巾/虎牢/官渡大幅漏兵）。
+4. **全员 25 名无木底座动感厚涂名将（`Game/CharactersRelief/`）**：3 张 2K 3×3 九宫格精切去底（含 3 位弓手弓弦镂空与顶栏安全边界校准），零破坏历史 `Characters/` 与 `CharactersRefined/` 基准。
+5. **6 套高燃国风发光透明特效（`Game/EffectsRelief/`）与时钟 Bug 根治**：修复 `BattleEffects.Emit` 实秒/规则时钟错位相减导致备战停留后全场出手特效被吞的根因，新增青龙翡翠刀光、赤焰霸王斩、烈焰火旋、破风金羽箭、紫金天雷与青玉八卦罡风图集，并补齐武将普攻定向挥砍前冲动作。
+6. **点击就地操作气泡 + 常驻 10 将紧凑指挥条**：移除冗余的“收起/展开将册”切换按钮，开战常驻单行 10 将快捷头像栏（亮翠绿「升」角标，释放 ~83% 战场视野）；点中武将触发弹跳与脚底金翠呼吸光环、持久射程圈及身旁就地操作气泡（升阶/撤回/详情）。

@@ -216,15 +216,6 @@ namespace YanyiSandpan.Presentation
                 notice = ui.Label(expandedDockRoot, "", 216, 898, 1070, 26, 18, BattlePalette.Muted);
                 notice.gameObject.name = "军令通知";
                 BuildFactionBar(expandedDockRoot);
-                UiButton collapseBtn = ui.Button(expandedDockRoot, "收起将册 ▾", 1142, 852, 144, 44, () =>
-                {
-                    GameAudio.Button();
-                    SetRosterExpanded(false);
-                }, BattlePalette.Mist, 20, false);
-                BattleTypography.Flat(collapseBtn.Background);
-                UiSkin.ButtonRim(ui, collapseBtn, false);
-                collapseBtn.Label.color = BattlePalette.Jade;
-                collapseBtn.Rect.name = "收起将册";
                 cardLayer = ui.Rect(expandedDockRoot, "五张武将卡", 0, 0, 1455, 1080);
                 ui.Box(expandedDockRoot, "详情分隔", 1452, 854, 1, 212, BattlePalette.Line, false);
                 Image growthPanel = ui.Box(expandedDockRoot, "成长浅玉底", 1468, 852, 420, 216, BattlePalette.Card, false);
@@ -252,18 +243,7 @@ namespace YanyiSandpan.Presentation
                 collapsedDockRoot = ui.Rect(root, "下方收起窄条", 0, 0, 1920, 1080);
                 ui.Box(collapsedDockRoot, "窄条背景", 0, 1002, 1920, 78, new Color(BattlePalette.Silk.r, BattlePalette.Silk.g, BattlePalette.Silk.b, .96f), false);
                 ui.Box(collapsedDockRoot, "窄条铜线", 24, 1002, 1872, 2, BattlePalette.Copper, false);
-                UiButton expandBtn = ui.Button(collapsedDockRoot, "展开将册 ▴", 24, 1010, 164, 62, () =>
-                {
-                    GameAudio.Button();
-                    SetRosterExpanded(true);
-                }, BattlePalette.Mist, 22, false);
-                BattleTypography.Flat(expandBtn.Background);
-                UiSkin.ButtonRim(ui, expandBtn, false);
-                expandBtn.Label.color = BattlePalette.Jade;
-                expandBtn.Rect.name = "展开将册";
                 BuildCollapsedFactionBar(collapsedDockRoot);
-                collapsedNotice = ui.Label(collapsedDockRoot, "", 768, 1012, 846, 58, 19, BattlePalette.Muted);
-                collapsedNotice.gameObject.name = "窄条军令通知";
                 collapsedDockRoot.gameObject.SetActive(false);
             }
             else
@@ -365,6 +345,7 @@ namespace YanyiSandpan.Presentation
             }
             BuildCards();
             BuildStratagemUi(ground);
+            BuildReliefQuickRosterAndPopup();
             RefreshHud();
             SetNotice(GetTutorialHint() ?? "先选武将，再点空位部署；准备好后点击右上开战。");
         }
@@ -373,7 +354,13 @@ namespace YanyiSandpan.Presentation
         {
             if (Session.State != BattleState.Preparation) return;
             Session.Start();
-            if (reliefMode) SetRosterExpanded(false);
+            if (reliefMode)
+            {
+                selectedSlot = -1;
+                selectedHero = null;
+                previewSlot = -1;
+                SetRosterExpanded(false);
+            }
             GameAudio.Button();
             GameAudio.SyncBattle(Session);
             SetNotice("敌军来袭！敌将抵城扣城防，城防归零才失败；守完全部波次且城防仍存即可胜利。");
@@ -426,15 +413,20 @@ namespace YanyiSandpan.Presentation
 
         private void ClickSlot(int slotId)
         {
-            rangeUntil = Session.Time + 1.6f;
+            rangeUntil = reliefMode ? Session.Time + 9999f : Session.Time + 1.6f;
             HeroUnit unit = Session.Heroes.Find(h => h.SlotId == slotId);
             if (unit != null)
             {
                 GameAudio.Button();
                 selectedSlot = slotId;
                 selectedHero = null;
-                FocusRosterOnHero(unit.Definition.Id, true);
-                SetNotice("已选" + unit.Definition.Name + (Session.State == BattleState.Preparation ? " · 可点空位调位，或点右下升级。" : " · 已在下方选中，可点右下升级。"));
+                if (!reliefMode) FocusRosterOnHero(unit.Definition.Id, true);
+                else
+                {
+                    UnitView uv;
+                    if (heroViews.TryGetValue(slotId, out uv)) uv.SetSelected(true, uiClock);
+                }
+                SetNotice("已选" + unit.Definition.Name + (Session.State == BattleState.Preparation ? " · 可拖拽互换或点气泡升阶/撤回。" : " · 可直接点击气泡「升阶」或查看详情。"));
             }
             else if (!string.IsNullOrEmpty(selectedHero))
             {
@@ -858,7 +850,7 @@ namespace YanyiSandpan.Presentation
                 {
                     detailInfo.text = Session.Heroes.Count == 0 ? "备战期全员免费出阵。\n点「一键布阵」或拖武将到玉石阵台。" :
                         Session.State == BattleState.Preparation ? (unrecruited > 0 ? "尚有 " + unrecruited + " 名武将待出阵。\n可继续布阵或点下方一键补满。" : "已满阵 · 可拖拽守将互换阵位，\n或提前升阶后点击右上开战。") :
-                        "点击守将选中，再轻点可直接升阶。\n专注养核心与抓准下令时机。";
+                        "点击守将或底部快捷将牌弹出气泡升阶。\n专注养核心与抓准下令时机。";
                     bool showAutoDeploy = Session.State == BattleState.Preparation && unrecruited > 0;
                     actionButton.Label.text = showAutoDeploy ? "一键布阵（余 " + unrecruited + " 将）" :
                         Session.State == BattleState.Preparation ? "已满阵，点击右上开战" : "选将与升级可随时进行";
@@ -877,8 +869,12 @@ namespace YanyiSandpan.Presentation
                     actionButton.Label.color = BattlePalette.Muted;
                 }
             }
+            if (reliefMode && Session.State != BattleState.Preparation && rosterExpanded)
+                SetRosterExpanded(false);
             RefreshPlacement();
             RefreshStratagemUi();
+            RefreshQuickRosterBadges();
+            RefreshHeroPopup();
             if (noticeUntil <= 0) RefreshHint();
         }
 
@@ -1071,8 +1067,8 @@ namespace YanyiSandpan.Presentation
                 if (battleEvent.Kind == "attack" || battleEvent.Kind == "basic_attack")
                 {
                     HeroUnit unit = Session.Heroes.Find(h => h.Definition.Id == battleEvent.HeroId);
-                    if (unit != null && heroViews.ContainsKey(unit.SlotId) && battleEvent.Kind == "basic_attack")
-                        heroViews[unit.SlotId].Attack(battleEvent.OccurredAt, false);
+                    if (unit != null && heroViews.ContainsKey(unit.SlotId))
+                        heroViews[unit.SlotId].Attack(battleEvent.OccurredAt, battleEvent.Kind == "attack", battleEvent.Target);
                 }
                 else if (battleEvent.Kind == "hit")
                 {
