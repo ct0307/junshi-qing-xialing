@@ -43,32 +43,34 @@ namespace YanyiSandpan.Presentation
         {
             if (!reliefMode) return;
 
-            // 1. 构建底部常驻单行 10 将快捷头像条（位于阵营徽章与军师下令按钮之间：x=462..1612, y=1008..1074）
+            // 名签、阶位和升阶角标分区，横向热区之间留出空隙。
             quickBadges.Clear();
             int count = Mathf.Min(10, roster.Count);
-            float startX = 466f;
-            float totalW = 1144f;
-            float gap = 6f;
-            float cellW = count > 0 ? Mathf.Floor((totalW - gap * (count - 1)) / count) : 108f;
+            const float cellW = 106f, step = 116f;
+            float startX = 960f - (count * step - 10) * .5f;
             for (int i = 0; i < count; i++)
             {
                 HeroDefinition hero = database.FindHero(roster[i]);
                 if (hero == null) continue;
                 string heroId = hero.Id;
-                float x = startX + i * (cellW + gap);
-                UiButton btn = ui.Button(collapsedDockRoot, "", x, 1008, cellW, 66, () => OnClickQuickHeroBadge(heroId), BattlePalette.Card, 16, false);
+                UiButton btn = ui.Button(collapsedDockRoot, "", startX + i * step, 954, cellW, 118,
+                    () => OnClickQuickHeroBadge(heroId), InkWash.Ink, 18, false);
                 btn.Rect.name = "快捷将牌_" + heroId;
                 BattleTypography.Flat(btn.Background);
-                ui.Border(btn.Background, BattlePalette.Copper, 1.5f);
-
-                Image portrait = UiSkin.PortraitBox(ui, btn.Rect, UiFactory.PortraitPath(heroId), 3, 6, 46, 54);
-                Text nameTxt = ui.Label(btn.Rect, hero.Name, 51, 6, cellW - 53, 26, 15, BattlePalette.Ink, TextAnchor.MiddleLeft);
-                BattleTypography.Display(nameTxt, 15);
-                Text rankTxt = ui.Label(btn.Rect, "1阶", 51, 34, cellW - 53, 24, 14, BattlePalette.Muted, TextAnchor.MiddleLeft);
+                ui.Border(btn.Background, InkWash.Gold, 1.5f);
+                UiFactory.ExpandHitArea(btn.Background, 3, 5, 3, 5);
+                if (gridGround != null) btn.Rect.gameObject.AddComponent<CardDeploymentDrag>().Configure(gridGround, this, heroId);
+                Image portrait = ui.Picture(btn.Rect, UiFactory.PortraitPath(heroId), 3, 1, 100, 100);
+                InkWash.Fade(ui, btn.Rect, "名签墨色", 60, cellW, 40, false, false);
+                ui.Box(btn.Rect, "将名底", 0, 100, cellW, 18, InkWash.Ink, false);
+                Text nameTxt = ui.Label(btn.Rect, hero.Name, 0, 82, cellW, 35, 22, InkWash.Silk, TextAnchor.MiddleCenter);
+                BattleTypography.Display(nameTxt, 22);
+                Image rank = ui.Box(btn.Rect, "阶位底", 0, 0, 42, 29, InkWash.Glass, false);
+                Text rankTxt = ui.Label(rank.transform, "", 0, 0, 42, 29, 18, InkWash.Gold, TextAnchor.MiddleCenter);
                 rankTxt.gameObject.name = "快捷阶标";
 
-                Image upDot = ui.Box(btn.Rect, "快捷可升", cellW - 24, 4, 20, 20, BattlePalette.Jade, false);
-                Text upLbl = ui.Label(upDot.transform, "升", 0, 0, 20, 20, 13, BattlePalette.Silk, TextAnchor.MiddleCenter);
+                Image upDot = ui.Box(btn.Rect, "快捷可升", cellW - 30, 0, 30, 30, BattlePalette.Jade, false);
+                Text upLbl = ui.Label(upDot.transform, "升", 0, 0, 30, 30, 19, InkWash.Silk, TextAnchor.MiddleCenter);
                 upLbl.raycastTarget = false;
                 upDot.gameObject.SetActive(false);
 
@@ -76,20 +78,20 @@ namespace YanyiSandpan.Presentation
             }
 
             // 2. 构建选中武将时的就地操作气泡（挂载在 root 屏层，自动贴靠武将上方或下方且防出屏）
-            heroPopupRoot = ui.Rect(root, "武将就地气泡", 760, 420, 368, 106);
-            Image bg = ui.Box(heroPopupRoot, "气泡底板", 0, 0, 368, 106, new Color(BattlePalette.Silk.r, BattlePalette.Silk.g, BattlePalette.Silk.b, .98f), false);
+            heroPopupRoot = ui.Rect(root, "武将就地气泡", 760, 420, 368, 132);
+            Image bg = ui.Box(heroPopupRoot, "气泡底板", 0, 0, 368, 132, InkWash.Ink, false);
             bg.raycastTarget = true;
-            UiSkin.DoubleFrame(ui, heroPopupRoot, BattlePalette.Jade, BattlePalette.CopperInner, false, 3);
+            UiSkin.DoubleFrame(ui, heroPopupRoot, InkWash.Gold, BattlePalette.CopperInner, false, 3);
             ui.Box(heroPopupRoot, "气泡顶玉条", 0, 0, 368, 4, BattlePalette.Jade, false);
 
-            heroPopupTitle = ui.Label(heroPopupRoot, "", 12, 8, 184, 30, 22, BattlePalette.Ink, TextAnchor.MiddleLeft);
+            heroPopupTitle = ui.Label(heroPopupRoot, "", 12, 8, 184, 30, 22, InkWash.Silk, TextAnchor.MiddleLeft);
             BattleTypography.Display(heroPopupTitle, 22);
             heroPopupTitle.gameObject.name = "气泡将名";
 
-            heroPopupSub = ui.Label(heroPopupRoot, "", 12, 36, 210, 22, 15, BattlePalette.Muted, TextAnchor.MiddleLeft);
+            heroPopupSub = ui.Label(heroPopupRoot, "", 12, 36, 220, 27, 17, InkWash.Gold, TextAnchor.MiddleLeft);
             heroPopupSub.gameObject.name = "气泡副文";
 
-            heroPopupDetailBtn = ui.Button(heroPopupRoot, "详情", 232, 10, 68, 36, () =>
+            heroPopupDetailBtn = ui.Button(heroPopupRoot, "详情", 232, 10, 68, 44, () =>
             {
                 GameAudio.Button();
                 ShowHeroDetails();
@@ -97,9 +99,10 @@ namespace YanyiSandpan.Presentation
             heroPopupDetailBtn.Rect.name = "气泡详情";
             BattleTypography.Flat(heroPopupDetailBtn.Background);
             UiSkin.ButtonRim(ui, heroPopupDetailBtn, false);
+            UiFactory.ExpandHitArea(heroPopupDetailBtn.Background, 8, 8, 4, 12);
             heroPopupDetailBtn.Label.color = BattlePalette.Jade;
 
-            UiButton closeBtn = ui.Button(heroPopupRoot, "×", 308, 10, 48, 36, () =>
+            UiButton closeBtn = ui.Button(heroPopupRoot, "×", 308, 10, 48, 44, () =>
             {
                 GameAudio.Button();
                 ClearHeroSelection();
@@ -107,9 +110,10 @@ namespace YanyiSandpan.Presentation
             closeBtn.Rect.name = "气泡关闭";
             BattleTypography.Flat(closeBtn.Background);
             UiSkin.ButtonRim(ui, closeBtn, false);
+            UiFactory.ExpandHitArea(closeBtn.Background, 4, 8, 12, 12);
             closeBtn.Label.color = BattlePalette.Muted;
 
-            heroPopupUpgradeBtn = ui.Button(heroPopupRoot, "升阶", 12, 60, 240, 38, () =>
+            heroPopupUpgradeBtn = ui.Button(heroPopupRoot, "升阶", 12, 69, 240, 54, () =>
             {
                 if (selectedSlot < 0) return;
                 string err = Session.TryUpgrade(selectedSlot);
@@ -121,9 +125,10 @@ namespace YanyiSandpan.Presentation
             heroPopupUpgradeBtn.Rect.name = "气泡升阶";
             BattleTypography.Flat(heroPopupUpgradeBtn.Background);
             UiSkin.ButtonRim(ui, heroPopupUpgradeBtn, true);
+            UiFactory.ExpandHitArea(heroPopupUpgradeBtn.Background, 8, 7, 4, 6);
             heroPopupUpgradeBtn.Label.color = BattlePalette.Silk;
 
-            heroPopupRecallBtn = ui.Button(heroPopupRoot, "撤回", 260, 60, 96, 38, () =>
+            heroPopupRecallBtn = ui.Button(heroPopupRoot, "撤回", 260, 69, 96, 54, () =>
             {
                 if (selectedSlot < 0) return;
                 string err = Session.TryRecallHero(selectedSlot);
@@ -142,6 +147,7 @@ namespace YanyiSandpan.Presentation
             heroPopupRecallBtn.Rect.name = "气泡撤回";
             BattleTypography.Flat(heroPopupRecallBtn.Background);
             UiSkin.ButtonRim(ui, heroPopupRecallBtn, false);
+            UiFactory.ExpandHitArea(heroPopupRecallBtn.Background, 4, 7, 10, 6);
             heroPopupRecallBtn.Label.color = BattlePalette.Danger;
 
             heroPopupRoot.gameObject.SetActive(false);
@@ -171,8 +177,8 @@ namespace YanyiSandpan.Presentation
             // 未出阵则切为选将待部署态
             GameAudio.Button();
             selectedSlot = -1;
-            selectedHero = heroId;
-            previewSlot = FindPreviewSlot(database.FindHero(heroId));
+            selectedHero = selectedHero == heroId ? null : heroId;
+            previewSlot = selectedHero == null ? -1 : FindPreviewSlot(database.FindHero(heroId));
             rangeUntil = Session.Time + 9999f;
             RefreshCards();
             RefreshHud();
@@ -196,28 +202,17 @@ namespace YanyiSandpan.Presentation
             {
                 HeroUnit deployed = Session.Heroes.Find(h => h.Definition.Id == badge.Definition.Id);
                 bool active = (selected != null && selected.Definition.Id == badge.Definition.Id) || selectedHero == badge.Definition.Id;
-                Color fColor = BattlePalette.FactionColor(badge.Definition.Faction);
-                if (deployed != null)
-                {
-                    int cost = Session.GetUpgradeCost(deployed.SlotId);
-                    bool canUp = !ended && deployed.Level < BattleSession.MaxHeroLevel && Session.CanAffordTransaction(cost);
-                    badge.RankLabel.text = deployed.Level >= BattleSession.MaxHeroLevel ? "满阶" : (canUp ? "可升 " + cost : deployed.Level + "阶");
-                    badge.RankLabel.color = deployed.Level >= BattleSession.MaxHeroLevel ? BattlePalette.Copper : (canUp ? BattlePalette.Jade : BattlePalette.Muted);
-                    badge.UpgradeDot.SetActive(canUp);
-                    badge.Button.Background.color = active ? new Color(.88f, .96f, .86f, 1f) : BattlePalette.Card;
-                    badge.Border.effectColor = active ? UiFactory.Gold : (canUp ? BattlePalette.Jade : fColor);
-                    badge.Border.effectDistance = active ? new Vector2(2.6f, -2.6f) : new Vector2(1.5f, -1.5f);
-                }
-                else
-                {
-                    int recruitCost = Session.GetRecruitCost(badge.Definition);
-                    badge.RankLabel.text = recruitCost == 0 ? "待布阵" : "饷 " + recruitCost;
-                    badge.RankLabel.color = BattlePalette.Muted;
-                    badge.UpgradeDot.SetActive(false);
-                    badge.Button.Background.color = active ? new Color(.88f, .96f, .86f, 1f) : BattlePalette.Mist;
-                    badge.Border.effectColor = active ? BattlePalette.Jade : BattlePalette.Line;
-                    badge.Border.effectDistance = active ? new Vector2(2.2f, -2.2f) : new Vector2(1.2f, -1.2f);
-                }
+                int price = Session.GetRecruitCost(badge.Definition);
+                bool canUp = !ended && deployed != null && deployed.Level < BattleSession.MaxHeroLevel
+                    && Session.CanAffordTransaction(Session.GetUpgradeCost(deployed.SlotId));
+                badge.RankLabel.text = deployed != null ? deployed.Level + "阶" : price == 0 ? "待" : price.ToString();
+                badge.RankLabel.color = deployed != null ? InkWash.Gold : price > 0 && !Session.CanAffordTransaction(price) ? InkWash.Alert : InkWash.Jade;
+                badge.UpgradeDot.SetActive(canUp);
+                badge.Button.Background.color = active ? BattlePalette.Jade : InkWash.Ink;
+                badge.Border.effectColor = active ? InkWash.Silk : canUp ? InkWash.Jade : InkWash.Gold;
+                badge.Border.effectDistance = active ? new Vector2(3, -3) : new Vector2(1.5f, -1.5f);
+                badge.Portrait.color = deployed != null || active || price == 0 || Session.CanAffordTransaction(price)
+                    ? Color.white : new Color(.65f, .65f, .65f);
             }
         }
 
@@ -243,7 +238,7 @@ namespace YanyiSandpan.Presentation
             float screenX = selected.Position.X;
             float screenY = BattleLayout.ReliefGroundOffset + selected.Position.Y * BattleLayout.ReliefGroundScale;
             float popupX = Mathf.Clamp(screenX - 184f, 36f, 1920f - 404f);
-            float popupY = screenY - 208f;
+            float popupY = screenY - 238f;
             if (popupY < 96f) popupY = Mathf.Min(screenY + 34f, 882f);
             UiFactory.Move(heroPopupRoot, popupX, popupY);
 
@@ -255,12 +250,12 @@ namespace YanyiSandpan.Presentation
             heroPopupTitle.text = selected.Definition.Name + " · " + selected.Level + "阶";
             float curRange = BattleSession.GetMaximumRange(selected.Definition, selected.Level);
             heroPopupSub.text = FactionName(selected.Definition.Faction) + " · " + selected.Definition.Role + " · 射界" + Mathf.RoundToInt(curRange);
-            heroPopupSub.color = BattlePalette.FactionColor(selected.Definition.Faction);
+            heroPopupSub.color = InkWash.Gold;
 
             heroPopupRecallBtn.Rect.gameObject.SetActive(prep);
             float upgradeW = prep ? 240f : 344f;
-            heroPopupUpgradeBtn.Rect.sizeDelta = new Vector2(upgradeW, 38f);
-            heroPopupUpgradeBtn.Label.rectTransform.sizeDelta = new Vector2(upgradeW, 38f);
+            heroPopupUpgradeBtn.Rect.sizeDelta = new Vector2(upgradeW, 54f);
+            heroPopupUpgradeBtn.Label.rectTransform.sizeDelta = new Vector2(upgradeW, 54f);
             heroPopupUpgradeBtn.Label.text = max ? "三阶圆满" : (affordable ? "升阶 " + (selected.Level + 1) + "阶 · 饷 " + cost : "升阶需 " + cost + "（差 " + Session.GetTransactionShortfall(cost) + "）");
             heroPopupUpgradeBtn.Button.interactable = affordable;
             heroPopupUpgradeBtn.Background.color = affordable ? BattlePalette.Jade : BattlePalette.Mist;

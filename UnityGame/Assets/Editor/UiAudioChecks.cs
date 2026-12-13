@@ -39,9 +39,11 @@ public static class UiAudioChecks
             var session = new BattleSession(database, level, level.RecommendedRoster);
             VerifyMusic(session);
             VerifyEvents(owner, session);
+            VerifyCombatMix(owner);
             VerifyBurstEvents(owner);
             VerifyExpiredShortSounds();
             VerifyRepresentativeCastSounds();
+            VerifyReliefAudio(owner);
             VerifyGates(owner, session);
             VerifyResult(owner);
             VerifyMissingAssets(owner, database);
@@ -80,6 +82,81 @@ public static class UiAudioChecks
         GameAudio.BeginBattle("huangjin");
     }
 
+    private static void VerifyReliefAudio(GameObject owner)
+    {
+        var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-relief").text);
+        var sources = owner.GetComponentsInChildren<AudioSource>();
+        foreach (var level in db.Levels)
+        {
+            var battle = new BattleSession(db, level, level.RecommendedRoster, true);
+            GameAudio.BeginBattle(level.Id); battle.Start(); GameAudio.SyncBattle(battle); Advance(2);
+            for (int i = 0; i < 200 && battle.CurrentWave == 0; i++) battle.Tick(.05f);
+            var wave = battle.DrainEvents().First(e => e.Kind == "wave");
+            GameAudio.Event(wave);
+            Require(sources.Any(s => s.clip != null && s.clip.name == "sfx_field_" + level.Id + "_v01"
+                && s.outputAudioMixerGroup.name == "Battle" && !s.loop && s.volume < .2f), "开波远景错误：" + level.Id);
+            long count = GameAudio.SoundSequence;
+            Advance(.7f); GameAudio.Event(wave);
+            Require(count == GameAudio.SoundSequence, "同波重复远景");
+            GameAudio.SetBattlePaused(true);
+            Require(!sources.Any(s => s.clip != null && s.clip.name.StartsWith("sfx_field_")), "暂停后仍有远景");
+        }
+
+        var map = db.FindLevel("huangjin");
+        foreach (string hero in new[] { "lv_bu", "zhou_yu", "zhuge_liang", "zhang_fei", "huang_zhong" })
+        {
+            var battle = new BattleSession(db, map, new[] { hero }, true);
+            var slot = map.Slots.OrderBy(s => Point2.Distance(s.Position, map.Routes[0].Points[1])).First();
+            Require(battle.TryRecruit(hero, slot.Id) == null, "音频测试无法出阵：" + hero);
+            GameAudio.BeginBattle(map.Id); battle.Start(); GameAudio.SyncBattle(battle); Advance(2);
+            var tracker = BattleFeedbackState.CreateRelief();
+            AudioClip first = null;
+            int casts = 0;
+            for (int i = 0; i < 900 && casts < 2; i++)
+            {
+                battle.Tick(.05f); Advance(.05f);
+                var events = battle.DrainEvents();
+                GameAudio.EventBatch(events, events.Select(tracker.Observe).ToList(), battle.Time);
+                var cast = events.FirstOrDefault(e => e.Kind == "skill_cast" && e.HeroId == hero);
+                if (cast == null) continue;
+                var clips = sources.Where(s => s.clip != null && s.clip.name.StartsWith("sfx_skill_" + hero + "_")).ToArray();
+                Require(clips.Length == 1 && clips[0].clip != first, "技能缺失、重播或相邻变体重复：" + hero);
+                Require(!sources.Any(s => s.clip != null && s.clip.name.StartsWith("sfx_attack_")), "技能叠加通用出手：" + hero);
+                first = clips[0].clip; casts++;
+                long count = GameAudio.SoundSequence;
+                GameAudio.Event(cast);
+                Require(GameAudio.SoundSequence == count, "同一技能序列重复播放：" + hero);
+            }
+            Require(casts == 2, "真实战斗没有两次施放：" + hero);
+        }
+
+        int target = 0;
+        foreach (int threshold in new[] { 5, 15, 30, 50 })
+        {
+            GameAudio.BeginBattle(map.Id); GameAudio.SyncBattle(new BattleSession(db, map, map.RecommendedRoster)); Advance(2);
+            var tracker = BattleFeedbackState.CreateRelief();
+            var batch = Kills(threshold, ref target, 1);
+            long before = GameAudio.SoundSequence;
+            GameAudio.EventBatch(batch, batch.Select(tracker.Observe).ToList(), 1);
+            Require(GameAudio.SoundSequence == before + 1 && GameAudio.LastSoundCue == "burst." + threshold,
+                "连破同批未只播放最高档：" + threshold);
+        }
+        // 在两路关键提示均被占用时，最高档连破也不能抢走预警或军令。
+        Advance(1);
+        Emit("boss_warning", null, 77);
+        Emit("stratagem_cast", "east_wind", 0);
+        long alerts = GameAudio.SoundSequence;
+        var chain = BattleFeedbackState.CreateRelief();
+        var peak = Kills(50, ref target, 2);
+        GameAudio.EventBatch(peak, peak.Select(chain.Observe).ToList(), 2);
+        Require(GameAudio.SoundSequence == alerts &&
+            sources.Any(s => s.clip != null && s.clip.name == "sfx_boss_warning_v01") &&
+            sources.Any(s => s.clip != null && s.clip.name == "sfx_stratagem_cast_v01"),
+            "五十连破抢占关键提示");
+        GameAudio.BeginBattle(map.Id);
+        Debug.Log("解压音频验证通过：五关开波与暂停、五将真实施放及变体、四档连破与关键提示抢占保护");
+    }
+
     private static void VerifyPreferences()
     {
         var values = new Dictionary<string, int> { { "yanyi.audio.enabled", 0 } };
@@ -116,8 +193,8 @@ public static class UiAudioChecks
         TextAsset json = Resources.Load<TextAsset>("Audio/catalog");
         Require(json != null, "缺少Audio/catalog配置");
         Catalog catalog = JsonUtility.FromJson<Catalog>(json.text);
-        Require(catalog.Version == 1 && catalog.Cues.Length == 28 && catalog.Cues.Select(cue => cue.Id).Distinct().Count() == 28, "首发应有28个唯一Cue");
-        Require(catalog.Cues.Sum(cue => cue.Paths.Length) == 43, "首发应有43个音频文件");
+        Require(catalog.Version == 1 && catalog.Cues.Length == 44 && catalog.Cues.Select(cue => cue.Id).Distinct().Count() == 44, "应有44个唯一Cue");
+        Require(catalog.Cues.Sum(cue => cue.Paths.Length) == 64, "应有64个音频文件");
         foreach (Cue cue in catalog.Cues)
             foreach (string path in cue.Paths)
             {
@@ -179,6 +256,43 @@ public static class UiAudioChecks
         Call("Button"); AudioClip first = owner.GetComponentsInChildren<AudioSource>().Single(audio => audio.outputAudioMixerGroup.name == "UI").clip;
         Advance(.1f); Call("Button"); AudioClip second = owner.GetComponentsInChildren<AudioSource>().Single(audio => audio.outputAudioMixerGroup.name == "UI").clip;
         Require(first != null && second != null && first != second, "点击变体连续重复或未加载真实片段");
+    }
+
+    private static void VerifyCombatMix(GameObject owner)
+    {
+        GameAudio.BeginBattle("huangjin"); Advance(2);
+        var sources = owner.GetComponentsInChildren<AudioSource>();
+        var battle = sources.Where(s => s.outputAudioMixerGroup.name == "Battle").ToArray();
+        var critical = sources.Where(s => s.outputAudioMixerGroup.name == "Critical").ToArray();
+        Emit("attack", "pang_tong", 0);
+        Emit("faction_combo", "shu", 0);
+        Require(GameAudio.LastSoundCue == "faction.combo" && critical.Any(s => s.clip != null && s.clip.name == "sfx_faction_combo_v01"),
+            "合击被普通谋略冷却吞掉或没有使用独立提示");
+        long sequence = GameAudio.SoundSequence;
+        Emit("faction_combo", "wei", 0);
+        Require(sequence == GameAudio.SoundSequence, "同帧合击叠播");
+        Emit("stratagem_cast", "east_wind", 0);
+        Emit("boss_phase", null, 42);
+        Require(critical.Any(s => s.clip != null && s.clip.name == "sfx_stratagem_cast_v01") &&
+            critical.Any(s => s.clip != null && s.clip.name == "sfx_boss_phase_v01"), "下令与敌将转阶段相互覆盖");
+
+        GameAudio.BeginBattle("huangjin"); Advance(2);
+        Emit("attack", "zhou_yu", 0);
+        var attack = battle.Single(s => s.clip != null);
+        float initial = attack.volume;
+        Emit("leak", null, 0); Advance(.07f);
+        Require(attack.clip != null && attack.volume < initial * .7f, "城防受损时在播出手声未让位");
+        Advance(.31f); Emit("attack", "zhou_yu", 0);
+        float recovering = battle.Single(s => s.clip != null).volume;
+        Require(recovering > initial * .5f && recovering < initial, "提示结束后音量没有平滑恢复");
+        Advance(1);
+        foreach (string hero in new[] { "guan_yu", "xun_yu", "zhou_yu", "zhuge_liang", "pang_tong", "hua_tuo" })
+            Emit("attack", hero, 0);
+        Require(battle.Count(s => s.clip != null) == 3, "同拍普通战斗声应限为三路");
+        Emit("boss_warning", null, 43);
+        Require(GameAudio.LastSoundCue == "boss.warning", "密集出手时预警被吞");
+        GameAudio.BeginBattle("huangjin");
+        Debug.Log("交战混音验证通过：合击去重、军令与转阶段并发、城防提示让位与恢复、短时限流");
     }
 
     private static void VerifyGates(GameObject owner, BattleSession session)

@@ -21,5 +21,7 @@ public class GameAssetImporter : AssetPostprocessor
         importer.ReadTextureSettings(settings);
         settings.spriteMeshType = SpriteMeshType.FullRect;
         importer.SetTextureSettings(settings);
+        if (assetPath.IndexOf("9slice", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            importer.spriteBorder = new Vector4(24, 24, 24, 24);
     }
 }

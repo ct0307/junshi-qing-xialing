@@ -47,7 +47,7 @@ namespace YanyiSandpan.Presentation
             RectTransform root = compactInline
                 ? ui.Rect(parent, "战况情报", 1024, 12, 432, 60)
                 : ui.Rect(parent, "战况情报", 198, 92, 1698, 52);
-            title = ui.Label(root, "", 0, compactInline ? 6 : 0, compactInline ? 258 : 330, 42, compactInline ? 20 : 23, BattlePalette.Ink);
+            title = ui.Label(root, "", 0, compactInline ? 6 : 0, compactInline ? 258 : 330, 42, compactInline ? 22 : 23, BattlePalette.Ink);
             title.gameObject.name = "战况标题";
             count = ui.Label(root, "", compactInline ? 264 : 1242, compactInline ? 6 : 0, compactInline ? 168 : 456, 42, compactInline ? 21 : 24, BattlePalette.Jade, TextAnchor.MiddleRight);
             count.gameObject.name = "战况计数";
@@ -68,9 +68,9 @@ namespace YanyiSandpan.Presentation
                 if (mode == nextMode) return;
                 ChangeMode(nextMode);
                 title.text = nextMode == 2 ? "守关成功" : "守关失利";
-                title.color = nextMode == 2 ? BattlePalette.Jade : BattlePalette.Danger;
+                title.color = compactInline ? (nextMode == 2 ? InkWash.Jade : InkWash.Alert) : nextMode == 2 ? BattlePalette.Jade : BattlePalette.Danger;
                 count.text = "击退 " + session.DefeatedCount;
-                count.color = BattlePalette.Ink;
+                count.color = compactInline ? InkWash.Gold : BattlePalette.Ink;
                 summary.text = nextMode == 2 ? "敌军已清空 · 城防 " + session.CastleHealth : session.DefeatReason;
                 summary.color = BattlePalette.Muted;
                 return;
@@ -93,7 +93,7 @@ namespace YanyiSandpan.Presentation
             if (waveChanged || active != lastActive || session.State != lastState)
             {
                 title.text = cachedWaveName.Length == 0 ? "暂无敌军" : (active ? "本波 · " : "下一波 · ") + cachedWaveName;
-                title.color = BattlePalette.Ink;
+                title.color = compactInline ? InkWash.Silk : BattlePalette.Ink;
                 summary.text = cachedBrief;
                 summary.color = BattlePalette.Muted;
                 lastActive = active;
@@ -104,7 +104,7 @@ namespace YanyiSandpan.Presentation
             if (value == lastCount) return;
             lastCount = value;
             count.text = active ? "余敌 " + value : session.State == BattleState.Preparation ? "开战后" + value + "秒" : value + "秒后";
-            count.color = BattlePalette.Jade;
+            count.color = compactInline ? InkWash.Jade : BattlePalette.Jade;
         }
 
         private void RefreshBoss(BattleSession session, EnemyUnit boss)
@@ -129,12 +129,12 @@ namespace YanyiSandpan.Presentation
             {
                 lastWarning = warning;
                 lastEnraged = boss.Enraged;
-                title.color = boss.Enraged ? BattlePalette.Danger : BattlePalette.Ink;
+                title.color = compactInline ? (boss.Enraged ? InkWash.Alert : InkWash.Silk) : boss.Enraged ? BattlePalette.Danger : BattlePalette.Ink;
                 summary.color = warning > 0 ? BattlePalette.Danger : BattlePalette.Muted;
                 summary.text = warning > 0 ? (boss.Enraged ? "第二阶段 · " : "第一阶段 · ") + "蓄势 " + (warning / 10f).ToString("0.0") + "秒 · " + WarningText(boss.Definition.Skill) :
                     boss.Enraged ? "第二阶段 · 战意激昂，注意敌将加速" : "第一阶段 · 留意蓄势预告与技能破绽";
             }
-            count.color = BattlePalette.Ink;
+            count.color = compactInline ? InkWash.Gold : BattlePalette.Ink;
             UiFactory.FillWidth(bossFill.rectTransform, bossBarWidth * Mathf.Clamp01(boss.MaxHealth <= 0 ? 0 : boss.Health / boss.MaxHealth));
         }
 

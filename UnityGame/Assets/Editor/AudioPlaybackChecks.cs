@@ -29,6 +29,7 @@ public static class AudioPlaybackChecks
         public string Name;
         public Action Enter;
         public Action Capture;
+        public Action<double> During;
         public Action Validate;
         public Func<bool> WaitFor;
         public double Settle = 1.3, Duration = 1.2;
@@ -92,11 +93,119 @@ public static class AudioPlaybackChecks
             new Step { Name = "resume-2x", Enter = () => { session.SetSpeed(2); GameAudio.SetBattlePaused(false); GameAudio.SyncBattle(session); } },
             new Step { Name = "victory", Settle = .3, Duration = 2,
                 Enter = () => GameAudio.Event(new BattleEvent { Kind = "victory" }) },
-            new Step { Name = "retry", Enter = () => GameAudio.BeginBattle("hulao") }
+            new Step { Name = "retry", Enter = () => GameAudio.BeginBattle("hulao") },
+            CombatMix(), ReliefShowcase(), ReliefBattle()
         };
         if (SessionState.GetBool(RegressionKey, false)) steps = RegressionSteps(database, level);
         index = 0; recording = false; stageReady = false; results.Clear(); regressionFailures.Clear(); steps[index].Enter();
         Debug.Log("音频PlayMode输出采样开始，输出目录：" + output);
+    }
+
+    // 固定事件节奏，便于在相同默认音量下对比密集交战和关键提示的实际混音。
+    private static Step CombatMix()
+    {
+        int beat = 0;
+        string[] heroes = { "guan_yu", "huang_zhong", "zhou_yu", "zhuge_liang", "pang_tong", "hua_tuo" };
+        return new Step {
+            Name = "combat-mix", Duration = 8, Settle = 1.6,
+            Enter = () => {
+                var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-relief").text);
+                var level = db.FindLevel("huangjin");
+                session = new BattleSession(db, level, level.RecommendedRoster);
+                GameAudio.BeginBattle("huangjin"); session.Start(); GameAudio.SyncBattle(session);
+                UnityEngine.Random.InitState(1212);
+            },
+            During = elapsed => {
+                if (beat >= 56 || elapsed < beat * .125) return;
+                if (beat == 0) GameAudio.Event(new BattleEvent { Kind = "wave", Amount = 1 });
+                if (beat >= 6)
+                {
+                    GameAudio.Event(new BattleEvent { Kind = "attack", HeroId = heroes[beat % heroes.Length] });
+                    GameAudio.Event(new BattleEvent { Kind = "hit" });
+                    if (beat % 4 == 0) GameAudio.Event(new BattleEvent { Kind = "kill" });
+                }
+                if (beat == 16) GameAudio.Event(new BattleEvent { Kind = "faction_combo" });
+                if (beat == 26) GameAudio.Event(new BattleEvent { Kind = "boss_warning", TargetEnemyId = 42 });
+                if (beat == 38) GameAudio.Event(new BattleEvent { Kind = "stratagem_cast" });
+                if (beat == 50) GameAudio.Event(new BattleEvent { Kind = "leak" });
+                beat++;
+            },
+            Validate = () => {
+                if (beat != 56 || results.Last().Peak >= 1) throw new InvalidOperationException("交战采样不完整或混音过载");
+            }
+        };
+    }
+
+    // 固定赤壁试听段。连破档位由与战场共用的聚合器决定。
+    private static Step ReliefShowcase()
+    {
+        string[] heroes = { "lv_bu", "zhuge_liang", "zhou_yu", "zhang_fei", "huang_zhong" };
+        var tracker = BattleFeedbackState.CreateRelief();
+        int step = 0, enemy = 0;
+        int[] sizes = { 5, 10, 15, 20 };
+        return new Step {
+            Name = "relief-showcase", Settle = 1.6, Duration = 13,
+            Enter = () => {
+                var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-relief").text);
+                var level = db.FindLevel("chibi");
+                session = new BattleSession(db, level, level.RecommendedRoster);
+                GameAudio.BeginBattle(level.Id); session.Start(); GameAudio.SyncBattle(session);
+                UnityEngine.Random.InitState(1213);
+            },
+            During = elapsed => {
+                if (step >= 16 || elapsed < step * .8) return;
+                float at = step * .8f;
+                var batch = new List<BattleEvent>();
+                if (step == 0) batch.Add(new BattleEvent { Kind = "wave", Amount = 1, OccurredAt = at });
+                if (step >= 4 && step <= 8)
+                {
+                    foreach (string kind in new[] { "skill_cast", "attack" })
+                        batch.Add(new BattleEvent { Kind = kind, HeroId = heroes[step - 4], AttackSequenceId = step, OccurredAt = at });
+                }
+                if (step >= 9 && step <= 12)
+                    for (int i = 0; i < sizes[step - 9]; i++)
+                        batch.Add(new BattleEvent { Kind = "kill", TargetEnemyId = ++enemy, OccurredAt = at });
+                if (step == 13) batch.Add(new BattleEvent { Kind = "boss_warning", TargetEnemyId = 70, OccurredAt = at });
+                if (step == 15) batch.Add(new BattleEvent { Kind = "stratagem_cast", OccurredAt = at });
+                GameAudio.EventBatch(batch, batch.Select(tracker.Observe).ToList(), at);
+                step++;
+            },
+            Validate = () => {
+                if (step != 16 || results.Last().Peak >= 1) throw new InvalidOperationException("赤壁试听采样不完整或混音过载");
+            }
+        };
+    }
+
+    private static Step ReliefBattle()
+    {
+        var tracker = BattleFeedbackState.CreateRelief();
+        double advanced = 0;
+        int casts = 0, kills = 0;
+        return new Step {
+            Name = "relief-battle-3x", Settle = 1.6, Duration = 12,
+            Enter = () => {
+                var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-relief").text);
+                var level = db.FindLevel("huangjin");
+                session = new BattleSession(db, level, level.RecommendedRoster, true);
+                foreach (var pair in session.SuggestPrepFormation(level.RecommendedRoster))
+                    if (session.TryRecruit(pair.Key, pair.Value) != null) throw new InvalidOperationException("音频实战布阵失败");
+                session.DrainEvents();
+                GameAudio.BeginBattle(level.Id); session.Start(); session.SetSpeed(3); GameAudio.SyncBattle(session);
+            },
+            During = elapsed => {
+                if (elapsed - advanced < 1.0 / 60) return;
+                session.Tick((float)(elapsed - advanced)); advanced = elapsed;
+                GameAudio.SyncBattle(session);
+                var batch = session.DrainEvents();
+                casts += batch.Count(e => e.Kind == "skill_cast");
+                kills += batch.Count(e => e.Kind == "kill");
+                GameAudio.EventBatch(batch, batch.Select(tracker.Observe).ToList(), session.Time);
+            },
+            Validate = () => {
+                Debug.Log("黄巾三倍速实战采样，技能施放 " + casts + " 次，击退 " + kills + " 人");
+                if (casts == 0 || kills == 0 || results.Last().Peak >= 1) throw new InvalidOperationException("实战采样缺少技能、击退或混音过载");
+            }
+        };
     }
 
     private static List<Step> RegressionSteps(GameDatabase database, LevelDefinition level)
@@ -189,6 +298,7 @@ public static class AudioPlaybackChecks
                 if (index >= steps.Count) { Finish(regressionFailures.Count == 0 ? null : new InvalidOperationException(string.Join("\n", regressionFailures.ToArray()))); return; }
                 recording = false; stageReady = false; stageAt = now; if (steps[index].Enter != null) steps[index].Enter();
             }
+            else if (recording && step.During != null) step.During(now - stageAt);
         }
         catch (Exception exception) { Finish(exception); }
     }

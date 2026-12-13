@@ -32,14 +32,22 @@ namespace YanyiSandpan.Presentation
             float gScale = reliefCompact ? ReliefGroundScale : GroundScale;
             float gOffset = reliefCompact ? ReliefGroundOffset : GroundOffset;
 
+            Sprite map = ui.LoadSprite(mapResource);
+            bool wideMap = map != null && mapResource != null && mapResource.StartsWith("Game/MapsRelief/") && reliefCompact;
             Image frame = ui.Box(parent, "独立沙盘边框", 24, frameY, 1872, frameH, BattlePalette.Card, false);
             UiSkin.DoubleFrame(ui, frame.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
+            // 仅在扩绘贴图可用时启用两翼，缺图时保留原沙盘边框。
+            if (wideMap)
+            {
+                Sprite wide = ui.LoadSprite(mapResource + "_wide");
+                if (wide != null)
+                    BattleWideStage.Create(ui, parent, wide.texture, viewY, viewH, frame.gameObject);
+            }
             ui.Box(parent, "沙盘内侧", 32, viewY, 1856, viewH, UiFactory.Hex("94A47B"));
             RectTransform viewport = ui.Rect(parent, "沙盘视口", 32, viewY, 1856, viewH);
             viewport.gameObject.AddComponent<RectMask2D>();
             RectTransform ground = ui.Rect(viewport, "战场坐标层", -32, gOffset - viewY, 1920, 1080);
             ground.localScale = new Vector3(1, gScale, 1);
-            Sprite map = ui.LoadSprite(mapResource);
             if (map != null)
             {
                 // 原图内侧为地形，道路与建筑仍与原始坐标一致；拓扑/手绘整幅图铺满全画框。

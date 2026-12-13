@@ -190,6 +190,32 @@ internal static class RaceRecordTests
             Equal(3, actions.Count);
             Equal("recall", Value<string>(actions[1], "Kind"));
         });
+        Run("支持军师下令计策动作并完整编解码竞速存档", delegate {
+            RaceSnapshot snap = Good(5);
+            RaceAction[] withStratagem = {
+                new RaceAction("recruit", "hero", 0, 1, 120, 0),
+                new RaceAction("stratagem", "rolling_stone", 12, 0, 150, 0.05)
+            };
+            Set(snap, "Actions", Array.AsReadOnly(withStratagem));
+            var s = new Storage();
+            object result = Record(s.Open(), snap);
+            Check(Value<bool>(result, "IsFirstRecord"), "包含 stratagem 动作的合格竞速快照应可写入");
+            object stored = Read(s.Open(), "test", "faction-army-v1");
+            Check(stored != null, "包含 stratagem 动作的竞速存档应可正确读出");
+            var actions = (System.Collections.IList)Value<object>(stored, "Actions");
+            Equal(2, actions.Count);
+            Equal("stratagem", Value<string>(actions[1], "Kind"));
+            Equal("rolling_stone", Value<string>(actions[1], "HeroId"));
+            Equal(12, Value<int>(actions[1], "SlotId"));
+            Equal(0, Value<int>(actions[1], "Level"));
+
+            RaceSnapshot badLevel = Good(5);
+            Set(badLevel, "Actions", Array.AsReadOnly(new[] { new RaceAction("stratagem", "rolling_stone", 3, 1, 150, 0.05) }));
+            Invalid(badLevel);
+            RaceSnapshot badKills = Good(5);
+            Set(badKills, "Actions", Array.AsReadOnly(new[] { new RaceAction("stratagem", "rolling_stone", -1, 0, 150, 0.05) }));
+            Invalid(badKills);
+        });
         Run("旧最快记录完整回归", UiFastestRecordChecks.Run);
         Console.WriteLine("竞速存档专项：" + passed + " 通过，" + failed + " 失败"); return failed == 0 ? 0 : 1;
     }

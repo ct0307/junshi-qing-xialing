@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import io
 import json
 import math
@@ -18,8 +19,14 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "UnityGame/Assets/Resources/Game"
+BRANDING_OUT = ROOT / "UnityGame/Assets/Branding"
 PORTRAITS_OUT = RESOURCES / "PortraitsRefined"
 SKIN_OUT = RESOURCES / "UiSkin"
+FLOW_JADE_SOURCE = ROOT / "docs/ui/sources/jade_pedestals_flow.jpg"
+FLOW_APP_ICON_SOURCE = ROOT / "docs/ui/sources/app_icon_flow.jpg"
+FLOW_MAIN_COVER_SOURCE = ROOT / "docs/ui/sources/main_cover_flow.jpg"
+HULAO_2K_SOURCE = ROOT / "docs/ui/sources/hulao_2k_redrawn.jpg"
+MAPS_RELIEF_OUT = RESOURCES / "MapsRelief"
 
 DEFAULT_ZIP = Path(
     r"C:\Users\chentao\.gemini\antigravity\brain\01869de6-3aa0-4a4a-b21a-d60b1c90f229\browser_sandbox\downloads\junshi_ui_handoff_pack.zip"
@@ -242,29 +249,357 @@ def build_seal_stamps() -> None:
     fb.save(SKIN_OUT / "stamp_forbidden_frame.png", "PNG", optimize=True)
 
 
+def build_panel_9slice() -> None:
+    """生成 128x128 九宫格宣纸底框（border=24,24,24,24）：淡宣纸颗粒 + 淡金双层细边 + 四角中式回纹。"""
+    rng = random.Random(20261208)
+    sz = 128
+    img = Image.new("RGBA", (sz, sz), (255, 255, 255, 0))
+    d = ImageDraw.Draw(img)
+
+    # 温润白底（保持亮白以便 Unity Image.color 乘法着色不发灰）
+    d.rectangle([1, 1, sz - 2, sz - 2], fill=(252, 250, 244, 248))
+
+    # 极淡宣纸颗粒噪点
+    px = img.load()
+    for y in range(2, sz - 2):
+        for x in range(2, sz - 2):
+            n = int(rng.gauss(0, 2.2))
+            r, g, b, a = px[x, y]
+            px[x, y] = (
+                max(236, min(255, r + n)),
+                max(233, min(255, g + n)),
+                max(224, min(255, b + n)),
+                a,
+            )
+
+    # 淡金古铜双层细边
+    outer_col = (196, 150, 90, 235)
+    inner_col = (224, 198, 152, 200)
+    corner_col = (176, 130, 72, 245)
+    d.rectangle([1, 1, sz - 2, sz - 2], outline=outer_col, width=2)
+    d.rectangle([6, 6, sz - 7, sz - 7], outline=inner_col, width=1)
+
+    # 四角极简中式回纹（左上绘制后严格镜像到其余三角，确保 100% 像素对称且在 24px 切角内）
+    corner_layer = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(corner_layer)
+    pts = [
+        (20, 6), (6, 6), (6, 20), (15, 20), (15, 11), (10, 11), (10, 15),
+    ]
+    cd.line(pts, fill=corner_col, width=2)
+    cd.rectangle([2, 2, 4, 4], fill=corner_col)
+    img = Image.alpha_composite(img, corner_layer)
+    img = Image.alpha_composite(img, corner_layer.transpose(Image.FLIP_LEFT_RIGHT))
+    img = Image.alpha_composite(img, corner_layer.transpose(Image.FLIP_TOP_BOTTOM))
+    img = Image.alpha_composite(img, corner_layer.transpose(Image.ROTATE_180))
+
+    img.save(SKIN_OUT / "panel_frame_9slice.png", "PNG", optimize=True)
+
+
+def _extract_pedestal_rgba(crop: Image.Image, target_size: int = 256) -> Image.Image:
+    """从纯黑背景中用边界泛洪精确扣除背景，保留内部深色描边并居中排版为透明底正方形。"""
+    rgba = crop.convert("RGBA")
+    w, h = rgba.size
+    px = rgba.load()
+
+    # 1. 从四边做 BFS 标记外部纯黑背景（严格阈值 <= 12，防止渗入石台内部深黛绿阴影）
+    visited = [[False] * w for _ in range(h)]
+    bg = [[False] * w for _ in range(h)]
+    q: deque[tuple[int, int]] = deque()
+
+    def is_bg_pixel(r: int, g: int, b: int) -> bool:
+        return max(r, g, b) <= 12
+
+    for x in range(w):
+        for y in (0, h - 1):
+            r, g, b, _ = px[x, y]
+            if is_bg_pixel(r, g, b) and not visited[y][x]:
+                visited[y][x] = True
+                bg[y][x] = True
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            r, g, b, _ = px[x, y]
+            if is_bg_pixel(r, g, b) and not visited[y][x]:
+                visited[y][x] = True
+                bg[y][x] = True
+                q.append((x, y))
+
+    while q:
+        cx, cy = q.popleft()
+        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+            if 0 <= nx < w and 0 <= ny < h and not visited[ny][nx]:
+                r, g, b, _ = px[nx, ny]
+                if is_bg_pixel(r, g, b):
+                    visited[ny][nx] = True
+                    bg[ny][nx] = True
+                    q.append((nx, ny))
+
+    # 2. 对紧邻外部黑底的 1~2px 过渡暗边做柔和透明羽化（去黑晕）
+    for y in range(h):
+        for x in range(w):
+            if bg[y][x]:
+                px[x, y] = (0, 0, 0, 0)
+            else:
+                # 检查是否贴近背景边界
+                near_bg = False
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if 0 <= nx < w and 0 <= ny < h and bg[ny][nx]:
+                        near_bg = True
+                        break
+                if near_bg:
+                    r, g, b, _ = px[x, y]
+                    lum = max(r, g, b)
+                    if lum < 46:
+                        alpha = max(0, min(255, int((lum - 18) * 9)))
+                        px[x, y] = (r, g, b, alpha)
+
+    # 3. 按非透明包围盒裁切并等比居中到 target_size x target_size（留 14px 安全边距防 UV 渗色）
+    bbox = rgba.getbbox()
+    if bbox is None:
+        return Image.new("RGBA", (target_size, target_size), (0, 0, 0, 0))
+    cropped = rgba.crop(bbox)
+    cw, ch = cropped.size
+    inner = target_size - 28
+    scale = min(inner / float(cw), inner / float(ch))
+    nw = max(1, int(round(cw * scale)))
+    nh = max(1, int(round(ch * scale)))
+    resized = cropped.resize((nw, nh), Image.LANCZOS)
+
+    cell = Image.new("RGBA", (target_size, target_size), (0, 0, 0, 0))
+    cell.alpha_composite(resized, ((target_size - nw) // 2, (target_size - nh) // 2))
+    return cell
+
+
+def build_jade_pedestal_atlas() -> None:
+    """生成 768x256 玉石阵台三态合批图集：左=vantage鎏金、中=lone青玉、右=flank素玉。"""
+    cell_sz = 256
+    atlas = Image.new("RGBA", (cell_sz * 3, cell_sz), (0, 0, 0, 0))
+
+    if FLOW_JADE_SOURCE.exists():
+        src = Image.open(FLOW_JADE_SOURCE).convert("RGB")
+        sw, sh = src.size
+        # 三座阵台水平均匀排布，按 1/3 区间切片再自动精确定位包围盒
+        for idx in range(3):
+            x0 = int(round(sw * idx / 3.0))
+            x1 = int(round(sw * (idx + 1) / 3.0))
+            cell = _extract_pedestal_rgba(src.crop((x0, 0, x1, sh)), cell_sz)
+            atlas.alpha_composite(cell, (idx * cell_sz, 0))
+    else:
+        # 源图缺失时的纯 Pillow 高对比度八角玉石回退
+        palettes = [
+            ((246, 236, 206, 255), (212, 166, 68, 255), (72, 54, 24, 255)),
+            ((196, 242, 224, 255), (48, 166, 128, 255), (22, 64, 52, 255)),
+            ((244, 240, 228, 255), (168, 186, 164, 255), (28, 66, 52, 255)),
+        ]
+        for idx, (fill, mid, rim) in enumerate(palettes):
+            cell = Image.new("RGBA", (cell_sz, cell_sz), (0, 0, 0, 0))
+            cd = ImageDraw.Draw(cell)
+            cx, cy = cell_sz // 2, cell_sz // 2
+            cd.ellipse([22, 48, cell_sz - 22, cell_sz - 40], fill=rim)
+            cd.ellipse([30, 42, cell_sz - 30, cell_sz - 54], fill=mid, outline=rim, width=4)
+            cd.ellipse([44, 54, cell_sz - 44, cell_sz - 70], fill=fill, outline=mid, width=3)
+            atlas.alpha_composite(cell, (idx * cell_sz, 0))
+
+    atlas.save(SKIN_OUT / "slot_jade_atlas.png", "PNG", optimize=True)
+
+
+def build_hud_icons() -> list[str]:
+    """4x 超采样绘制统一线宽的极简国风功能图标（纯白透明底，运行时按色板着色）。"""
+    out_sz = 64
+    hi = out_sz * 4
+    w = (255, 255, 255, 255)
+    stroke = 18
+
+    def finish(canvas: Image.Image, filename: str) -> str:
+        small = canvas.resize((out_sz, out_sz), Image.LANCZOS)
+        small.save(SKIN_OUT / filename, "PNG", optimize=True)
+        return filename
+
+    written: list[str] = []
+
+    # 1. 军饷（古铜方孔钱）
+    c = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+    d = ImageDraw.Draw(c)
+    d.ellipse([26, 26, hi - 26, hi - 26], outline=w, width=stroke)
+    d.ellipse([48, 48, hi - 48, hi - 48], outline=(255, 255, 255, 165), width=8)
+    d.rectangle([94, 94, hi - 94, hi - 94], outline=w, width=stroke - 2)
+    written.append(finish(c, "icon_gold.png"))
+
+    # 2. 城防（关隘城堞盾徽）
+    c = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+    d = ImageDraw.Draw(c)
+    shield = [
+        (44, 54), (hi - 44, 54),
+        (hi - 44, 134), (hi - 72, 188),
+        (hi // 2, 224),
+        (72, 188), (44, 134),
+    ]
+    d.polygon(shield, outline=w, width=stroke)
+    # 顶部三城垛
+    d.rectangle([44, 30, 82, 62], fill=w)
+    d.rectangle([109, 30, 147, 62], fill=w)
+    d.rectangle([hi - 82, 30, hi - 44, 62], fill=w)
+    # 中心城门小拱
+    d.pieslice([100, 118, 156, 174], 180, 360, fill=w)
+    d.rectangle([100, 146, 156, 184], fill=w)
+    written.append(finish(c, "icon_castle.png"))
+
+    # 3. 音量（极简小喇叭 + 两道声波）
+    c = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+    d = ImageDraw.Draw(c)
+    d.rounded_rectangle([34, 94, 86, 162], radius=10, fill=w)
+    d.polygon([(78, 94), (144, 46), (144, 210), (78, 162)], fill=w)
+    d.arc([136, 78, 198, 178], -48, 48, fill=w, width=16)
+    d.arc([152, 46, 232, 210], -48, 48, fill=w, width=16)
+    written.append(finish(c, "icon_audio.png"))
+
+    # 4. 暂停（双竖线）
+    c = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+    d = ImageDraw.Draw(c)
+    d.rounded_rectangle([62, 44, 108, 212], radius=12, fill=w)
+    d.rounded_rectangle([148, 44, 194, 212], radius=12, fill=w)
+    written.append(finish(c, "icon_pause.png"))
+
+    # 5. 返回（折角左箭）
+    c = Image.new("RGBA", (hi, hi), (0, 0, 0, 0))
+    d = ImageDraw.Draw(c)
+    d.line([(164, 46), (82, 128), (164, 210)], fill=w, width=22, joint="curve")
+    written.append(finish(c, "icon_back.png"))
+
+    return written
+
+
+def build_app_icons() -> list[str]:
+    """从 Google Flow 1:1 翡翠军令牌原画生成全套 App 图标（1024 主图 + Android Adaptive 前景/背景）。"""
+    if not FLOW_APP_ICON_SOURCE.exists():
+        return []
+    BRANDING_OUT.mkdir(parents=True, exist_ok=True)
+    src = Image.open(FLOW_APP_ICON_SOURCE).convert("RGBA")
+    w, h = src.size
+    side = min(w, h)
+    # 中心正方形裁切确保严格 1:1
+    left = (w - side) // 2
+    top = (h - side) // 2
+    sq = src.crop((left, top, left + side, top + side))
+
+    # 1. app-icon-1024.png（Windows / Legacy / Round 全幅高质量主图标）
+    icon_1024 = sq.resize((1024, 1024), Image.LANCZOS)
+    icon_1024.save(BRANDING_OUT / "app-icon-1024.png", "PNG", optimize=True)
+
+    # 2. adaptive-background-432.png（深黛松墨青绿山水氛围底图，适配系统视差晃动不露缝）
+    bg = sq.resize((432, 432), Image.LANCZOS).filter(ImageFilter.GaussianBlur(radius=16))
+    # 轻微压暗中心高光，让前景令牌叠加后层次更立体
+    tint = Image.new("RGBA", (432, 432), (18, 36, 33, 145))
+    bg = Image.alpha_composite(bg, tint).convert("RGB")
+    bg.save(BRANDING_OUT / "adaptive-background-432.png", "PNG", optimize=True)
+
+    # 3. adaptive-foreground-432.png（主体令牌缩至 74% 稳落中心 66% 安全圆内，外缘平滑羽化融入底图）
+    fg_canvas = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
+    fg_size = 324  # 324 / 432 = 75%，核心令牌完整位于 285px 安全圆内
+    fg_scaled = sq.resize((fg_size, fg_size), Image.LANCZOS)
+
+    # 构建椭圆径向羽化遮罩：内圈 100% 不透明保留完整令牌与丝绦，外缘自然渐隐
+    mask = Image.new("L", (fg_size, fg_size), 0)
+    mpx = mask.load()
+    cx = fg_size * 0.5
+    cy = fg_size * 0.49
+    r_inner = fg_size * 0.36
+    r_outer = fg_size * 0.49
+    for y in range(fg_size):
+        for x in range(fg_size):
+            # 令牌略呈竖长，水平稍收紧以去掉两侧暗角背景
+            dx = (x - cx) * 1.12
+            dy = (y - cy) * 0.96
+            dist = math.hypot(dx, dy)
+            if dist <= r_inner:
+                mpx[x, y] = 255
+            elif dist >= r_outer:
+                mpx[x, y] = 0
+            else:
+                t = (r_outer - dist) / (r_outer - r_inner)
+                # smoothstep 柔和过渡
+                mpx[x, y] = int(round(255 * (t * t * (3 - 2 * t))))
+    fg_scaled.putalpha(mask)
+    offset_x = (432 - fg_size) // 2
+    offset_y = (432 - fg_size) // 2 + 4
+    fg_canvas.alpha_composite(fg_scaled, (offset_x, offset_y))
+    fg_canvas.save(BRANDING_OUT / "adaptive-foreground-432.png", "PNG", optimize=True)
+
+    return ["app-icon-1024.png", "adaptive-background-432.png", "adaptive-foreground-432.png"]
+
+
+def build_main_cover_art() -> bool:
+    """从 Google Flow 2K 青绿山河雄关原画导出 1920x1080 主界面全景封面底图。"""
+    if not FLOW_MAIN_COVER_SOURCE.exists():
+        return False
+    src = Image.open(FLOW_MAIN_COVER_SOURCE).convert("RGB")
+    sw, sh = src.size
+    target_ratio = 1920.0 / 1080.0
+    cur_ratio = sw / float(sh)
+    if cur_ratio > target_ratio:
+        nw = int(round(sh * target_ratio))
+        x0 = (sw - nw) // 2
+        src = src.crop((x0, 0, x0 + nw, sh))
+    elif cur_ratio < target_ratio:
+        nh = int(round(sw / target_ratio))
+        y0 = (sh - nh) // 2
+        src = src.crop((0, y0, sw, y0 + nh))
+    out = src.resize((1920, 1080), Image.LANCZOS)
+    out.save(SKIN_OUT / "main_cover_art.png", "PNG", optimize=True)
+    return True
+
+
+def build_hulao_2k_map() -> bool:
+    """将重绘的虎牢合战 2K 古风厚涂地图按 1920x1080 输出至 MapsRelief/hulao.png，与其余四关画风齐平。"""
+    if not HULAO_2K_SOURCE.exists():
+        return False
+    MAPS_RELIEF_OUT.mkdir(parents=True, exist_ok=True)
+    src = Image.open(HULAO_2K_SOURCE).convert("RGB")
+    out = src.resize((1920, 1080), Image.LANCZOS)
+    out.save(MAPS_RELIEF_OUT / "hulao.png", "PNG", optimize=True)
+    return True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--zip", type=Path, default=DEFAULT_ZIP)
+    parser.add_argument("--skin-only", action="store_true", help="仅重建 UI 皮肤、玉石阵台与图标，不重新解包头像 zip")
     args = parser.parse_args()
 
     SKIN_OUT.mkdir(parents=True, exist_ok=True)
-    portraits = build_portraits(args.zip)
+    if not args.skin_only and args.zip.exists():
+        portraits = build_portraits(args.zip)
+    else:
+        portraits = sorted(p.name for p in PORTRAITS_OUT.glob("*.png")) if PORTRAITS_OUT.exists() else []
     build_paper_grain()
     build_mountain_wash()
     build_seal_stamps()
+    build_panel_9slice()
+    build_jade_pedestal_atlas()
+    icons = build_hud_icons()
+    app_icons = build_app_icons()
+    has_cover = build_main_cover_art()
+    has_hulao = build_hulao_2k_map()
+    if has_hulao:
+        print("Updated MapsRelief/hulao.png from 2K painterly redraw.")
 
     manifest = {
         "portraits_refined": portraits,
         "ui_skin": [
             "paper_grain.png",
             "cover_mountain_wash.png",
+            *(["main_cover_art.png"] if has_cover else []),
             "stamp_seal_solid.png",
             "stamp_forbidden_frame.png",
+            "panel_frame_9slice.png",
+            "slot_jade_atlas.png",
+            *icons,
         ],
+        "app_icons": app_icons,
     }
     manifest_path = ROOT / "docs/engineering/ui-redesign-manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Generated {len(portraits)} portraits and {len(manifest['ui_skin'])} UI skin textures.")
+    print(f"Generated {len(portraits)} portraits, {len(manifest['ui_skin'])} UI skin textures, and {len(app_icons)} app icons.")
 
 
 if __name__ == "__main__":

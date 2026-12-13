@@ -4,8 +4,8 @@
     "diao_chan.png",
     "guan_yu.png",
     "guo_jia.png",
-    "huang_zhong.png",
     "hua_tuo.png",
+    "huang_zhong.png",
     "jiang_wei.png",
     "lu_su.png",
     "lu_xun.png",
@@ -29,7 +29,20 @@
   "ui_skin": [
     "paper_grain.png",
     "cover_mountain_wash.png",
+    "main_cover_art.png",
     "stamp_seal_solid.png",
-    "stamp_forbidden_frame.png"
+    "stamp_forbidden_frame.png",
+    "panel_frame_9slice.png",
+    "slot_jade_atlas.png",
+    "icon_gold.png",
+    "icon_castle.png",
+    "icon_audio.png",
+    "icon_pause.png",
+    "icon_back.png"
+  ],
+  "app_icons": [
+    "app-icon-1024.png",
+    "adaptive-background-432.png",
+    "adaptive-foreground-432.png"
   ]
 }

@@ -13,6 +13,8 @@ namespace YanyiSandpan.Presentation
         private UiFactory ui;
         private RectTransform logicalRoot;
         private RectTransform errorPage;
+        private Image bleedPaper;
+        private Image bleedMountains;
         private GameFlow flow;
         private Rect lastSafeArea;
         private int lastWidth;
@@ -42,10 +44,14 @@ namespace YanyiSandpan.Presentation
             canvas.transform.SetParent(transform, false);
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.GetComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            Image background = ui.Box(canvas.transform, "安全区背景", 0, 0, 1, 1, UiFactory.Deep, false);
+            Image background = ui.Box(canvas.transform, "安全区背景", 0, 0, 1, 1, BattlePalette.Silk, false);
             background.rectTransform.anchorMin = Vector2.zero;
             background.rectTransform.anchorMax = Vector2.one;
             background.rectTransform.offsetMin = background.rectTransform.offsetMax = Vector2.zero;
+            bleedPaper = CreateEnvelopeBleed(background.transform, "出血宣纸肌理", "Game/UiSkin/paper_grain", Color.white);
+            bleedMountains = CreateEnvelopeBleed(background.transform, "出血远山淡墨", UiSkin.MainCoverArtPath, Color.white)
+                ?? CreateEnvelopeBleed(background.transform, "出血远山淡墨", "Game/UiSkin/cover_mountain_wash", new Color(1, 1, 1, .92f));
+            if (bleedMountains != null) bleedMountains.gameObject.SetActive(false);
             logicalRoot = ui.Rect(canvas.transform, "1920逻辑画布", 0, 0, 1920, 1080);
             if (UnityEngine.Object.FindAnyObjectByType<EventSystem>() == null)
                 new GameObject("触控事件", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform);
@@ -74,12 +80,38 @@ namespace YanyiSandpan.Presentation
                     (key, fallback) => PlayerPrefs.GetInt(key, fallback),
                     (key, value) => PlayerPrefs.SetInt(key, value), PlayerPrefs.Save);
                 flow = new GameFlow(ui, logicalRoot, database, progress);
+                flow.PageChanged += SyncBleedBackdrop;
+                SyncBleedBackdrop(flow.PageKind);
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
+                SyncBleedBackdrop("Error");
                 errorPage = ContentErrorView.Create(ui, logicalRoot, exception.Message, LoadContent);
             }
+        }
+
+        private Image CreateEnvelopeBleed(Transform parent, string name, string resourcePath, Color tint)
+        {
+            Sprite sprite = ui.LoadSprite(resourcePath);
+            if (sprite == null) return null;
+            Image image = ui.Box(parent, name, 0, 0, 1, 1, tint, false);
+            image.sprite = sprite;
+            image.preserveAspect = false;
+            RectTransform rt = image.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            AspectRatioFitter fitter = image.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fitter.aspectRatio = sprite.rect.height > 0 ? sprite.rect.width / sprite.rect.height : 16f / 9f;
+            return image;
+        }
+
+        private void SyncBleedBackdrop(string pageKind)
+        {
+            if (bleedPaper != null) bleedPaper.gameObject.SetActive(true);
+            if (bleedMountains != null) bleedMountains.gameObject.SetActive(pageKind == "Main");
         }
 
         private void FitSafeArea()

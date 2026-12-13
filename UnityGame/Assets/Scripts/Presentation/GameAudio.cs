@@ -20,6 +20,7 @@ namespace YanyiSandpan.Presentation
         private readonly HashSet<int> waves = new HashSet<int>();
         private readonly Queue<double> ordinaryPlays = new Queue<double>();
         private readonly Dictionary<string, int> representativeSequences = new Dictionary<string, int>();
+        private static readonly string[] BurstCues = { "burst.5", "burst.15", "burst.30", "burst.50" };
         private BattleSession session;
         private string levelId = "huangjin";
         private bool battleOpen, battlePaused, applicationPaused, applicationUnfocused, terminal, reliefAudio;
@@ -176,13 +177,23 @@ namespace YanyiSandpan.Presentation
             {
                 BattleFeedbackResult result = feedback[index];
                 if (result.CrossedTier && now - result.At < .2f && result.Tier >= burst.Tier) burst = result;
+                // 普攻事件常排在同帧技能之前。先分配技能主声，避免被普通命中耗尽预算。
+                BattleEvent cast = items[index];
+                if (cast != null && cast.Kind == "skill_cast" && now - cast.OccurredAt < .25f) Event(cast);
             }
             for (int index = 0; index < items.Count; index++)
             {
                 BattleEvent item = items[index];
-                if (item == null) continue;
+                if (item == null || item.Kind == "skill_cast") continue;
+                // 张飞的眩晕先于同目标的攻击，且眩晕本身不带武将标识。
+                if (item.Kind == "stun" && index + 1 < items.Count)
+                {
+                    BattleEvent next = items[index + 1];
+                    if (next != null && next.Kind == "attack" && next.HeroId == "zhang_fei" &&
+                        next.TargetEnemyId == item.TargetEnemyId && next.AttackSequenceId > 0) continue;
+                }
                 // 在进入角色、技能组与Cue冷却前丢弃过期短音，避免旧事件吞掉后续新鲜反馈。
-                if (now - item.OccurredAt >= .25f && (item.Kind == "skill_cast" || item.Kind == "attack" || item.Kind == "basic_attack" ||
+                if (now - item.OccurredAt >= .25f && (item.Kind == "attack" || item.Kind == "basic_attack" ||
                     item.Kind == "hit" || item.Kind == "fire" || item.Kind == "stun" || item.Kind == "slow" || item.Kind == "faction_hit")) continue;
                 if (item.Kind == "kill" && (burst.Tier > 0 || !feedback[index].Accepted || now - item.OccurredAt >= .25f)) continue;
                 Event(item);
@@ -191,10 +202,9 @@ namespace YanyiSandpan.Presentation
                 SystemSuspended || !SoundEnabled || SoundVolume <= 0 || now - instance.lastBurstAt < .2f) return;
             if (instance.reliefAudio)
             {
-                float pitch = burst.Tier >= 4 ? 1.25f : burst.Tier == 3 ? 1.16f : burst.Tier == 2 ? 1.08f : 1.0f;
-                float gain = burst.Tier >= 3 ? 1f : burst.Tier == 2 ? .95f : .85f;
-                AudioVoicePool targetPool = burst.Tier >= 2 ? instance.critical : instance.ordinary;
-                if (instance.Play("enemy.defeat", targetPool, true, .18, false, gain, pitch))
+                string cue = BurstCues[Math.Min(burst.Tier, BurstCues.Length) - 1];
+                if (!instance.catalog.HasSound(cue)) cue = "enemy.defeat";
+                if (instance.Play(cue, instance.critical, true, .2, false))
                     instance.lastBurstAt = now;
             }
             else if (instance.Play("enemy.defeat", instance.ordinary, true, .2, false, burst.Tier == 3 ? 1 : burst.Tier == 2 ? .95f : .8f))
@@ -209,10 +219,10 @@ namespace YanyiSandpan.Presentation
             switch (item.Kind)
             {
                 case "stratagem_cast":
-                    if (Play("boss.phase", critical, true, 0, false, 1f, 1.05f)) duckUntil = now + .65;
+                    PlayAlert("stratagem.cast", now, .7);
                     break;
                 case "faction_combo":
-                    Play("attack.tactic", ordinary, true, .25, false, .75f);
+                    Play("faction.combo", critical, true, .35, false);
                     break;
                 case "recruit":
                     string identity = item.HeroId == "lv_bu" || item.HeroId == "zhang_fei" || item.HeroId == "zhuge_liang" ? "identity." + item.HeroId : "action.recruit";
@@ -223,14 +233,16 @@ namespace YanyiSandpan.Presentation
                     break;
                 case "basic_attack":
                     if (!Ready("basic.hero." + (item.HeroId ?? "basic"), .3, now)) return;
-                    Play("combat.hit", ordinary, true, .18, true, .38f); break;
+                    Play("combat.hit", ordinary, true, .18, true, .65f); break;
                 case "skill_cast":
                     if (!IsRepresentativeId(item.HeroId) || item.AttackSequenceId <= 0) break;
                     int lastSequence;
-                    if (representativeSequences.TryGetValue(item.HeroId, out lastSequence) && lastSequence == item.AttackSequenceId) break;
+                    if (representativeSequences.TryGetValue(item.HeroId, out lastSequence) && lastSequence >= item.AttackSequenceId) break;
                     representativeSequences[item.HeroId] = item.AttackSequenceId;
                     // 每个真实序列只尝试一次主声，多目标命中不再次重播。
-                    Play("attack." + AttackGroup(item.HeroId), ordinary, true, .08, true);
+                    string skillCue = "skill." + item.HeroId;
+                    if (!catalog.HasSound(skillCue)) skillCue = "attack." + AttackGroup(item.HeroId);
+                    Play(skillCue, ordinary, true, .18, true);
                     break;
                 case "attack": case "fire": case "stun": case "slow":
                     if (IsRepresentativeId(item.HeroId) && (item.AttackSequenceId > 0 || representativeSequences.ContainsKey(item.HeroId))) return;
@@ -240,20 +252,30 @@ namespace YanyiSandpan.Presentation
                     Play("attack." + group, ordinary, true, .08, true); break;
                 case "hit": Play("combat.hit", ordinary, true, .12, true); break;
                 case "kill": Play("enemy.defeat", ordinary, true, .25, false); break;
-                case "leak": Play("castle.leak", critical, true, .4, false); break;
-                case "wave": if (waves.Add((int)item.Amount)) Play("wave.start", critical, true, 0, false); break;
+                case "leak": PlayAlert("castle.leak", now, .26, .4); break;
+                case "wave":
+                    if (!waves.Add((int)item.Amount)) break;
+                    if (reliefAudio) Play("field." + levelId, ordinary, true, 3.2, false);
+                    Play("wave.start", critical, true, 0, false);
+                    break;
                 case "boss_warning":
                     if (!Ready("warning.enemy." + item.TargetEnemyId, .15, now)) return;
-                    if (Play("boss.warning", critical, true, .15, false)) duckUntil = now + .8;
+                    PlayAlert("boss.warning", now, .8, .15);
                     break;
                 case "boss_phase":
-                    if (phases.Add(item.TargetEnemyId) && Play("boss.phase", critical, true, 0, false)) duckUntil = now + .8;
+                    if (phases.Add(item.TargetEnemyId)) PlayAlert("boss.phase", now, .8);
                     break;
             }
         }
 
+        private void PlayAlert(string id, double now, double duration, double cooldown = 0)
+        {
+            // 较短的城防提示不能截断先前军令或预警的让位时间。
+            if (Play(id, critical, true, cooldown, false)) duckUntil = Math.Max(duckUntil, now + duration);
+        }
+
         private static bool IsRepresentativeId(string id)
-        { return id == "lv_bu" || id == "zhou_yu" || id == "zhuge_liang"; }
+        { return id == "lv_bu" || id == "zhou_yu" || id == "zhuge_liang" || id == "zhang_fei" || id == "huang_zhong"; }
 
         private bool Ready(string key, double seconds, double now)
         {
@@ -262,16 +284,30 @@ namespace YanyiSandpan.Presentation
             cooldowns[key] = now + seconds; return true;
         }
 
+        private bool HasOrdinaryBudget(double now)
+        {
+            while (ordinaryPlays.Count > 0 && ordinaryPlays.Peek() <= now - 1) ordinaryPlays.Dequeue();
+            if (ordinaryPlays.Count >= 16) return false;
+            // 同一帧多将齐射时限制瞬态叠加，保留后续节拍的预算。
+            int recent = 0;
+            foreach (double at in ordinaryPlays)
+                if (at > now - .08 && ++recent >= 3) return false;
+            return true;
+        }
+
         private bool Play(string id, AudioVoicePool pool, bool battle, double minimumCooldown, bool variedPitch, float gain = 1, float pitchOverride = 0f)
         {
             if (SystemSuspended || !SoundEnabled || SoundVolume <= 0 || (battle && (battlePaused || terminal))) return false;
-            double now = clock(); AudioCue cue = catalog.Cue(id);
-            if (!Ready("cue." + id, Math.Max(minimumCooldown, cue.Cooldown), now)) return false;
+            double now = clock();
             bool normal = pool == ordinary;
-            while (ordinaryPlays.Count > 0 && ordinaryPlays.Peek() <= now - 1) ordinaryPlays.Dequeue();
-            if (normal && ordinaryPlays.Count >= 16) return false;
+            if (normal && !HasOrdinaryBudget(now)) return false;
+            string key = "cue." + id;
+            double next;
+            if (cooldowns.TryGetValue(key, out next) && now + .00001 < next) return false;
+            AudioCue cue = catalog.Cue(id);
             AudioClip clip = catalog.Sound(id);
-            if (!pool.Play(clip, cue.Gain * gain, cue.Priority, variedPitch, now, SoundVolume * (normal && now < duckUntil ? .708f : 1), pitchOverride)) return false;
+            if (!pool.Play(clip, cue.Gain * gain, cue.Priority, variedPitch, now, SoundVolume * (normal ? duck : 1), pitchOverride)) return false;
+            cooldowns[key] = now + Math.Max(minimumCooldown, cue.Cooldown);
             if (normal) ordinaryPlays.Enqueue(now);
             soundSequence++; lastSoundCue = id; return true;
         }
@@ -308,7 +344,7 @@ namespace YanyiSandpan.Presentation
             currentIntensity = Mathf.MoveTowards(currentIntensity, musicIntensity, delta / .3f);
             music.Advance(delta, MusicEnabled ? MusicVolume : 0, currentIntensity * duck);
             ui.Advance(now, SoundEnabled && !SystemSuspended ? SoundVolume : 0);
-            ordinary.Advance(now, SoundEnabled && !SystemSuspended && !battlePaused ? SoundVolume * (now < duckUntil ? .708f : 1) : 0);
+            ordinary.Advance(now, SoundEnabled && !SystemSuspended && !battlePaused ? SoundVolume * duck : 0);
             critical.Advance(now, SoundEnabled && !SystemSuspended && !battlePaused ? SoundVolume : 0);
             if (terminal && !SystemSuspended && (music.CueId == "music.victory" || music.CueId == "music.defeat"))
             {

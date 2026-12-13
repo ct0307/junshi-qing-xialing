@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet('Relief','WindowsRelief','AndroidRelief','UiRedesign','WindowsUiRedesign','MapTopology','WindowsMapTopology','Verify','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','WindowsFactionArmy','AndroidFactionArmy','Race','WindowsRace','AndroidRace','Sensation','WindowsSensation','AndroidSensation','Audio','AudioPlayback','AudioRegressions','Android','Windows','WindowsJade','WindowsExperience')][string]$Target = 'Verify',
+    [ValidateSet('WideScreen','MobileUpgrade','WindowsMobileUpgrade','AndroidMobileUpgrade','Relief','WindowsRelief','AndroidRelief','UiRedesign','WindowsUiRedesign','MapTopology','WindowsMapTopology','Verify','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','WindowsFactionArmy','AndroidFactionArmy','Race','WindowsRace','AndroidRace','Sensation','WindowsSensation','AndroidSensation','Audio','AudioPlayback','AudioRegressions','Android','Windows','WindowsJade','WindowsExperience')][string]$Target = 'Verify',
     [string]$UnityEditor = 'F:\Development\Unity\Editors\6000.3.28f1\Editor\Unity.exe',
     [string]$ProjectDirectory = ''
 )
@@ -9,7 +9,7 @@ if (-not (Test-Path -LiteralPath $UnityEditor)) { throw ('Unity editor not found
 if (-not $ProjectDirectory) { $ProjectDirectory = Join-Path $PSScriptRoot '..\UnityGame' }
 $projectRoot = [IO.Path]::GetFullPath($ProjectDirectory)
 if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'Assets'))) { throw ('Unity Assets not found: ' + $projectRoot) }
-if ($Target -in @('Android','AndroidFactionArmy','AndroidRace','AndroidSensation','AndroidRelief') -and $projectRoot -match '[^\x00-\x7F]') {
+if ($Target -in @('Android','AndroidFactionArmy','AndroidRace','AndroidSensation','AndroidRelief','AndroidMobileUpgrade') -and $projectRoot -match '[^\x00-\x7F]') {
     throw 'Android构建要求纯英文工程路径；请将Assets、Packages、ProjectSettings复制到F盘英文目录，再使用-ProjectDirectory指定。'
 }
 $logDirectory = Join-Path $projectRoot 'Logs'
@@ -30,13 +30,17 @@ if ($Target -eq 'WindowsMapTopology') { $method = 'YanyiBuild.BuildWindowsMapTop
 if ($Target -eq 'WindowsSensation') { $method = 'YanyiBuild.BuildWindowsSensation' }
 if ($Target -eq 'AndroidSensation') { $method = 'YanyiBuild.BuildAndroidSensation' }
 if ($Target -eq 'Relief') { $method = 'UiReliefChecks.Run' }
+if ($Target -eq 'WideScreen') { $method = 'UiWideScreenChecks.Run' }
+if ($Target -eq 'MobileUpgrade') { $method = 'UiMobileUpgradeChecks.Run' }
+if ($Target -eq 'WindowsMobileUpgrade') { $method = 'YanyiBuild.BuildWindowsMobileUpgrade' }
+if ($Target -eq 'AndroidMobileUpgrade') { $method = 'YanyiBuild.BuildAndroidMobileUpgrade' }
 if ($Target -eq 'WindowsRelief') { $method = 'YanyiBuild.BuildWindowsRelief' }
 if ($Target -eq 'AndroidRelief') { $method = 'YanyiBuild.BuildAndroidRelief' }
 $arguments = @('-batchmode','-projectPath',('"' + $projectRoot + '"'),'-executeMethod',$method,'-logFile',('"' + $logFile + '"'))
 $playback = $Target -eq 'AudioPlayback' -or $Target -eq 'AudioRegressions'
 if ($playback) { $arguments += '-force-audio' } else { $arguments += '-quit' }
-if ($Target -notin @('Relief','UiRedesign','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','Race','Sensation','MapTopology') -and -not $playback) { $arguments += '-nographics' }
-if ($Target -in @('Android','AndroidFactionArmy','AndroidRace','AndroidSensation','AndroidRelief')) { $arguments += @('-buildTarget','Android') }
+if ($Target -notin @('WideScreen','MobileUpgrade','Relief','UiRedesign','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','Race','Sensation','MapTopology') -and -not $playback) { $arguments += '-nographics' }
+if ($Target -in @('Android','AndroidFactionArmy','AndroidRace','AndroidSensation','AndroidRelief','AndroidMobileUpgrade')) { $arguments += @('-buildTarget','Android') }
 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
 $startInfo.FileName = $UnityEditor
 $startInfo.Arguments = $arguments -join ' '

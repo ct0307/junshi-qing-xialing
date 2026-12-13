@@ -342,7 +342,13 @@ def sfx_track(bank, cue, variant):
         "attack.melee":.18,"attack.bow":.145,"attack.fire":.34,"attack.control":.27,
         "attack.tactic":.23,"attack.support":.24,"combat.hit":.075,"enemy.defeat":.19,
         "castle.leak":.32,"wave.start":.58,"boss.warning":.82,"boss.phase":1.02,
-        "identity.lv_bu":.68,"identity.zhang_fei":.58,"identity.zhuge_liang":.61}
+        "identity.lv_bu":.68,"identity.zhang_fei":.58,"identity.zhuge_liang":.61,
+        "stratagem.cast":.76,"faction.combo":.46,
+        "skill.lv_bu":.41, "skill.zhuge_liang":.49, "skill.zhou_yu":.56,
+        "skill.zhang_fei":.51, "skill.huang_zhong":.32,
+        "burst.5":.22, "burst.15":.31, "burst.30":.42, "burst.50":.57}
+    if cue.startswith("field."):
+        durations[cue] = 3.2
     duration = durations[cue] * (1 + .035 * (variant - 1))
     output = np.zeros(round(duration * RATE), dtype=np.float32)
     pitch = 1 + .045 * (variant - 1)
@@ -362,7 +368,104 @@ def sfx_track(bank, cue, variant):
         envelope = np.linspace(.05, 1, count) if rising else np.exp(-np.linspace(0, 5, count))
         place(output, fade(noise * envelope, .006, .025), at, gain)
 
-    if cue == "ui.click":
+    def texture(at, length, low, high, gain, peak=.25):
+        # 用不同带宽和峰值位置描出风、浪及燃烧的起伏。
+        n = round(length * RATE)
+        envelope = np.interp(np.arange(n) / n, [0, peak, 1], [0, 1, 0])
+        noise = signal.sosfilt(signal.butter(2, [low, high], fs=RATE, btype="bandpass", output="sos"),
+                               rng.standard_normal(n))
+        place(output, noise * envelope * (.4 / np.std(noise)), at, gain)
+
+    def cry(at, length, base, gain):
+        # 合成无词呼声。用微抖动、气声和元音共振模拟远近，未使用真人录音。
+        t = np.arange(round(length * RATE)) / RATE
+        x = t / length
+        f0 = base * np.interp(x, [0, .16, .46, 1], [.83, 1.19, 1.06, .69])
+        phase = np.cumsum(f0 * (1 + .032 * np.sin(t * 192) + rng.normal(0, .07, len(t)))) / RATE
+        raw = signal.sawtooth(phase * 2 * np.pi, .88) + .14 * rng.standard_normal(len(t))
+        voice = np.zeros_like(t)
+        for center, width, amp in [(670, 190, 1), (1110, 220, .62), (2470, 360, .19)]:
+            voice += amp * signal.lfilter(*signal.iirpeak(center, center / width, fs=RATE), raw)
+        envelope = np.interp(x, [0, .09, .32, .7, 1], [0, 1, .92, .5, 0])
+        place(output, voice * envelope / np.max(np.abs(voice)), at, gain)
+
+    def embers(at, length, count, gain):
+        for _ in range(count):
+            start = rng.uniform(.01, length - .035)
+            texture(at + start, rng.uniform(.006, .03), 1200, 5400, gain * (1 - start / length), .12)
+
+    if cue == "skill.lv_bu":
+        texture(0, .145, 170, 2200, .29, .65)
+        hit("drum_strong", .078, .62, .32, tune=1.32)
+        hit("metal", .082, .45, .31, tune=.68)
+        note("cello", 48, .082, .39, .31)
+        hit("metal", .145, .14, .23, tune=.92)
+    elif cue == "skill.zhuge_liang":
+        for i in range(3):
+            texture(.038 * i, .13, 900, 4200, .09, .54)
+        texture(.045, .42, 320, 1380, .14, .42)
+        note("harp", 76, .05, .25, .38)
+        note("flute", 81, .14, .19, .32)
+    elif cue == "skill.zhou_yu":
+        hit("drum_soft", 0, .54, .36, tune=1.45)
+        texture(0, .37, 100, 620, .42, .18)
+        texture(.05, .48, 420, 2600, .19, .29)
+        embers(.085, .45, 19, .22)
+    elif cue == "skill.zhang_fei":
+        cry(0, .41, 143 * pitch, .53)
+        hit("drum_strong", .052, .65, .44, tune=1.16)
+        hit("conga", .064, .32, .36, tune=.74)
+        cry(.095, .39, 123 * pitch, .16)
+    elif cue == "skill.huang_zhong":
+        hit("wood", 0, .24, .12, tune=1.55)
+        note("harp", 74, 0, .48, .23)
+        note("harp", 86, .01, .17, .13)
+        texture(.024, .15, 1800, 5700, .12, .35)
+        texture(.078, .21, 550, 2200, .14, .33)
+        hit("wood", .205, .18, .11, tune=.83)
+    elif cue.startswith("burst."):
+        # 保留首拍木击，逐档增添上行音与终止重拍，每档只占一个声部。
+        phrase = {"burst.5":[67], "burst.15":[67, 72], "burst.30":[67, 72, 76],
+                  "burst.50":[67, 72, 76, 81]}[cue]
+        hit("wood", 0, .31, .15, tune=.94)
+        for i, midi in enumerate(phrase):
+            at = i * .066
+            note("harp", midi, at, .3 + i * .045, duration - at)
+        hit("drum_soft", at, .23 + .08 * i, duration - at, tune=1.36)
+        if len(phrase) >= 3:
+            hit("bell", at, .11, duration - at, tune=1.29)
+        if len(phrase) == 4:
+            note("cello", 57, at, .39, duration - at)
+    elif cue.startswith("field."):
+        texture(.12, 3, 145, 860, .068, .5)
+        if cue == "field.huangjin":
+            for at in [.46, .78, 1.41, 2.03, 2.33]:
+                hit("drum_soft", at, .32, .73, tune=.93)
+                hit("wood", at + .025, .073, .32, tune=.66)
+        elif cue == "field.hulao":
+            for beat in range(5):
+                for delay, strength in [(0,.32), (.098,.22), (.27,.4)]:
+                    at = .32 + beat * .52 + delay + rng.uniform(-.012, .012)
+                    hit("conga", at, strength, .2, tune=rng.uniform(.72,.9))
+                    hit("wood", at, strength * .42, .11, tune=.84)
+        elif cue == "field.guandu":
+            for at in [.42, 1.16, 1.51, 2.2]:
+                texture(at, .54, 200, 1600, .15, .68)
+                hit("cymbal", at + .31, .052, .41, tune=.51)
+                hit("wood", at + .36, .087, .27, tune=.59)
+        elif cue == "field.chibi":
+            for at in [.08, .84, 1.63]:
+                texture(at, 1.53, 280, 1800, .11, .39)
+                texture(at + .35, .89, 1500, 4850, .036, .18)
+            hit("wood", .87, .085, .34, tune=.48)
+            embers(.54, 2.51, 66, .15)
+        elif cue == "field.finale":
+            for i in range(15):
+                cry(.52 + rng.uniform(0, .39) + (i % 2) * 1.13, rng.uniform(.63, 1.06), rng.uniform(114, 201), .12)
+            hit("drum_strong", .57, .47, 1)
+            hit("drum_strong", 1.69, .41, 1)
+        output = signal.sosfilt(signal.butter(2, 3300, fs=RATE, output="sos"), output)
+    elif cue == "ui.click":
         hit("clave", gain=.6, tune=1.4)
     elif cue == "ui.reject":
         hit("wood", gain=.42, tune=.76)
@@ -414,6 +517,23 @@ def sfx_track(bank, cue, variant):
         hit("cymbal", 0,.4,.6, True, .8)
         hit("gong", .42,.7,.58, tune=.75)
         hit("drum_strong", .43,.55,.56)
+    elif cue == "stratagem.cast":
+        # 木令落案，短促上行拨弦接重鼓，避开敌将预警的长锣尾音。
+        hit("wood", 0, .48, .16, tune=.9)
+        hit("drum_soft", 0, .38, .32)
+        for at, midi in [(0, 62), (.065, 69), (.13, 74), (.205, 81)]:
+            note("harp", midi, at, .36, duration - at)
+        hit("drum_strong", .205, .68, .55, tune=1.18)
+        note("cello", 50, .205, .42, .54)
+        hit("bell", .21, .095, .52, tune=1.24)
+    elif cue == "faction.combo":
+        # 双击由弱到强，第二拍叠入低弦与金属，和单次命中拉开距离。
+        hit("conga", 0, .48, .19, tune=1.14)
+        note("cello", 67, 0, .38, .21)
+        air(.012, .112, .09, rising=True)
+        hit("metal", .11, .18, .27, tune=.72)
+        hit("drum_strong", .11, .55, .35, tune=1.32)
+        note("cello", 60, .11, .56, .35)
     elif cue == "identity.lv_bu":
         for at in [0,.17,.34]:
             hit("metal", at,.26,duration-at,tune=.75)
@@ -474,6 +594,16 @@ def write_pcm24_master(path, data):
 
 
 def cue_priority(cue):
+    if cue.startswith("field."):
+        return 10
+    if cue.startswith("skill."):
+        return 40
+    if cue.startswith("burst."):
+        return 50
+    if cue == "stratagem.cast":
+        return 85
+    if cue == "faction.combo":
+        return 55
     if cue in ("music.victory", "music.defeat"):
         return 100
     if cue in ("boss.warning", "boss.phase"):
@@ -485,6 +615,19 @@ def cue_priority(cue):
     if cue.startswith("attack.") or cue in ("combat.hit", "enemy.defeat"):
         return 30
     return 50
+
+
+# 短音源文件按独奏电平制作。实战中压低高频触发的短音，火攻本身均方根较低，保留更多余量。
+SFX_GAINS = {
+    "ui.click": .64, "ui.reject": .78, "action.recruit": .82, "action.upgrade": .9,
+    "attack.melee": .73, "attack.bow": .62, "attack.fire": .88, "attack.control": .64,
+    "attack.tactic": .62, "attack.support": .64, "combat.hit": .54, "enemy.defeat": .76,
+    "wave.start": .86, "faction.combo": .85,
+    "skill.lv_bu": .83, "skill.zhuge_liang": .72, "skill.zhou_yu": .85,
+    "skill.zhang_fei": .76, "skill.huang_zhong": .72,
+    "burst.5": .62, "burst.15": .70, "burst.30": .78, "burst.50": .87,
+    "field.huangjin": .20, "field.hulao": .19, "field.guandu": .18, "field.chibi": .21, "field.finale": .18,
+}
 
 
 def export_tables(files):
@@ -530,22 +673,22 @@ def metadata(path):
 def preview(cues):
     output = np.zeros((60 * RATE, 2), dtype=np.float32)
     timeline = []
-    # 九段音乐各四秒；其余24秒依次展示34个短音。
+    # 九段音乐各两秒，余下 42 秒展示技能、连破和远景等全部短音。
     music = [c for c in cues if c["Id"].startswith("music.")]
     for index, cue in enumerate(music):
         path = ROOT / "UnityGame/Assets/Resources" / (cue["Paths"][0] + ".wav")
         _, pcm = wavfile.read(path)
-        data = pcm[:4 * RATE].astype(np.float32) / 32768
+        data = pcm[:2 * RATE].astype(np.float32) / 32768
         data = np.stack([fade(data[:, c], .025, .08) for c in range(2)], axis=1)
-        at = index * 4
+        at = index * 2
         output[at * RATE:at * RATE + len(data)] += data
         timeline.append({"AtSeconds": at, "CueId": cue["Id"], "ExcerptSeconds": len(data) / RATE})
     paths = [(c["Id"], p) for c in cues if not c["Id"].startswith("music.") for p in c["Paths"]]
     total = sum(metadata(ROOT / "UnityGame/Assets/Resources" / (p + ".wav"))["DurationSeconds"] for _,p in paths)
-    gap = (24 - total) / len(paths)
+    gap = (42 - total) / len(paths)
     if gap < 0:
-        raise ValueError("短音总长超过试听板预留24秒")
-    at = 36.0
+        raise ValueError("短音总长超过试听板预留42秒")
+    at = 18.0
     for cue, path in paths:
         _, pcm = wavfile.read(ROOT / "UnityGame/Assets/Resources" / (path + ".wav"))
         mono = pcm.astype(np.float32) / 32768 * .68
@@ -595,7 +738,7 @@ def build():
             print("已导出 " + resource, flush=True)
         priority = cue_priority(cue)
         cooldown = .07 if cue.startswith("attack.") or cue == "combat.hit" else (.035 if cue == "ui.click" else .12)
-        cues.append({"Id": cue, "Paths": paths, "Gain": 1.0, "Cooldown": 0.0 if is_music else cooldown,
+        cues.append({"Id": cue, "Paths": paths, "Gain": SFX_GAINS.get(cue, 1.0), "Cooldown": 0.0 if is_music else cooldown,
                      "Priority": priority, "Loop": loop})
     save_json(AUDIO / "catalog.json", {"Version": 1, "Cues": cues})
     save_json(DOCS / "audio_manifest.json", {"Version":1,"SampleRate":RATE,"FrameUnit":"48000 Hz integer PCM frame; end is exclusive",
@@ -621,15 +764,15 @@ def verify():
     except (OSError, ValueError) as error:
         return [str(error)], {"Passed":False,"Failures":[str(error)]}
     rows = cue_rows()
-    if len(catalog.get("Cues", [])) != 28 or catalog.get("Version") != 1:
-        failures.append("目录必须包含 Version=1 与 28 个 Cue")
-    if len(manifest["Files"]) != 43:
-        failures.append("最终清单必须为43文件")
-    if len(manifest.get("Masters",[])) != 43 or len(list((DOCS / "masters").rglob("*.wav"))) != 43:
-        failures.append("制作母版必须为43个真正PCM24文件")
+    if len(catalog.get("Cues", [])) != 44 or catalog.get("Version") != 1:
+        failures.append("目录必须包含 Version=1 与 44 个 Cue")
+    if len(manifest["Files"]) != 64:
+        failures.append("最终清单必须为64文件")
+    if len(manifest.get("Masters",[])) != 64 or len(list((DOCS / "masters").rglob("*.wav"))) != 64:
+        failures.append("制作母版必须为64个真正PCM24文件")
     actual_files = list(AUDIO.glob("Music/*.wav")) + list(AUDIO.glob("Sfx/*.wav"))
-    if len(actual_files) != 43 or len(list(AUDIO.glob("Music/*.wav"))) != 9:
-        failures.append("磁盘最终文件数必须为9音乐＋34音效")
+    if len(actual_files) != 64 or len(list(AUDIO.glob("Music/*.wav"))) != 9:
+        failures.append("磁盘最终文件数必须为9音乐＋55音效")
     if sources["License"] != "CC0-1.0" or sources["Commit"] != COMMIT:
         failures.append("采样来源或许可不符")
     for item in sources["Samples"] + sources["Documents"]:
@@ -647,6 +790,8 @@ def verify():
         entry = by_cue.get(cue, {})
         if entry.get("Priority") != cue_priority(cue):
             failures.append("Cue 优先级不符：" + cue)
+        if entry.get("Gain") != SFX_GAINS.get(cue, 1.0):
+            failures.append("Cue 增益不符：" + cue)
         if len(entry.get("Paths", [])) != int(row["文件数"]):
             failures.append("Cue 变体数不符：" + cue)
         for index, resource in enumerate(entry.get("Paths", []),1):
@@ -711,7 +856,7 @@ def verify():
                 failures.append("试听板必须是60秒48k立体声")
     except (OSError, wave.Error) as error:
         failures.append(str(error))
-    return failures, {"Version":1,"Passed":not failures,"CueCount":len(by_cue),"MusicCount":9,"SfxCount":34,
+    return failures, {"Version":1,"Passed":not failures,"CueCount":len(by_cue),"MusicCount":9,"SfxCount":55,
         "FileCount":len(checks),"UniqueSha256Count":len(hashes),"SourceSampleCount":len(sources["Samples"]),
         "MasterCount":len(master_checks),"MasterBitsPerSample":24,
         "Failures":failures,"Files":checks,"Masters":master_checks,
@@ -731,7 +876,7 @@ def main():
         download_sources()
     else:
         build()
-        print("技术核验通过：28 Cue，9 音乐＋34 音效；人工听测尚未进行。")
+        print("技术核验通过：44 Cue，9 音乐＋55 音效；人工听测尚未进行。")
     return 0
 
 

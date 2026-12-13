@@ -8,8 +8,16 @@ namespace YanyiSandpan.Presentation
     {
         private const string PaperGrainPath = "Game/UiSkin/paper_grain";
         private const string MountainWashPath = "Game/UiSkin/cover_mountain_wash";
+        public const string MainCoverArtPath = "Game/UiSkin/main_cover_art";
         private const string SealSolidPath = "Game/UiSkin/stamp_seal_solid";
         private const string ForbiddenFramePath = "Game/UiSkin/stamp_forbidden_frame";
+        public const string PanelNineSlicePath = "Game/UiSkin/panel_frame_9slice";
+        public const string SlotJadeAtlasPath = "Game/UiSkin/slot_jade_atlas";
+        public const string IconGoldPath = "Game/UiSkin/icon_gold";
+        public const string IconCastlePath = "Game/UiSkin/icon_castle";
+        public const string IconAudioPath = "Game/UiSkin/icon_audio";
+        public const string IconPausePath = "Game/UiSkin/icon_pause";
+        public const string IconBackPath = "Game/UiSkin/icon_back";
 
         public static void PageBackdrop(UiFactory ui, Transform parent, bool withMountains = false)
         {
@@ -23,12 +31,22 @@ namespace YanyiSandpan.Presentation
             }
             if (withMountains)
             {
-                Sprite mountains = ui.LoadSprite(MountainWashPath);
-                if (mountains != null)
+                Sprite coverArt = ui.LoadSprite(MainCoverArtPath);
+                if (coverArt != null)
                 {
-                    Image wash = ui.Box(baseFill.transform, "远山淡墨", 0, 0, 1920, 1080, new Color(1, 1, 1, .92f), false);
-                    wash.sprite = mountains;
-                    wash.preserveAspect = false;
+                    Image cover = ui.Box(baseFill.transform, "山河全景封面", 0, 0, 1920, 1080, Color.white, false);
+                    cover.sprite = coverArt;
+                    cover.preserveAspect = false;
+                }
+                else
+                {
+                    Sprite mountains = ui.LoadSprite(MountainWashPath);
+                    if (mountains != null)
+                    {
+                        Image wash = ui.Box(baseFill.transform, "远山淡墨", 0, 0, 1920, 1080, new Color(1, 1, 1, .92f), false);
+                        wash.sprite = mountains;
+                        wash.preserveAspect = false;
+                    }
                 }
             }
         }
@@ -49,11 +67,42 @@ namespace YanyiSandpan.Presentation
                 shadow.transform.SetSiblingIndex(target.GetSiblingIndex());
             }
 
+            // 9-Slice 宣纸回纹底纹以非射线拦截装饰子层挂载，保持 Button 本体 sprite 为空且保留色板语义。
+            Sprite nineSlice = ui.LoadSprite(PanelNineSlicePath);
+            if (nineSlice != null)
+            {
+                Image deco = new GameObject("九宫格宣纸底框", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                RectTransform decoRect = deco.rectTransform;
+                decoRect.SetParent(target, false);
+                decoRect.anchorMin = Vector2.zero;
+                decoRect.anchorMax = Vector2.one;
+                decoRect.offsetMin = Vector2.zero;
+                decoRect.offsetMax = Vector2.zero;
+                deco.sprite = nineSlice;
+                deco.type = Image.Type.Sliced;
+                deco.raycastTarget = false;
+                Image hostImage = target.GetComponent<Image>();
+                float alpha = hostImage != null ? Mathf.Clamp01(hostImage.color.a * .72f) : .68f;
+                deco.color = new Color(1f, 1f, 1f, alpha);
+                decoRect.SetAsFirstSibling();
+            }
+
             Color outerColor = outer ?? BattlePalette.Copper;
             Color innerColor = inner ?? BattlePalette.CopperInner;
             DrawStretchBorder(ui, target, "外框", 0, 1.5f, outerColor);
             if (w > inset * 2 + 8 && h > inset * 2 + 8)
                 DrawStretchBorder(ui, target, "内双线", inset, 1f, innerColor);
+        }
+
+        public static Image Icon(UiFactory ui, Transform parent, string resourcePath,
+            float x, float y, float size, Color tint, string name = "功能图标")
+        {
+            Image img = ui.Box(parent, name, x, y, size, size, tint, false);
+            Sprite sprite = ui.LoadSprite(resourcePath);
+            img.sprite = sprite;
+            img.preserveAspect = true;
+            if (sprite == null) img.color = Color.clear;
+            return img;
         }
 
         public static void ButtonRim(UiFactory ui, UiButton button, bool primary)

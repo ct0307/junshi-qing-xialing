@@ -1,7 +1,7 @@
 {
   "Passed": true,
-  "ComparedFiles": 43,
-  "ScriptSha256": "180910fc9ff6e8501e575733737e04443c9b075437538df87971b7c1ea7d28fc",
+  "ComparedFiles": 64,
+  "ScriptSha256": "bb3e9126103f1d38a27b08c0435ccab2b4b483c2f811bddb6d8603dfcb6d1d1f",
   "SourceCommit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
   "WavSha256": {
     "UnityGame/Assets/Resources/Audio/Music/mus_menu_an_shang_shan_he_v01.wav": "6abca8df67faf313b4469a6e4be4eded1b3f9d491be3fad0873a92050499a8c3",
@@ -46,6 +46,27 @@
     "UnityGame/Assets/Resources/Audio/Sfx/sfx_boss_phase_v01.wav": "20117effbc6c931a0a5ca571fde9044b73e26e4412fbb97c89eb20ec122b0d51",
     "UnityGame/Assets/Resources/Audio/Sfx/sfx_identity_lv_bu_v01.wav": "f85bce8325a329d66f149617716c6a6ddb56ab9a38fc34f69b71cfbefaac8fe9",
     "UnityGame/Assets/Resources/Audio/Sfx/sfx_identity_zhang_fei_v01.wav": "a5b8f7084d38c385982390582f7e93d55ade4ebc24c8c40c2ae39ae17878ccaa",
-    "UnityGame/Assets/Resources/Audio/Sfx/sfx_identity_zhuge_liang_v01.wav": "aa25dad556a5b59357532338099fbc4aba8fb5d27d0750ddbdbf7004b34b1668"
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_identity_zhuge_liang_v01.wav": "aa25dad556a5b59357532338099fbc4aba8fb5d27d0750ddbdbf7004b34b1668",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_stratagem_cast_v01.wav": "e940775915b651a11bd8fe44c49b9fb4660d20ce883434e47708b67819b08484",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_faction_combo_v01.wav": "c4b05b9a88f4662678a5589de4f9bf19fdcd3e7c872aaa38e86fa5f9c077f3f3",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_lv_bu_v01.wav": "9a1d516dda4edcd134533b0db420efd824efcbab151454e2107742738af6576d",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_lv_bu_v02.wav": "bec4f3c102a34b686dd90bae973b68b2b4d275c8f1808bcd49f7dfb1f3643824",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_zhuge_liang_v01.wav": "3fa987cda47631664a107e794ca246ec38a2606b79fdcf049b0a5cb5c47f1159",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_zhuge_liang_v02.wav": "72b1bb46ee6964bb96ba36c162f16165246e7dc70bd808523cd55d61d9c40dbc",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_zhou_yu_v01.wav": "d1dd29ad8d4539797c7aa703f032fff9a0f59809f4b9de9e4627dbdeada3d188",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_zhou_yu_v02.wav": "85dc5fe6d994d058c438e05249c33f9277fe7884ebdeed1d6c78b8d0aab51f05",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_zhang_fei_v01.wav": "8dc5f00ea9cbe1d245b9780b040ebbeb8a94dde268c8d7686c33c1cbc7777db4",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_zhang_fei_v02.wav": "74e7d3bab4c74f233dc5ad8b8f6fc443354124d34ecca5df42e1839affd0d443",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_huang_zhong_v01.wav": "4a6e3b056998854396b73422ea728068df84e8e663729a0e21829bbe491ea6f2",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_skill_huang_zhong_v02.wav": "a4e9560b2349cfc3d724527ce32d1884eaa2f390e4eb0234d5859cc7ab128f49",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_burst_5_v01.wav": "66afcc325ce500ad201181f48b2d9626d1fbe5b953a6fb30a42402a8994beb43",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_burst_15_v01.wav": "19f662986c6591c1bb31cadba5233ef981c4c35823fce847dadc5654ff4ab534",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_burst_30_v01.wav": "1890058892bd590a0fb2b1d495677182c504e96bf5bd5196f0a9de5faac0472c",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_burst_50_v01.wav": "54270cf891fa28752c26168cbccdc4ceeb66f6c4b58846e3fe79d83e0f7c35b7",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_field_huangjin_v01.wav": "30b7e88b9278af0d1a407fd56b4a23f126cdff77bbaffc109a7471703620202e",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_field_hulao_v01.wav": "a7a55537c4f5fde0cc2dc311ce52f3ec0d18e24245d10f25258dcd84060c3ebd",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_field_guandu_v01.wav": "296cdac89955528bcb807e63c4ec541c332bdf4eafa7456bd57bc0235d4d3443",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_field_chibi_v01.wav": "e87ff2a138bfbb39a0c57361ef0ef82e4663f7c57ec8f64ca61860dd5031d918",
+    "UnityGame/Assets/Resources/Audio/Sfx/sfx_field_finale_v01.wav": "40e0a589a98b4a55d3cef772979489e59ce475897d083d0df8ace531048d2077"
   }
 }

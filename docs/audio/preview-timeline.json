@@ -2,250 +2,376 @@
   {
     "AtSeconds": 0,
     "CueId": "music.menu",
-    "ExcerptSeconds": 4.0
+    "ExcerptSeconds": 2.0
+  },
+  {
+    "AtSeconds": 2,
+    "CueId": "music.battle.hulao",
+    "ExcerptSeconds": 2.0
   },
   {
     "AtSeconds": 4,
-    "CueId": "music.battle.hulao",
-    "ExcerptSeconds": 4.0
+    "CueId": "music.battle.huangjin",
+    "ExcerptSeconds": 2.0
+  },
+  {
+    "AtSeconds": 6,
+    "CueId": "music.battle.guandu",
+    "ExcerptSeconds": 2.0
   },
   {
     "AtSeconds": 8,
-    "CueId": "music.battle.huangjin",
-    "ExcerptSeconds": 4.0
+    "CueId": "music.battle.chibi",
+    "ExcerptSeconds": 2.0
+  },
+  {
+    "AtSeconds": 10,
+    "CueId": "music.battle.finale",
+    "ExcerptSeconds": 2.0
   },
   {
     "AtSeconds": 12,
-    "CueId": "music.battle.guandu",
-    "ExcerptSeconds": 4.0
+    "CueId": "music.boss",
+    "ExcerptSeconds": 2.0
+  },
+  {
+    "AtSeconds": 14,
+    "CueId": "music.victory",
+    "ExcerptSeconds": 2.0
   },
   {
     "AtSeconds": 16,
-    "CueId": "music.battle.chibi",
-    "ExcerptSeconds": 4.0
-  },
-  {
-    "AtSeconds": 20,
-    "CueId": "music.battle.finale",
-    "ExcerptSeconds": 4.0
-  },
-  {
-    "AtSeconds": 24,
-    "CueId": "music.boss",
-    "ExcerptSeconds": 4.0
-  },
-  {
-    "AtSeconds": 28,
-    "CueId": "music.victory",
-    "ExcerptSeconds": 4.0
-  },
-  {
-    "AtSeconds": 32,
     "CueId": "music.defeat",
-    "ExcerptSeconds": 4.0
+    "ExcerptSeconds": 2.0
   },
   {
-    "AtSeconds": 36.0,
+    "AtSeconds": 18.0,
     "CueId": "ui.click",
     "ResourcePath": "Audio/Sfx/sfx_ui_click_v01",
     "ExcerptSeconds": 0.065
   },
   {
-    "AtSeconds": 36.45775,
+    "AtSeconds": 18.20961,
     "CueId": "ui.click",
     "ResourcePath": "Audio/Sfx/sfx_ui_click_v02",
     "ExcerptSeconds": 0.06727083333333334
   },
   {
-    "AtSeconds": 36.91777,
+    "AtSeconds": 18.42148,
     "CueId": "ui.click",
     "ResourcePath": "Audio/Sfx/sfx_ui_click_v03",
     "ExcerptSeconds": 0.06954166666666667
   },
   {
-    "AtSeconds": 37.38006,
+    "AtSeconds": 18.63563,
     "CueId": "ui.reject",
     "ResourcePath": "Audio/Sfx/sfx_ui_reject_v01",
     "ExcerptSeconds": 0.145
   },
   {
-    "AtSeconds": 37.91781,
+    "AtSeconds": 18.92523,
     "CueId": "ui.reject",
     "ResourcePath": "Audio/Sfx/sfx_ui_reject_v02",
     "ExcerptSeconds": 0.15008333333333335
   },
   {
-    "AtSeconds": 38.46064,
+    "AtSeconds": 19.21992,
     "CueId": "action.recruit",
     "ResourcePath": "Audio/Sfx/sfx_action_recruit_v01",
     "ExcerptSeconds": 0.33
   },
   {
-    "AtSeconds": 39.18339,
+    "AtSeconds": 19.69453,
     "CueId": "action.recruit",
     "ResourcePath": "Audio/Sfx/sfx_action_recruit_v02",
     "ExcerptSeconds": 0.3415416666666667
   },
   {
-    "AtSeconds": 39.91768,
+    "AtSeconds": 20.18067,
     "CueId": "action.upgrade",
     "ResourcePath": "Audio/Sfx/sfx_action_upgrade_v01",
     "ExcerptSeconds": 0.52
   },
   {
-    "AtSeconds": 40.83043,
+    "AtSeconds": 20.84528,
     "CueId": "action.upgrade",
     "ResourcePath": "Audio/Sfx/sfx_action_upgrade_v02",
     "ExcerptSeconds": 0.5382083333333333
   },
   {
-    "AtSeconds": 41.76138,
+    "AtSeconds": 21.52809,
     "CueId": "attack.melee",
     "ResourcePath": "Audio/Sfx/sfx_attack_melee_v01",
     "ExcerptSeconds": 0.18
   },
   {
-    "AtSeconds": 42.33413,
+    "AtSeconds": 21.8527,
     "CueId": "attack.melee",
     "ResourcePath": "Audio/Sfx/sfx_attack_melee_v02",
     "ExcerptSeconds": 0.18629166666666666
   },
   {
-    "AtSeconds": 42.91317,
+    "AtSeconds": 22.1836,
     "CueId": "attack.bow",
     "ResourcePath": "Audio/Sfx/sfx_attack_bow_v01",
     "ExcerptSeconds": 0.145
   },
   {
-    "AtSeconds": 43.45092,
+    "AtSeconds": 22.4732,
     "CueId": "attack.bow",
     "ResourcePath": "Audio/Sfx/sfx_attack_bow_v02",
     "ExcerptSeconds": 0.15008333333333335
   },
   {
-    "AtSeconds": 43.99375,
+    "AtSeconds": 22.76789,
     "CueId": "attack.fire",
     "ResourcePath": "Audio/Sfx/sfx_attack_fire_v01",
     "ExcerptSeconds": 0.34
   },
   {
-    "AtSeconds": 44.7265,
+    "AtSeconds": 23.2525,
     "CueId": "attack.fire",
     "ResourcePath": "Audio/Sfx/sfx_attack_fire_v02",
     "ExcerptSeconds": 0.35189583333333335
   },
   {
-    "AtSeconds": 45.47115,
+    "AtSeconds": 23.749,
     "CueId": "attack.control",
     "ResourcePath": "Audio/Sfx/sfx_attack_control_v01",
     "ExcerptSeconds": 0.27
   },
   {
-    "AtSeconds": 46.1339,
+    "AtSeconds": 24.1636,
     "CueId": "attack.control",
     "ResourcePath": "Audio/Sfx/sfx_attack_control_v02",
     "ExcerptSeconds": 0.2794583333333333
   },
   {
-    "AtSeconds": 46.8061,
+    "AtSeconds": 24.58767,
     "CueId": "attack.tactic",
     "ResourcePath": "Audio/Sfx/sfx_attack_tactic_v01",
     "ExcerptSeconds": 0.23
   },
   {
-    "AtSeconds": 47.42885,
+    "AtSeconds": 24.96227,
     "CueId": "attack.tactic",
     "ResourcePath": "Audio/Sfx/sfx_attack_tactic_v02",
     "ExcerptSeconds": 0.23804166666666668
   },
   {
-    "AtSeconds": 48.05964,
+    "AtSeconds": 25.34492,
     "CueId": "attack.support",
     "ResourcePath": "Audio/Sfx/sfx_attack_support_v01",
     "ExcerptSeconds": 0.24
   },
   {
-    "AtSeconds": 48.69239,
+    "AtSeconds": 25.72952,
     "CueId": "attack.support",
     "ResourcePath": "Audio/Sfx/sfx_attack_support_v02",
     "ExcerptSeconds": 0.24839583333333334
   },
   {
-    "AtSeconds": 49.33354,
+    "AtSeconds": 26.12252,
     "CueId": "combat.hit",
     "ResourcePath": "Audio/Sfx/sfx_combat_hit_v01",
     "ExcerptSeconds": 0.075
   },
   {
-    "AtSeconds": 49.80129,
+    "AtSeconds": 26.34213,
     "CueId": "combat.hit",
     "ResourcePath": "Audio/Sfx/sfx_combat_hit_v02",
     "ExcerptSeconds": 0.077625
   },
   {
-    "AtSeconds": 50.27166,
+    "AtSeconds": 26.56436,
     "CueId": "combat.hit",
     "ResourcePath": "Audio/Sfx/sfx_combat_hit_v03",
     "ExcerptSeconds": 0.08025
   },
   {
-    "AtSeconds": 50.74466,
+    "AtSeconds": 26.78921,
     "CueId": "enemy.defeat",
     "ResourcePath": "Audio/Sfx/sfx_enemy_defeat_v01",
     "ExcerptSeconds": 0.19
   },
   {
-    "AtSeconds": 51.32741,
+    "AtSeconds": 27.12382,
     "CueId": "enemy.defeat",
     "ResourcePath": "Audio/Sfx/sfx_enemy_defeat_v02",
     "ExcerptSeconds": 0.19664583333333333
   },
   {
-    "AtSeconds": 51.9168,
+    "AtSeconds": 27.46507,
     "CueId": "castle.leak",
     "ResourcePath": "Audio/Sfx/sfx_castle_leak_v01",
     "ExcerptSeconds": 0.32
   },
   {
-    "AtSeconds": 52.62955,
+    "AtSeconds": 27.92968,
     "CueId": "castle.leak",
     "ResourcePath": "Audio/Sfx/sfx_castle_leak_v02",
     "ExcerptSeconds": 0.3312083333333333
   },
   {
-    "AtSeconds": 53.35351,
+    "AtSeconds": 28.40549,
     "CueId": "wave.start",
     "ResourcePath": "Audio/Sfx/sfx_wave_start_v01",
     "ExcerptSeconds": 0.58
   },
   {
-    "AtSeconds": 54.32626,
+    "AtSeconds": 29.1301,
     "CueId": "boss.warning",
     "ResourcePath": "Audio/Sfx/sfx_boss_warning_v01",
     "ExcerptSeconds": 0.82
   },
   {
-    "AtSeconds": 55.539,
+    "AtSeconds": 30.0947,
     "CueId": "boss.phase",
     "ResourcePath": "Audio/Sfx/sfx_boss_phase_v01",
     "ExcerptSeconds": 1.02
   },
   {
-    "AtSeconds": 56.95175,
+    "AtSeconds": 31.25931,
     "CueId": "identity.lv_bu",
     "ResourcePath": "Audio/Sfx/sfx_identity_lv_bu_v01",
     "ExcerptSeconds": 0.68
   },
   {
-    "AtSeconds": 58.0245,
+    "AtSeconds": 32.08391,
     "CueId": "identity.zhang_fei",
     "ResourcePath": "Audio/Sfx/sfx_identity_zhang_fei_v01",
     "ExcerptSeconds": 0.58
   },
   {
-    "AtSeconds": 58.99725,
+    "AtSeconds": 32.80852,
     "CueId": "identity.zhuge_liang",
     "ResourcePath": "Audio/Sfx/sfx_identity_zhuge_liang_v01",
     "ExcerptSeconds": 0.61
+  },
+  {
+    "AtSeconds": 33.56312,
+    "CueId": "stratagem.cast",
+    "ResourcePath": "Audio/Sfx/sfx_stratagem_cast_v01",
+    "ExcerptSeconds": 0.76
+  },
+  {
+    "AtSeconds": 34.46773,
+    "CueId": "faction.combo",
+    "ResourcePath": "Audio/Sfx/sfx_faction_combo_v01",
+    "ExcerptSeconds": 0.46
+  },
+  {
+    "AtSeconds": 35.07233,
+    "CueId": "skill.lv_bu",
+    "ResourcePath": "Audio/Sfx/sfx_skill_lv_bu_v01",
+    "ExcerptSeconds": 0.41
+  },
+  {
+    "AtSeconds": 35.62694,
+    "CueId": "skill.lv_bu",
+    "ResourcePath": "Audio/Sfx/sfx_skill_lv_bu_v02",
+    "ExcerptSeconds": 0.42435416666666664
+  },
+  {
+    "AtSeconds": 36.1959,
+    "CueId": "skill.zhuge_liang",
+    "ResourcePath": "Audio/Sfx/sfx_skill_zhuge_liang_v01",
+    "ExcerptSeconds": 0.49
+  },
+  {
+    "AtSeconds": 36.8305,
+    "CueId": "skill.zhuge_liang",
+    "ResourcePath": "Audio/Sfx/sfx_skill_zhuge_liang_v02",
+    "ExcerptSeconds": 0.5071458333333333
+  },
+  {
+    "AtSeconds": 37.48225,
+    "CueId": "skill.zhou_yu",
+    "ResourcePath": "Audio/Sfx/sfx_skill_zhou_yu_v01",
+    "ExcerptSeconds": 0.56
+  },
+  {
+    "AtSeconds": 38.18686,
+    "CueId": "skill.zhou_yu",
+    "ResourcePath": "Audio/Sfx/sfx_skill_zhou_yu_v02",
+    "ExcerptSeconds": 0.5796041666666667
+  },
+  {
+    "AtSeconds": 38.91107,
+    "CueId": "skill.zhang_fei",
+    "ResourcePath": "Audio/Sfx/sfx_skill_zhang_fei_v01",
+    "ExcerptSeconds": 0.51
+  },
+  {
+    "AtSeconds": 39.56567,
+    "CueId": "skill.zhang_fei",
+    "ResourcePath": "Audio/Sfx/sfx_skill_zhang_fei_v02",
+    "ExcerptSeconds": 0.5278541666666666
+  },
+  {
+    "AtSeconds": 40.23813,
+    "CueId": "skill.huang_zhong",
+    "ResourcePath": "Audio/Sfx/sfx_skill_huang_zhong_v01",
+    "ExcerptSeconds": 0.32
+  },
+  {
+    "AtSeconds": 40.70274,
+    "CueId": "skill.huang_zhong",
+    "ResourcePath": "Audio/Sfx/sfx_skill_huang_zhong_v02",
+    "ExcerptSeconds": 0.3312083333333333
+  },
+  {
+    "AtSeconds": 41.17855,
+    "CueId": "burst.5",
+    "ResourcePath": "Audio/Sfx/sfx_burst_5_v01",
+    "ExcerptSeconds": 0.22
+  },
+  {
+    "AtSeconds": 41.54316,
+    "CueId": "burst.15",
+    "ResourcePath": "Audio/Sfx/sfx_burst_15_v01",
+    "ExcerptSeconds": 0.31
+  },
+  {
+    "AtSeconds": 41.99776,
+    "CueId": "burst.30",
+    "ResourcePath": "Audio/Sfx/sfx_burst_30_v01",
+    "ExcerptSeconds": 0.42
+  },
+  {
+    "AtSeconds": 42.56237,
+    "CueId": "burst.50",
+    "ResourcePath": "Audio/Sfx/sfx_burst_50_v01",
+    "ExcerptSeconds": 0.57
+  },
+  {
+    "AtSeconds": 43.27697,
+    "CueId": "field.huangjin",
+    "ResourcePath": "Audio/Sfx/sfx_field_huangjin_v01",
+    "ExcerptSeconds": 3.2
+  },
+  {
+    "AtSeconds": 46.62158,
+    "CueId": "field.hulao",
+    "ResourcePath": "Audio/Sfx/sfx_field_hulao_v01",
+    "ExcerptSeconds": 3.2
+  },
+  {
+    "AtSeconds": 49.96618,
+    "CueId": "field.guandu",
+    "ResourcePath": "Audio/Sfx/sfx_field_guandu_v01",
+    "ExcerptSeconds": 3.2
+  },
+  {
+    "AtSeconds": 53.31079,
+    "CueId": "field.chibi",
+    "ResourcePath": "Audio/Sfx/sfx_field_chibi_v01",
+    "ExcerptSeconds": 3.2
+  },
+  {
+    "AtSeconds": 56.65539,
+    "CueId": "field.finale",
+    "ResourcePath": "Audio/Sfx/sfx_field_finale_v01",
+    "ExcerptSeconds": 3.2
   }
 ]

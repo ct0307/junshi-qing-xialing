@@ -8,6 +8,24 @@ namespace YanyiSandpan.Presentation
         private const float LogicalWidth = 1920;
         private const float LogicalHeight = 1080;
 
+        // 以1920×1080逻辑画布左上角为原点（y向下）的屏幕与安全区边界，宽屏时 ScreenLeft<0、ScreenRight>1920。
+        public static float ScreenLeft { get; private set; }
+        public static float ScreenRight { get; private set; }
+        public static float ScreenTop { get; private set; }
+        public static float ScreenBottom { get; private set; }
+        public static float SafeLeft { get; private set; }
+        public static float SafeRight { get; private set; }
+        public static float SafeTop { get; private set; }
+        public static float SafeBottom { get; private set; }
+        // 边界变化时递增，供舞台组件按需刷新。
+        public static int Version { get; private set; }
+
+        static SafeAreaLayout()
+        {
+            ScreenLeft = SafeLeft = 0; ScreenRight = SafeRight = LogicalWidth;
+            ScreenTop = SafeTop = 0; ScreenBottom = SafeBottom = LogicalHeight;
+        }
+
         public static void Apply(RectTransform logicalRoot, int screenWidth, int screenHeight, Rect safeArea)
         {
             if (logicalRoot == null) throw new ArgumentNullException("logicalRoot");
@@ -28,6 +46,25 @@ namespace YanyiSandpan.Presentation
             logicalRoot.localScale = new Vector3(scale, scale, 1);
             logicalRoot.anchoredPosition3D = new Vector3(safe.center.x - width * .5f,
                 safe.center.y - height * .5f, 0);
+            PublishBounds(width, height, safe, scale);
+        }
+
+        private static void PublishBounds(int width, int height, Rect safe, float scale)
+        {
+            float originX = safe.center.x - LogicalWidth * .5f * scale;
+            float originYUp = safe.center.y - LogicalHeight * .5f * scale;
+            float left = (0 - originX) / scale, right = (width - originX) / scale;
+            float safeLeft = (safe.xMin - originX) / scale, safeRight = (safe.xMax - originX) / scale;
+            float top = LogicalHeight - (height - originYUp) / scale, bottom = LogicalHeight - (0 - originYUp) / scale;
+            float safeTop = LogicalHeight - (safe.yMax - originYUp) / scale, safeBottom = LogicalHeight - (safe.yMin - originYUp) / scale;
+            if (!Finite(left) || !Finite(right) || !Finite(top) || !Finite(bottom)) return;
+            bool changed = !Mathf.Approximately(left, ScreenLeft) || !Mathf.Approximately(right, ScreenRight) ||
+                !Mathf.Approximately(top, ScreenTop) || !Mathf.Approximately(bottom, ScreenBottom) ||
+                !Mathf.Approximately(safeLeft, SafeLeft) || !Mathf.Approximately(safeRight, SafeRight) ||
+                !Mathf.Approximately(safeTop, SafeTop) || !Mathf.Approximately(safeBottom, SafeBottom);
+            ScreenLeft = left; ScreenRight = right; ScreenTop = top; ScreenBottom = bottom;
+            SafeLeft = safeLeft; SafeRight = safeRight; SafeTop = safeTop; SafeBottom = safeBottom;
+            if (changed) Version++;
         }
 
         private static Rect ValidIntersection(Rect candidate, Rect fullScreen)

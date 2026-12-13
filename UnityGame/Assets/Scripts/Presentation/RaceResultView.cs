@@ -25,7 +25,7 @@ namespace YanyiSandpan.Presentation
             bool won = session.State == BattleState.Victory;
             RectTransform overlay = ui.Rect(parent, "竞速结算遮罩", 0, 0, 1920, 1080);
             Image shade = AppTheme.Box(ui, overlay, "结算背景遮罩", 0, 0, 1920, 1080, new Color(.025f, .085f, .065f, .72f), false);
-            shade.raycastTarget = true;
+            shade.raycastTarget = true; StageBleed.Attach(shade, true);
             RectTransform panel = AppTheme.Box(ui, overlay, "竞速结算纸面", 340, 80, 1240, 920, BattlePalette.Silk).rectTransform;
             UiSkin.DoubleFrame(ui, panel, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
             UiSkin.SealBadge(ui, panel, "结算令印", won ? "捷" : "失", 40, 36, 70, 75,
@@ -83,10 +83,12 @@ namespace YanyiSandpan.Presentation
                 toggle.Label.text = expanded ? "收起详情" : "查看详情";
             }, BattlePalette.Mist, 26);
             toggle.Rect.name = "竞速详情开关";
-            UiButton primaryRetry = ResultButton(ui, panel, useSameFormation ? "原阵再战" : "重新推演", 40, useSameFormation ? retrySameFormation : retry, BattlePalette.Jade);
+            UiFactory.ExpandHitArea(toggle.Background, 10);
+            bool hasNext = won && next != null;
+            UiButton primaryRetry = ResultButton(ui, panel, useSameFormation ? "原阵再战" : "重新推演", 40, useSameFormation ? retrySameFormation : retry, hasNext ? BattlePalette.Mist : BattlePalette.Jade);
             if (useSameFormation) primaryRetry.Rect.name = "结算原阵再战";
             ResultButton(ui, panel, "调整阵容", 338, adjust, BattlePalette.Mist);
-            ResultButton(ui, panel, !won ? "下一关需先通关" : next == null ? "战役已结束" : "下一关", 636, next, BattlePalette.Mist);
+            ResultButton(ui, panel, !won ? "下一关需先通关" : next == null ? "战役已结束" : "下一关", 636, next, hasNext ? BattlePalette.Jade : BattlePalette.Mist);
             ResultButton(ui, panel, "返回关卡", 934, levels, BattlePalette.Mist);
             return overlay;
         }
@@ -95,13 +97,15 @@ namespace YanyiSandpan.Presentation
         {
             UiButton button = AppTheme.Button(ui, panel, text, x, 826, 266, 70, callback, color, text.Length > 6 ? 24 : 28);
             button.Button.interactable = callback != null;
+            UiFactory.ExpandHitArea(button.Background, 8, 10, 8, 10);
             return button;
         }
         private static void Stat(UiFactory ui, RectTransform parent, string title, string value, float x)
         {
-            AppTheme.Box(ui, parent, title, x, 0, 372, 112, BattlePalette.Mist);
-            AppTheme.Label(ui, parent, title, x + 18, 4, 336, 40, 22, BattlePalette.Muted);
-            AppTheme.Label(ui, parent, value, x + 18, 44, 336, 64, 35, BattlePalette.Ink);
+            Image card = AppTheme.Box(ui, parent, title, x, 0, 372, 112, BattlePalette.Card);
+            UiSkin.DoubleFrame(ui, card.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
+            AppTheme.Label(ui, parent, title, x + 20, 8, 332, 36, 21, BattlePalette.Muted);
+            AppTheme.Label(ui, parent, value, x + 20, 44, 332, 62, 35, BattlePalette.Ink);
         }
         private static string Difference(RaceRecordResult result)
         {
@@ -132,8 +136,16 @@ namespace YanyiSandpan.Presentation
             var lines = new List<SummaryLine>();
             foreach (RaceAction item in snapshot.Actions)
             {
+                if (item.Kind == "stratagem")
+                {
+                    string stratagemName = level.Stratagem != null && level.Stratagem.Id == item.HeroId && !string.IsNullOrEmpty(level.Stratagem.Name)
+                        ? level.Stratagem.Name : item.HeroId;
+                    lines.Add(new SummaryLine { Time = item.ElapsedSeconds, Order = lines.Count, Text = BattleResultView.FormatRecordTime(item.ElapsedSeconds) + "  军师下令 " + stratagemName +
+                        " · 破敌×" + item.SlotId + " · 余饷" + item.Gold });
+                    continue;
+                }
                 HeroDefinition hero = database.FindHero(item.HeroId);
-                string kind = item.Kind == "recruit" ? "招募" : item.Kind == "upgrade" ? "升阶" : item.Kind == "move" ? "调位" : item.Kind;
+                string kind = item.Kind == "recruit" ? "招募" : item.Kind == "upgrade" ? "升阶" : item.Kind == "move" ? "调位" : item.Kind == "recall" ? "撤回" : item.Kind;
                 lines.Add(new SummaryLine { Time = item.ElapsedSeconds, Order = lines.Count, Text = BattleResultView.FormatRecordTime(item.ElapsedSeconds) + "  " + kind + " " + (hero == null ? item.HeroId : hero.Name) +
                     " · " + PlacementName(level, item.SlotId) + " · " + item.Level + "阶 · 余饷" + item.Gold });
             }

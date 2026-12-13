@@ -20,7 +20,7 @@ sys.dont_write_bytecode = True
 class AudioDeliveryTests(unittest.TestCase):
     def test_pcm24_masters_have_real_low_bits_and_float_source(self):
         masters = list((ROOT / "docs/audio/masters").rglob("*.wav"))
-        self.assertEqual(43, len(masters), "需要全部43个量化前浮点信号制作的24位母版")
+        self.assertEqual(64, len(masters), "需要全部64个量化前浮点信号制作的24位母版")
         for path in masters:
             with wave.open(str(path)) as stream:
                 self.assertEqual(48000, stream.getframerate())
@@ -49,7 +49,7 @@ class AudioDeliveryTests(unittest.TestCase):
             self.assertEqual(item["Frames"] if item["Loop"] else None, item["LoopEndFrameExclusive"])
             self.assertEqual(prior[item["Path"]], hashlib.sha256((ROOT / item["Path"]).read_bytes()).hexdigest())
         ledger = list(csv.DictReader((ROOT / "docs/audio/audio-ledger.csv").read_text(encoding="utf-8-sig").splitlines()))
-        self.assertEqual(43, len(ledger))
+        self.assertEqual(64, len(ledger))
         for row in ledger:
             self.assertIn("TimeSignature", row)
             self.assertIn("LoopStartFrame", row)
@@ -64,6 +64,16 @@ class AudioDeliveryTests(unittest.TestCase):
                 expected = 100
             elif cue in ("boss.warning", "boss.phase"):
                 expected = 90
+            elif cue == "stratagem.cast":
+                expected = 85
+            elif cue == "faction.combo":
+                expected = 55
+            elif cue.startswith("field."):
+                expected = 10
+            elif cue.startswith("skill."):
+                expected = 40
+            elif cue.startswith("burst."):
+                expected = 50
             elif cue == "castle.leak":
                 expected = 75
             elif cue.startswith(("action.", "identity.")) or cue == "wave.start":
@@ -93,14 +103,14 @@ class AudioDeliveryTests(unittest.TestCase):
 
     def test_all_cues_have_distinct_final_files(self):
         rows = list(csv.DictReader((ROOT / "docs/engineering/audio-cue-list.csv").read_text(encoding="utf-8-sig").splitlines()))
-        self.assertEqual(28, len(rows))
+        self.assertEqual(44, len(rows))
         files = list(AUDIO.glob("Music/*.wav")) + list(AUDIO.glob("Sfx/*.wav"))
-        self.assertEqual(43, len(files), "需要 9 音乐和 34 音效，不能以资源缺失静默通过")
+        self.assertEqual(64, len(files), "需要 9 音乐和 55 音效，不能以资源缺失静默通过")
         catalog = json.loads((AUDIO / "catalog.json").read_text(encoding="utf-8"))
         self.assertEqual(1, catalog["Version"])
         self.assertEqual({r["CueId"] for r in rows}, {c["Id"] for c in catalog["Cues"]})
         mapped = [p for c in catalog["Cues"] for p in c["Paths"]]
-        self.assertEqual(43, len(set(mapped)))
+        self.assertEqual(64, len(set(mapped)))
         for row in rows:
             entry = next(c for c in catalog["Cues"] if c["Id"] == row["CueId"])
             self.assertEqual(int(row["文件数"]), len(entry["Paths"]))
@@ -113,7 +123,7 @@ class AudioDeliveryTests(unittest.TestCase):
                     self.assertEqual(2, stream.getsampwidth())
                     self.assertGreater(stream.getnframes(), 0)
         digests = [hashlib.sha256(p.read_bytes()).hexdigest() for p in files]
-        self.assertEqual(43, len(set(digests)), "每个变体和关卡必须有独立音频")
+        self.assertEqual(64, len(set(digests)), "每个变体和关卡必须有独立音频")
 
     def test_sources_and_preview_are_reproducible(self):
         self.assertTrue((ROOT / "docs/audio/source/source_manifest.json").is_file(), "需要下载与授权台账")

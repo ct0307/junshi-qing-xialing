@@ -152,7 +152,12 @@ namespace YanyiSandpan.Presentation
             if (sprite != null) return sprite;
             Texture2D texture = Resources.Load<Texture2D>(path);
             if (texture != null)
-                return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(.5f, .5f), 100);
+            {
+                Vector4 border = path != null && path.IndexOf("9slice", StringComparison.OrdinalIgnoreCase) >= 0
+                    ? new Vector4(24, 24, 24, 24) : Vector4.zero;
+                return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                    new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, border);
+            }
             return null;
         }
 
@@ -168,6 +173,18 @@ namespace YanyiSandpan.Presentation
         public static void Move(RectTransform rt, float x, float y)
         {
             rt.anchoredPosition = new Vector2(x, -y);
+        }
+
+        // 使用负值 raycastPadding 扩大触控热区，不改变按钮视觉尺寸。
+        public static void ExpandHitArea(Graphic graphic, float pad)
+        {
+            ExpandHitArea(graphic, pad, pad, pad, pad);
+        }
+
+        public static void ExpandHitArea(Graphic graphic, float left, float bottom, float right, float top)
+        {
+            if (graphic == null) return;
+            graphic.raycastPadding = new Vector4(-left, -bottom, -right, -top);
         }
 
         public static void FillWidth(RectTransform rt, float width)

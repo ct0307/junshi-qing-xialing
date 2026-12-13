@@ -12,6 +12,7 @@ namespace YanyiSandpan.Presentation
         public GameProgress Progress { get; private set; }
         public IList<LevelDefinition> CampaignLevels { get; private set; }
         public string PageKind { get; private set; }
+        public event Action<string> PageChanged;
         public BattleSession CurrentSession { get { return battle == null ? null : battle.Session; } }
         public LevelDefinition CurrentLevel { get { return currentLevel; } }
         private readonly UiFactory ui;
@@ -59,6 +60,7 @@ namespace YanyiSandpan.Presentation
             GameAudio.ShowMenu();
             PageKind = kind;
             page = ui.Rect(root, "页面", 0, 0, 1920, 1080);
+            if (PageChanged != null) PageChanged(kind);
             return page;
         }
 
@@ -127,9 +129,9 @@ namespace YanyiSandpan.Presentation
         {
             if (modal != null) return;
             RectTransform content = ShowModal("离开布阵", "继续布阵将保留部署；重新选将或返回关卡将结束本次布阵。", "PreparationExit");
-            AppTheme.Button(ui, content, "继续布阵", 80, 235, 640, 76, CloseModal);
-            AppTheme.Button(ui, content, "重新选将", 80, 335, 305, 68, () => ShowRoster(currentLevel), BattlePalette.Mist, 26);
-            AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, ShowLevels, BattlePalette.Mist, 26);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "继续布阵", 80, 235, 640, 76, CloseModal).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "重新选将", 80, 335, 305, 68, () => ShowRoster(currentLevel), BattlePalette.Mist, 26).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, ShowLevels, BattlePalette.Mist, 26).Background, 8);
         }
 
         public void PauseBattle()
@@ -146,12 +148,12 @@ namespace YanyiSandpan.Presentation
             RaceRecord race = Progress.GetRaceRecord(currentLevel.Id, session.RuleVersion);
             string raceBest = race == null ? "—（全部敌将击退后建立）" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0);
             RectTransform content = ShowModal("推演暂停", "战斗、军饷收入与所有战场动画已暂停。\n竞速最快 " + raceBest + "\n本关个人最佳（历史参考） " + best, "Pause", 745);
-            AppTheme.Button(ui, content, "继续守关", 80, 235, 640, 76, ResumeBattle);
-            AppTheme.Button(ui, content, "重新推演", 80, 335, 305, 68, RetryBattle, BattlePalette.Mist, 26);
-            AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, ShowLevels, BattlePalette.Mist, 26);
-            AppTheme.Button(ui, content, "声音设置", 80, 435, 640, 66, ShowAudioSettings, BattlePalette.Mist, 26);
-            AppTheme.Button(ui, content, "倍率与竞速规则", 80, 525, 305, 66, () => ShowMarchSpeedRules(false), BattlePalette.Mist, 24);
-            AppTheme.Button(ui, content, "调整阵容", 415, 525, 305, 66, AdjustRoster, BattlePalette.Mist, 24);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "继续守关", 80, 235, 640, 76, ResumeBattle).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "重新推演", 80, 335, 305, 68, RetryBattle, BattlePalette.Mist, 26).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, ShowLevels, BattlePalette.Mist, 26).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "声音设置", 80, 435, 640, 66, ShowAudioSettings, BattlePalette.Mist, 26).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "倍率与竞速规则", 80, 525, 305, 66, () => ShowMarchSpeedRules(false), BattlePalette.Mist, 24).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "调整阵容", 415, 525, 305, 66, AdjustRoster, BattlePalette.Mist, 24).Background, 8);
             AppTheme.Label(ui, content, "进军", 80, 625, 68, 80, 26, BattlePalette.Muted);
             pauseMarchControls = new MarchSpeedControls(ui, content, 168, 625, "暂停进军倍率", ChangeMarchSpeedFromPause);
             pauseMarchControls.Refresh((int)session.Speed, AcceptsApplicationInput);
@@ -269,8 +271,10 @@ namespace YanyiSandpan.Presentation
             GameAudio.SetBattlePaused(session.State == BattleState.Paused);
             CloseModal(); modalKind = "MarchRules";
             modal = ui.Rect(root, "倍率规则遮罩", 0, 0, 1920, 1080);
-            Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .72f), false); shade.raycastTarget = true;
+            Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .72f), false); shade.raycastTarget = true; StageBleed.Attach(shade, true);
             RectTransform panel = AppTheme.Box(ui, modal, "倍率规则纸面", 460, 130, 1000, 820, BattlePalette.Silk).rectTransform;
+            UiSkin.DoubleFrame(ui, panel, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
+            AppTheme.Box(ui, panel, "规则顶玉条", 0, 0, 1000, 5, BattlePalette.Jade);
             AppTheme.Title(ui, panel, "进军倍率 · 以压力换时间", 55, 30, 890, 75, 40, BattlePalette.Jade);
             AppTheme.Label(ui, panel, "当前选择 " + session.Speed.ToString("0") + "× · 同关同规则共用一个竞速榜。", 55, 125, 890, 65, 27);
             AppTheme.Label(ui, panel, "提速会加快敌军移动、出兵、波间等待与计时军饷。\n我方攻击与技能速度不变，来敌更密，守关压力更高。", 55, 205, 890, 112, 28);
@@ -278,6 +282,7 @@ namespace YanyiSandpan.Presentation
             AppTheme.Label(ui, panel, "守关成功，且全部敌将击退；普通漏兵允许。\n任意敌将突破后，仍可普通通关，本局不计竞速最快。\n只比较有效运行实秒；严格更快才刷新，倍率本身不加分。", 55, 406, 890, 160, 27);
             AppTheme.Label(ui, panel, "备战、暂停、阅读与后台不计时、不发放计时军饷。\n系统中断后需明确继续；确认说明不会替你开战。", 55, 590, 890, 90, 25, BattlePalette.Muted);
             UiButton confirm = AppTheme.Button(ui, panel, firstRead ? "明白了，继续" : "返回战场", 55, 707, 890, 76, () => CloseMarchSpeedRules(true));
+            UiFactory.ExpandHitArea(confirm.Background, 10);
             confirm.Rect.name = "倍率说明确认";
             battle.RefreshRaceHud();
         }
@@ -302,10 +307,11 @@ namespace YanyiSandpan.Presentation
             CloseModal();
             modalKind = kind;
             modal = ui.Rect(root, "弹窗遮罩", 0, 0, 1920, 1080);
-            Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .62f), false);
-            shade.raycastTarget = true;
-            Image box = AppTheme.Box(ui, modal, "弹窗", 560, height > 470 ? 235 : 290, 800, height, BattlePalette.Silk);
-            ui.Border(box, BattlePalette.Copper);
+            Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .64f), false);
+            shade.raycastTarget = true; StageBleed.Attach(shade, true);
+            Image box = AppTheme.Box(ui, modal, "弹窗", 560, height > 470 ? 210 : 290, 800, height, BattlePalette.Silk);
+            UiSkin.DoubleFrame(ui, box.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
+            AppTheme.Box(ui, box.transform, "弹窗顶玉条", 0, 0, 800, 5, BattlePalette.Jade);
             AppTheme.Title(ui, box.transform, title, 60, 34, 680, 80, 48, BattlePalette.Ink, TextAnchor.MiddleCenter);
             AppTheme.Label(ui, box.transform, message, 60, 109, 680, 116, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
             return box.rectTransform;

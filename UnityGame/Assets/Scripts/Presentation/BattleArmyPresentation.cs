@@ -70,8 +70,6 @@ namespace YanyiSandpan.Presentation
         private static string FactionName(string id)
         { return id == "wei" ? "魏" : id == "shu" ? "蜀" : id == "wu" ? "吴" : id == "qun" ? "群" : "未归属"; }
 
-        private readonly List<Text> collapsedFactionLabels = new List<Text>();
-        private readonly List<Image> collapsedFactionSeals = new List<Image>();
 
         private void BuildFactionBar(Transform parent)
         {
@@ -100,25 +98,20 @@ namespace YanyiSandpan.Presentation
 
         private void BuildCollapsedFactionBar(Transform parent)
         {
+            AppTheme.Title(ui, parent, "阵营合击", 26, 988, 240, 38, 23, InkWash.Gold);
             for (int i = 0; i < factionIds.Length; i++)
             {
                 string fid = factionIds[i];
-                Color fColor = BattlePalette.FactionColor(fid);
-                UiButton button = ui.Button(parent, "", 24 + i * 108, 1012, 102, 58, ShowFactionRules, BattlePalette.Card, 15, false);
+                UiButton button = ui.Button(parent, "", 24 + i * 88, 1027, 86, 50, ShowFactionRules, Color.clear, 21, false);
+                UiFactory.ExpandHitArea(button.Background, 0, 2, 0, 22);
                 button.Rect.name = "窄条军势_" + fid;
                 BattleTypography.Flat(button.Background);
-                UiSkin.ButtonRim(ui, button, false);
-                Image seal = ui.Box(button.Rect, "窄条军势印_" + fid, 5, 16, 24, 24, BattlePalette.Line, false);
-                Sprite stamp = ui.LoadSprite("Game/UiSkin/stamp_seal_solid");
-                if (stamp != null) { seal.sprite = stamp; seal.preserveAspect = false; }
-                Text glyph = ui.Label(seal.transform, FactionName(fid), 0, 0, 24, 24, 15, BattlePalette.Silk, TextAnchor.MiddleCenter);
-                BattleTypography.Display(glyph, 15);
-                button.Label.rectTransform.anchoredPosition = new Vector2(32, 0);
-                button.Label.rectTransform.sizeDelta = new Vector2(68, 58);
-                button.Label.alignment = TextAnchor.MiddleLeft;
-                button.Label.color = fColor;
-                collapsedFactionSeals.Add(seal);
-                collapsedFactionLabels.Add(button.Label);
+                Image seal = ui.Box(button.Rect, "窄条军势印_" + fid, 1, 8, 34, 34, BattlePalette.Line, false);
+                AppTheme.Title(ui, seal.transform, FactionName(fid), 0, 0, 34, 34, 21, InkWash.Silk, TextAnchor.MiddleCenter);
+                button.Label.rectTransform.anchoredPosition = new Vector2(35, 0);
+                button.Label.rectTransform.sizeDelta = new Vector2(47, 50);
+                factionSeals.Add(seal);
+                factionLabels.Add(button.Label);
             }
         }
 
@@ -138,15 +131,12 @@ namespace YanyiSandpan.Presentation
                 factionLabels[i].color = tier > 0 ? fColor : BattlePalette.Muted;
                 if (i < factionSeals.Count)
                     factionSeals[i].color = tier > 0 ? fColor : Color.Lerp(BattlePalette.Line, fColor, .22f);
-                if (i < collapsedFactionLabels.Count)
+                if (reliefMode)
                 {
-                    collapsedFactionLabels[i].text = Session.FactionComboEnabled
-                        ? count + (tier >= 4 ? "·5s" : tier >= 2 ? "·8s" : "/2")
-                        : count + (tier >= 4 ? "·4人" : tier >= 2 ? "·2人" : "/2");
-                    collapsedFactionLabels[i].color = factionLabels[i].color;
+                    factionLabels[i].text = count.ToString();
+                    factionLabels[i].color = tier > 0 ? InkWash.Jade : InkWash.Silk;
+                    factionSeals[i].color = tier > 0 ? fColor : UiFactory.Hex("58645B");
                 }
-                if (i < collapsedFactionSeals.Count)
-                    collapsedFactionSeals[i].color = i < factionSeals.Count ? factionSeals[i].color : fColor;
                 if (i < factionButtons.Count)
                     factionButtons[i].Background.color = tier > 0 ? BattlePalette.Card : BattlePalette.Mist;
                 if (tier > previousFactionTiers[i])
@@ -180,7 +170,7 @@ namespace YanyiSandpan.Presentation
             if (resumeAfterDetails) { Session.SetPaused(true); GameAudio.SetBattlePaused(true); }
             detailOverlay = ui.Rect(root, "军势说明", 0, 0, 1920, 1080);
             Image shade = ui.Box(detailOverlay, "军势遮罩", 0, 0, 1920, 1080, new Color(.02f, .08f, .06f, .85f), false);
-            shade.raycastTarget = true;
+            shade.raycastTarget = true; StageBleed.Attach(shade, true);
             RectTransform panel = ui.Box(detailOverlay, "军势面板", 360, 180, 1200, 720, BattlePalette.Silk, false).rectTransform;
             if (Session.FactionComboEnabled)
             {

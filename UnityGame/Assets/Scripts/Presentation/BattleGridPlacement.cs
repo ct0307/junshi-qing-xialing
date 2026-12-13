@@ -8,6 +8,7 @@ namespace YanyiSandpan.Presentation
     public sealed partial class BattleView
     {
         private RectTransform gridGround;
+        private JadePedestalGraphic pedestalGraphic;
         private DeploymentGridGraphic gridGraphic;
         private RectTransform ghostRoot;
         private Image ghostBody;
@@ -15,14 +16,26 @@ namespace YanyiSandpan.Presentation
         private bool gridDragging, gridPointer;
         private Point2 gridPointerPosition;
 
+        // 移动端触屏拖拽向上偏移（1080p逻辑像素），避免拇指遮挡落点；桌面鼠标严格为0。
+        public const float TouchDragOffsetY = 92f;
+        public static bool ForceTouchOffsetForTest;
+
+        public static bool IsTouchPointer(PointerEventData data)
+        {
+            if (ForceTouchOffsetForTest) return true;
+            return data != null && (data.pointerId >= 0 || Input.touchCount > 0);
+        }
+
         private void CreateGridInput(RectTransform ground, RectTransform layer)
         {
             gridGround = ground;
             Image surface = ui.Box(layer, "自由布阵输入", 0, 0, 1920, 1080, Color.clear, false);
             surface.raycastTarget = true;
             surface.gameObject.AddComponent<GridPlacementInput>().Configure(ground, this);
+            pedestalGraphic = ui.Rect(layer, "玉石阵台图集层", 0, 0, 1920, 1080).gameObject.AddComponent<JadePedestalGraphic>();
+            pedestalGraphic.Configure(level, Session, ui.LoadSprite(UiSkin.SlotJadeAtlasPath));
             gridGraphic = ui.Rect(layer, "部署网格与落点", 0, 0, 1920, 1080).gameObject.AddComponent<DeploymentGridGraphic>();
-            gridGraphic.Configure(level, Session);
+            gridGraphic.Configure(level, Session, pedestalGraphic.HasAtlas);
             gridGraphic.raycastTarget = false;
 
             ghostRoot = ui.Rect(layer, "落点武将虚影", 0, 0, 0, 0);
@@ -209,7 +222,10 @@ namespace YanyiSandpan.Presentation
             bool visible = hero != null && (selected != null || target != null) &&
                 (Session.State != BattleState.Running || selectedHero != null || Session.Time <= rangeUntil);
             bool activeEdit = editing && Session.State != BattleState.Paused && !ended && detailOverlay == null;
-            gridGraphic.Display(activeEdit || (CuratedSlots && Session.State == BattleState.Preparation), gridPointer && editing, position, legal, selected == null ? -1 : selected.SlotId, target != null ? target.Id : -1, isSwapTarget);
+            bool showPedestals = activeEdit || (CuratedSlots && Session.State == BattleState.Preparation);
+            if (pedestalGraphic != null)
+                pedestalGraphic.Display(showPedestals, selected == null ? -1 : selected.SlotId, target != null ? target.Id : -1, activeEdit);
+            gridGraphic.Display(showPedestals, gridPointer && editing, position, legal, selected == null ? -1 : selected.SlotId, target != null ? target.Id : -1, isSwapTarget);
             if (ghostRoot != null && ghostBody != null)
             {
                 bool showGhost = activeEdit && hero != null && (gridPointer || previewSlot >= 0) &&
@@ -262,19 +278,65 @@ namespace YanyiSandpan.Presentation
     {
         private RectTransform ground;
         private BattleView view;
+        private ScrollRect parentScroll;
         private string heroId;
         private bool dragging;
-        public void Configure(RectTransform root, BattleView owner, string id) { ground = root; view = owner; heroId = id; }
+        private bool forwardingToScroll;
+
+        public void Configure(RectTransform root, BattleView owner, string id, ScrollRect scroll = null)
+        { ground = root; view = owner; heroId = id; parentScroll = scroll; }
+
         private Point2 Point(PointerEventData data)
         {
             Vector2 local;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(ground, data.position, data.pressEventCamera ?? data.enterEventCamera, out local);
-            return new Point2(local.x, -local.y);
+            float y = -local.y;
+            if (BattleView.IsTouchPointer(data)) y -= BattleView.TouchDragOffsetY;
+            return new Point2(local.x, y);
         }
+
         private bool Inside(Point2 p) { return p.X >= 20 && p.X <= 1900 && p.Y >= -20 && p.Y <= 1060; }
-        public void OnBeginDrag(PointerEventData data) { data.eligibleForClick = false; dragging = view.BeginHeroDrag(heroId); }
-        public void OnDrag(PointerEventData data) { if (dragging) { Point2 p = Point(data); view.HoverGrid(p, Inside(p)); } }
-        public void OnEndDrag(PointerEventData data) { if (dragging) { dragging = false; Point2 p = Point(data); view.EndGridDrag(p, Inside(p)); } }
+
+        public void OnBeginDrag(PointerEventData data)
+        {
+            data.eligibleForClick = false;
+            forwardingToScroll = false;
+            dragging = false;
+            if (parentScroll != null)
+            {
+                Vector2 delta = data.position - data.pressPosition;
+                // 横向滑动或向下滑动优先交给将册 ScrollRect；明确向上拖出卡槽才进入布阵拖拽。
+                if (Mathf.Abs(delta.x) >= Mathf.Abs(delta.y) || delta.y <= 0f)
+                {
+                    forwardingToScroll = true;
+                    parentScroll.OnBeginDrag(data);
+                    return;
+                }
+            }
+            dragging = view.BeginHeroDrag(heroId);
+            if (dragging)
+            {
+                Point2 p = Point(data);
+                view.HoverGrid(p, Inside(p));
+            }
+        }
+
+        public void OnDrag(PointerEventData data)
+        {
+            if (forwardingToScroll && parentScroll != null) { parentScroll.OnDrag(data); return; }
+            if (dragging) { Point2 p = Point(data); view.HoverGrid(p, Inside(p)); }
+        }
+
+        public void OnEndDrag(PointerEventData data)
+        {
+            if (forwardingToScroll && parentScroll != null)
+            {
+                forwardingToScroll = false;
+                parentScroll.OnEndDrag(data);
+                return;
+            }
+            if (dragging) { dragging = false; Point2 p = Point(data); view.EndGridDrag(p, Inside(p)); }
+        }
     }
 
     // 单输入层处理整片战场，避免为上百网格生成按钮、文字与EventTrigger。
@@ -285,11 +347,13 @@ namespace YanyiSandpan.Presentation
         private BattleView view;
         private bool dragging;
         public void Configure(RectTransform root, BattleView owner) { ground = root; view = owner; }
-        private Point2 Point(PointerEventData data, Vector2 screen)
+        private Point2 Point(PointerEventData data, Vector2 screen, bool applyTouchOffset = false)
         {
             Vector2 local;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(ground, screen, data.pressEventCamera ?? data.enterEventCamera, out local);
-            return new Point2(local.x, -local.y);
+            float y = -local.y;
+            if (applyTouchOffset && BattleView.IsTouchPointer(data)) y -= BattleView.TouchDragOffsetY;
+            return new Point2(local.x, y);
         }
         private bool Inside(Point2 point)
         { return point.X >= 20 && point.X <= 1900 && point.Y >= -20 && point.Y <= 1060; }
@@ -297,8 +361,74 @@ namespace YanyiSandpan.Presentation
         public void OnPointerMove(PointerEventData data) { Point2 p = Point(data, data.position); view.HoverGrid(p, Inside(p)); }
         public void OnPointerExit(PointerEventData data) { view.HoverGrid(Point(data, data.position), false); }
         public void OnBeginDrag(PointerEventData data) { data.eligibleForClick = false; dragging = view.BeginGridDrag(Point(data, data.pressPosition)); }
-        public void OnDrag(PointerEventData data) { if (dragging) { Point2 p = Point(data, data.position); view.HoverGrid(p, Inside(p)); } }
-        public void OnEndDrag(PointerEventData data) { if (dragging) { dragging = false; Point2 p = Point(data, data.position); view.EndGridDrag(p, Inside(p)); } }
+        public void OnDrag(PointerEventData data) { if (dragging) { Point2 p = Point(data, data.position, true); view.HoverGrid(p, Inside(p)); } }
+        public void OnEndDrag(PointerEventData data) { if (dragging) { dragging = false; Point2 p = Point(data, data.position, true); view.EndGridDrag(p, Inside(p)); } }
+    }
+
+    // 单 DrawCall 玉石阵台图集渲染器：按 TerrainTag 采样 3x1 玉石图集，保持高对比度与零冗余 GameObject。
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class JadePedestalGraphic : MaskableGraphic
+    {
+        private LevelDefinition level;
+        private BattleSession session;
+        private Sprite atlas;
+        private bool editing;
+        private bool activeHighlight;
+        private int ignoreSlot = -1;
+        private int hoveredSlotId = -1;
+
+        public bool HasAtlas { get { return atlas != null && atlas.texture != null; } }
+        public override Texture mainTexture { get { return HasAtlas ? atlas.texture : base.mainTexture; } }
+
+        public void Configure(LevelDefinition map, BattleSession battle, Sprite jadeAtlas)
+        {
+            level = map;
+            session = battle;
+            atlas = jadeAtlas;
+            raycastTarget = false;
+            SetMaterialDirty();
+            SetVerticesDirty();
+        }
+
+        public void Display(bool show, int ignored, int hoveredId, bool highlightAvailable)
+        {
+            editing = show;
+            ignoreSlot = ignored;
+            hoveredSlotId = hoveredId;
+            activeHighlight = highlightAvailable;
+            SetVerticesDirty();
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if (level == null || !HasAtlas || DeploymentRules.Active(level)) return;
+            bool prep = session != null && session.State == BattleState.Preparation;
+            float baseAlpha = activeHighlight ? 1f : prep ? 0.94f : 0.62f;
+            foreach (SlotDefinition slot in level.Slots)
+            {
+                bool occupied = session != null && session.Heroes.Exists(h => h.SlotId == slot.Id && h.SlotId != ignoreSlot);
+                bool hovered = hoveredSlotId == slot.Id && (editing || activeHighlight);
+                // 已驻守阵台保留柔和玉台承托感，空阵台在备战或选将时保持高亮清晰。
+                float alpha = occupied ? (hovered && prep ? 0.95f : 0.56f) : (hovered ? 1f : baseAlpha);
+                int col = slot.TerrainTag == "vantage" ? 0 : slot.TerrainTag == "lone" ? 1 : 2;
+                float u0 = col / 3f + 0.004f;
+                float u1 = (col + 1) / 3f - 0.004f;
+                float halfW = hovered ? 48f : (activeHighlight && !occupied ? 45f : 42f);
+                float halfH = hovered ? 40f : (activeHighlight && !occupied ? 37f : 35f);
+                // 阵台中心略下沉，使角色脚底稳落玉台顶面中心。
+                float cx = slot.Position.X;
+                float cy = -slot.Position.Y - 6f;
+                Color tint = hovered ? new Color(1.08f, 1.06f, 0.96f, alpha) : new Color(1f, 1f, 1f, alpha);
+                int idx = mesh.currentVertCount;
+                mesh.AddVert(new Vector2(cx - halfW, cy - halfH), tint, new Vector2(u0, 0.01f));
+                mesh.AddVert(new Vector2(cx - halfW, cy + halfH), tint, new Vector2(u0, 0.99f));
+                mesh.AddVert(new Vector2(cx + halfW, cy + halfH), tint, new Vector2(u1, 0.99f));
+                mesh.AddVert(new Vector2(cx + halfW, cy - halfH), tint, new Vector2(u1, 0.01f));
+                mesh.AddTriangle(idx, idx + 1, idx + 2);
+                mesh.AddTriangle(idx, idx + 2, idx + 3);
+            }
+        }
     }
 
     [RequireComponent(typeof(CanvasRenderer))]
@@ -306,10 +436,12 @@ namespace YanyiSandpan.Presentation
     {
         private LevelDefinition level;
         private BattleSession session;
+        private bool hasPedestalAtlas;
         private bool editing, pointer, legal, swapTarget;
         private int ignoreSlot, hoveredSlotId;
         private Point2 position;
-        public void Configure(LevelDefinition map, BattleSession battle) { level = map; session = battle; raycastTarget = false; }
+        public void Configure(LevelDefinition map, BattleSession battle, bool usingAtlas = false)
+        { level = map; session = battle; hasPedestalAtlas = usingAtlas; raycastTarget = false; }
         public void Display(bool show, bool cursor, Point2 point, bool valid, int ignored, int targetSlotId = -1, bool isSwap = false)
         { editing = show; pointer = cursor; position = point; legal = valid; ignoreSlot = ignored; hoveredSlotId = targetSlotId; swapTarget = isSwap; SetVerticesDirty(); }
         protected override void OnPopulateMesh(VertexHelper mesh)
@@ -343,12 +475,21 @@ namespace YanyiSandpan.Presentation
                         fill = new Color(.84f, .82f, .70f, (hovered ? .30f : .15f) * visibility);
                         rim = new Color(.50f, .48f, .38f, (hovered ? .85f : .52f) * visibility);
                     }
-                    Ellipse(mesh, slot.Position, 38f, 20f, fill);
-                    EllipseRing(mesh, slot.Position, 40f, 21f, 35f, 18f, rim);
-                    if (slot.TerrainTag == "vantage")
-                        DiamondRing(mesh, slot.Position, 11f, 8.5f, new Color(.96f, .78f, .28f, .55f * visibility));
-                    else if (slot.TerrainTag == "lone")
-                        Diamond(mesh, slot.Position, 7.5f, new Color(.20f, .72f, .58f, .55f * visibility));
+                    if (hasPedestalAtlas)
+                    {
+                        // 有高精度玉石阵台贴图时，仅在选将/拖拽态叠加轻亮轮廓环，不遮挡雕纹质感。
+                        if (editing || hovered)
+                            EllipseRing(mesh, slot.Position, 44f, 24f, 39f, 21f, new Color(rim.r, rim.g, rim.b, hovered ? .95f : .58f));
+                    }
+                    else
+                    {
+                        Ellipse(mesh, slot.Position, 38f, 20f, fill);
+                        EllipseRing(mesh, slot.Position, 40f, 21f, 35f, 18f, rim);
+                        if (slot.TerrainTag == "vantage")
+                            DiamondRing(mesh, slot.Position, 11f, 8.5f, new Color(.96f, .78f, .28f, .55f * visibility));
+                        else if (slot.TerrainTag == "lone")
+                            Diamond(mesh, slot.Position, 7.5f, new Color(.20f, .72f, .58f, .55f * visibility));
+                    }
                 }
                 if (!pointer) return;
                 Color curRing = swapTarget ? new Color(.28f, .84f, .76f, .95f) : legal ? UiFactory.Gold : BattlePalette.Danger;

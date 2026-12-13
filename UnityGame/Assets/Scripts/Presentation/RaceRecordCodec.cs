@@ -86,8 +86,11 @@ namespace YanyiSandpan.Presentation
             if (remaining != 0) return false;
             long previous = 0;
             foreach (RaceRecordAction action in record.Actions) {
-                if (action == null || (action.Kind != "recruit" && action.Kind != "move" && action.Kind != "upgrade" && action.Kind != "recall") || !ValidId(action.HeroId) ||
-                    action.SlotId < 0 || action.Level < 1 || action.Level > 3 || action.Gold < 0 ||
+                if (action == null) return false;
+                bool isStratagem = action.Kind == "stratagem";
+                bool validKind = isStratagem || action.Kind == "recruit" || action.Kind == "move" || action.Kind == "upgrade" || action.Kind == "recall";
+                bool validLevel = isStratagem ? action.Level == 0 : (action.Level >= 1 && action.Level <= 3);
+                if (!validKind || !ValidId(action.HeroId) || action.SlotId < 0 || !validLevel || action.Gold < 0 ||
                     action.ElapsedMilliseconds < previous || action.ElapsedMilliseconds > record.ElapsedMilliseconds) return false;
                 previous = action.ElapsedMilliseconds;
             }

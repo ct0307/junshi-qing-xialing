@@ -18,6 +18,7 @@ namespace YanyiSandpan.Presentation
         private GameObject stratagemHintBubble;
         private StratagemAimGraphic stratagemAimGraphic;
         private Text stratagemAimText;
+        private Image commandSeal;
         private bool stratagemHintShownThisRun;
 
         // P2 首玩三步闭环引导：部署(0) -> 升阶(1) -> 下令(2) -> 完成(3)
@@ -36,23 +37,20 @@ namespace YanyiSandpan.Presentation
             stratagemAimText.raycastTarget = false;
             stratagemAimText.gameObject.SetActive(false);
 
-            stratagemBarRoot = ui.Rect(root, "军师下令入口", 1628, 1008, 268, 66);
-            stratagemButton = ui.Button(stratagemBarRoot, "", 0, 0, 268, 66, OnClickStratagemButton, BattlePalette.Mist, 22, false);
+            stratagemBarRoot = ui.Rect(StageShift.Create(ui, root, "HUD_右下", false).GetComponent<RectTransform>(), "军师下令入口", 1600, 988, 298, 90);
+            stratagemButton = ui.Button(stratagemBarRoot, "", 0, 0, 298, 90, OnClickStratagemButton, Color.clear, 22, false);
             stratagemButton.Rect.name = "军师下令";
-            BattleTypography.Flat(stratagemButton.Background);
-            UiSkin.ButtonRim(ui, stratagemButton, true);
-
-            ui.Box(stratagemButton.Rect, "军令充能槽", 66, 52, 188, 6, BattlePalette.Line, false);
-            stratagemFill = ui.Box(stratagemButton.Rect, "军令充能", 66, 52, 188, 6, BattlePalette.Danger, false);
-
-            Image sealIcon = ui.Box(stratagemButton.Rect, "令字印章图标", 10, 9, 48, 48, Color.white, false);
-            Sprite sealSprite = ui.LoadSprite("Game/UiSkin/stratagem_seal");
-            if (sealSprite != null) sealIcon.sprite = sealSprite;
-            else sealIcon.color = BattlePalette.Danger;
-
-            stratagemTitle = ui.Label(stratagemButton.Rect, Session.GetStratagemDisplayName(), 66, 6, 128, 28, 21, BattlePalette.Ink, TextAnchor.MiddleLeft);
-            BattleTypography.Display(stratagemTitle, 21);
-            stratagemStatus = ui.Label(stratagemButton.Rect, "0/100", 184, 6, 72, 28, 18, BattlePalette.Muted, TextAnchor.MiddleRight);
+            UiFactory.ExpandHitArea(stratagemButton.Background, 6, 0, 6, 6);
+            ui.Circle(stratagemButton.Rect, "令印外沿", 206, 0, 90, 90, UiFactory.Hex("58645B"));
+            stratagemFill = ui.Circle(stratagemButton.Rect, "军令充能", 206, 0, 90, 90, InkWash.Gold);
+            stratagemFill.type = Image.Type.Filled;
+            stratagemFill.fillMethod = Image.FillMethod.Radial360;
+            stratagemFill.fillOrigin = (int)Image.Origin360.Top;
+            commandSeal = ui.Circle(stratagemButton.Rect, "朱砂军印", 211, 5, 80, 80, BattlePalette.Danger);
+            ui.Circle(stratagemButton.Rect, "军印金线", 214, 8, 74, 74, InkWash.Gold, true);
+            AppTheme.Title(ui, stratagemButton.Rect, "令", 210, 0, 82, 87, 54, InkWash.Silk, TextAnchor.MiddleCenter);
+            stratagemTitle = AppTheme.Title(ui, stratagemButton.Rect, "", 0, 4, 186, 42, 25, InkWash.Silk, TextAnchor.MiddleRight);
+            stratagemStatus = ui.Label(stratagemButton.Rect, "", 0, 46, 186, 36, 21, InkWash.Gold, TextAnchor.MiddleRight);
 
             stratagemHintBubble = ui.Box(stratagemBarRoot, "军令首满提示", -24, -64, 292, 52, BattlePalette.Danger, false).gameObject;
             UiSkin.DoubleFrame(ui, stratagemHintBubble.GetComponent<RectTransform>(), BattlePalette.Copper, BattlePalette.CopperInner, false, 3);
@@ -74,11 +72,11 @@ namespace YanyiSandpan.Presentation
             }
             onboardingStep = 0;
             onboardingDismissed = false;
-            Image bar = ui.Box(root, "首玩引导条", 500, 92, 920, 44, new Color(BattlePalette.Silk.r, BattlePalette.Silk.g, BattlePalette.Silk.b, .95f), false);
-            UiSkin.DrawRectBorder(ui, bar.rectTransform, "首玩引导框", 0, 0, 920, 44, 1.5f, BattlePalette.Copper);
-            onboardingText = ui.Label(bar.rectTransform, "", 16, 4, 804, 36, 19, BattlePalette.Ink, TextAnchor.MiddleLeft);
+            Image bar = ui.Box(root, "首玩引导条", 500, 92, 920, 46, InkWash.Glass, false);
+            UiSkin.DoubleFrame(ui, bar.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 3);
+            onboardingText = ui.Label(bar.rectTransform, "", 20, 5, 796, 36, 20, InkWash.Silk, TextAnchor.MiddleLeft);
             onboardingText.gameObject.name = "首玩引导文案";
-            UiButton skip = ui.Button(bar.rectTransform, "跳过", 830, 5, 78, 34, () =>
+            UiButton skip = ui.Button(bar.rectTransform, "跳过", 828, 6, 78, 34, () =>
             {
                 GameAudio.Button();
                 CompleteOnboarding(false);
@@ -86,6 +84,7 @@ namespace YanyiSandpan.Presentation
             skip.Rect.name = "首玩引导跳过";
             BattleTypography.Flat(skip.Background);
             UiSkin.ButtonRim(ui, skip, false);
+            UiFactory.ExpandHitArea(skip.Background, 10);
             skip.Label.color = BattlePalette.Muted;
             onboardingBanner = bar.gameObject;
         }
@@ -183,14 +182,11 @@ namespace YanyiSandpan.Presentation
             if (!reliefMode || stratagemBarRoot == null) return;
 
             bool prep = Session.State == BattleState.Preparation;
-            // 展开将册且处于交战中时上移悬浮，避免将册遮挡或导致交战无法下令
-            float targetY = (!rosterExpanded || prep) ? 1008f : 772f;
-            UiFactory.Move(stratagemBarRoot, 1628f, targetY);
-            stratagemBarRoot.gameObject.SetActive(!prep || !rosterExpanded);
+            stratagemBarRoot.gameObject.SetActive(!prep);
 
             float maxCharge = Mathf.Max(1, Session.StratagemMaxCharge);
             float ratio = Mathf.Clamp01(Session.StratagemCharge / maxCharge);
-            UiFactory.FillWidth(stratagemFill.rectTransform, 188f * ratio);
+            stratagemFill.fillAmount = ratio;
 
             bool ready = Session.StratagemReady;
             bool aiming = Session.StratagemAiming;
@@ -198,23 +194,16 @@ namespace YanyiSandpan.Presentation
             stratagemButton.Button.interactable = canPress;
 
             string name = Session.GetStratagemDisplayName();
-            stratagemTitle.text = aiming ? "点选落点" : ready ? "下令 · " + name : name;
+            stratagemTitle.text = aiming ? "点选落点" : name;
             stratagemStatus.text = aiming
                 ? Session.StratagemAimRemaining.ToString("0.0") + "s"
-                : ready ? "就绪"
+                : ready ? "军令已满"
                 : Session.IsFinalWaveChargeBoosted ? Session.StratagemCharge + "%↑"
                 : Session.StratagemCharge + "/" + Session.StratagemMaxCharge;
 
-            stratagemButton.Background.color = aiming
-                ? BattlePalette.Copper
-                : ready && Session.State == BattleState.Running ? BattlePalette.Danger : BattlePalette.Mist;
-            stratagemTitle.color = ready && Session.State == BattleState.Running ? BattlePalette.Silk : BattlePalette.Ink;
-            stratagemStatus.color = ready && Session.State == BattleState.Running ? BattlePalette.Silk : BattlePalette.Muted;
-
-            float pulse = ready && Session.State == BattleState.Running && !aiming
-                ? 1f + 0.055f * Mathf.Sin(uiClock * 7f)
-                : 1f;
-            stratagemButton.Rect.localScale = new Vector3(pulse, pulse, 1f);
+            commandSeal.color = aiming ? BattlePalette.Jade : ready ? UiFactory.Hex("CE4927") : UiFactory.Hex("8D3327");
+            stratagemStatus.color = aiming ? InkWash.Jade : InkWash.Gold;
+            stratagemFill.color = ready ? Color.Lerp(InkWash.Gold, Color.white, .5f + .5f * Mathf.Sin(uiClock * 6f)) : InkWash.Gold;
 
             bool shouldShowHint = level.Id == "huangjin" && ready && Session.State == BattleState.Running &&
                                   !aiming && !stratagemHintShownThisRun &&

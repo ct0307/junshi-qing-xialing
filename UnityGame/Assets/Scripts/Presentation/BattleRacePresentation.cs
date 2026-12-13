@@ -29,21 +29,27 @@ namespace YanyiSandpan.Presentation
     {
         private readonly UiFactory ui;
         private readonly UiButton[] buttons = new UiButton[3];
+        private readonly bool dark;
         private readonly GameObject[] markers = new GameObject[3];
-        public MarchSpeedControls(UiFactory ui, Transform parent, float x, float y, string prefix, Action<int> select)
+        public MarchSpeedControls(UiFactory ui, Transform parent, float x, float y, string prefix, Action<int> select, bool compact = false)
         {
             this.ui = ui;
+            dark = compact;
             float height = prefix == "进军倍率" ? 66 : 80;
+            float btnW = compact ? 64 : 72;
+            float step = compact ? 68 : 76;
             for (int index = 0; index < 3; index++)
             {
                 int targetSpeed = index + 1;
-                UiButton button = ui.Button(parent, targetSpeed + "×", x + index * 76, y, 72, height,
-                    () => select(targetSpeed), BattlePalette.Mist, 25, false);
+                UiButton button = ui.Button(parent, targetSpeed + "×", x + index * step, y, btnW, height,
+                    () => select(targetSpeed), BattlePalette.Mist, compact ? 23 : 25, false);
                 button.Rect.name = prefix + targetSpeed;
                 BattleTypography.Flat(button.Background);
-                UiSkin.ButtonRim(ui, button, false);
+                if (!compact) UiSkin.ButtonRim(ui, button, false);
+                // 垂直扩展热区，水平留小边距防相邻倍速格抢点。
+                UiFactory.ExpandHitArea(button.Background, 2, 12, 2, 12);
                 buttons[index] = button;
-                markers[index] = ui.Box(button.Rect, "倍率选中标记", 26, height - 11, 20, 4, BattlePalette.Copper, false).gameObject;
+                markers[index] = ui.Box(button.Rect, "倍率选中标记", (btnW - 20f) * .5f, height - 11, 20, 4, BattlePalette.Copper, false).gameObject;
             }
         }
         public void Refresh(int speed, bool interactable)
@@ -55,7 +61,12 @@ namespace YanyiSandpan.Presentation
                 button.Background.color = selected ? BattlePalette.Jade : BattlePalette.Mist;
                 button.Label.color = selected ? BattlePalette.Silk : BattlePalette.Ink;
                 button.Button.interactable = interactable;
-                ui.Border(button.Background, selected ? BattlePalette.Ink : BattlePalette.Line, selected ? 1.5f : 1);
+                if (dark)
+                {
+                    button.Background.color = selected ? InkWash.Glass : Color.clear;
+                    button.Label.color = selected ? InkWash.Gold : InkWash.Silk;
+                }
+                else ui.Border(button.Background, selected ? BattlePalette.Ink : BattlePalette.Line, selected ? 1.5f : 1);
                 markers[index].SetActive(selected);
             }
         }

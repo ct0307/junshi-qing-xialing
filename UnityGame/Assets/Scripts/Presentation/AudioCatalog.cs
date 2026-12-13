@@ -66,6 +66,12 @@ namespace YanyiSandpan.Presentation
         public string MusicPath(string id)
         { AudioCue cue; return cues.TryGetValue(id, out cue) && cue.Paths.Length > 0 ? cue.Paths[0] : null; }
 
+        public bool HasSound(string id)
+        {
+            AudioClip[] clips;
+            return sounds.TryGetValue(id, out clips) && clips.Length > 0;
+        }
+
         public AudioClip Sound(string id)
         {
             AudioClip[] variants;
@@ -87,6 +93,8 @@ namespace YanyiSandpan.Presentation
             if (id.StartsWith("identity.", StringComparison.Ordinal)) key = "action.recruit";
             if (id == "boss.phase" || id == "castle.leak" || id == "wave.start") key = "boss.warning";
             if (id == "ui.reject") key = "music.defeat";
+            if (id == "stratagem.cast") key = "action.upgrade";
+            if (id == "faction.combo") key = "combat.hit";
             AudioClip clip;
             return fallback.TryGetValue(key, out clip) ? clip : null;
         }

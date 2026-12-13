@@ -18,7 +18,7 @@ namespace YanyiSandpan.Presentation
             RectTransform overlay = ui.Rect(parent, "战斗结算遮罩", 0, 0, 1920, 1080);
             Image shade = AppTheme.Box(ui, overlay, "结算背景遮罩", 0, 0, 1920, 1080,
                 new Color(.025f, .085f, .065f, .62f), false);
-            shade.raycastTarget = true;
+            shade.raycastTarget = true; StageBleed.Attach(shade, true);
             Image shadow = AppTheme.Box(ui, overlay, "结算阴影", 490, 163, 960, 780, new Color(.01f, .045f, .03f, .4f));
             Image panel = AppTheme.Box(ui, overlay, "结算弹窗", 480, 150, 960, 780, BattlePalette.Silk);
             UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
@@ -99,6 +99,7 @@ namespace YanyiSandpan.Presentation
             }, BattlePalette.Mist, 23);
             toggle.Rect.gameObject.name = "结算详情开关";
             toggle.Label.color = BattlePalette.Ink;
+            UiFactory.ExpandHitArea(toggle.Background, 10);
             return overlay;
         }
 
@@ -149,7 +150,8 @@ namespace YanyiSandpan.Presentation
         private static void Stat(UiFactory ui, RectTransform parent, string label, string value,
             float x, float y, Color valueColor)
         {
-            Image box = AppTheme.Box(ui, parent, "统计" + label, x, y, 272, 108, BattlePalette.Mist);
+            Image box = AppTheme.Box(ui, parent, "统计" + label, x, y, 272, 108, BattlePalette.Card);
+            UiSkin.DoubleFrame(ui, box.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
             NamedLabel(ui, box.rectTransform, "统计标签", label, 18, 7, 236, 33, 21, BattlePalette.Muted);
             NamedLabel(ui, box.rectTransform, "统计数值", value, 18, 39, 236, 61, 34, valueColor);
         }
@@ -170,6 +172,7 @@ namespace YanyiSandpan.Presentation
             UiButton button = AppTheme.Button(ui, parent, text, x, 684, 272, 72, callback, color, 29);
             button.Rect.gameObject.name = name;
             button.Button.interactable = callback != null;
+            UiFactory.ExpandHitArea(button.Background, 8, 10, 8, 10);
             return button;
         }
     }

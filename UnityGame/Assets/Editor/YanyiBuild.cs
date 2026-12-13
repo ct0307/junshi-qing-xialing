@@ -34,7 +34,7 @@ public static class YanyiBuild
             cameraObject.tag = "MainCamera";
             var camera = cameraObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(25f / 255f, 62f / 255f, 55f / 255f);
+            camera.backgroundColor = BattlePalette.Silk;
             camera.orthographic = true;
             cameraObject.AddComponent<AudioListener>();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -235,5 +235,28 @@ public static class YanyiBuild
         Directory.CreateDirectory("Builds/Relief-20261202/Windows");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         BuildAndCheck("Builds/Relief-20261202/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildWindowsMobileUpgrade()
+    {
+        VerifyProject();
+        var reliefAsset = Resources.Load<TextAsset>("Game/database-relief");
+        if (reliefAsset == null) throw new InvalidOperationException("未找到 Game/database-relief.json");
+        var database = JsonUtility.FromJson<GameDatabase>(reliefAsset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        Directory.CreateDirectory("Builds/MobileUpgrade-20261208/Windows");
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck("Builds/MobileUpgrade-20261208/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildAndroidMobileUpgrade()
+    {
+        var reliefAsset = Resources.Load<TextAsset>("Game/database-relief");
+        if (reliefAsset == null) throw new InvalidOperationException("未找到 Game/database-relief.json");
+        var reliefDb = JsonUtility.FromJson<GameDatabase>(reliefAsset.text);
+        var errors = CatalogValidator.Validate(reliefDb);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        BuildAndroidTo("Builds/MobileUpgrade-20261208/Android");
     }
 }
