@@ -452,6 +452,37 @@ internal static class ReliefDomainTests
             Require(session.GetFactionComboTier("qun") == 2, "群雄应落位孤峰点亮2人合击");
         });
 
+        Run("备战升阶后撤回全额退还实付升阶费且重复撤回不多退", delegate {
+            GameDatabase db = LoadTopology();
+            LevelDefinition lv = db.FindLevel("huangjin");
+            lv.FreePrepDeployment = true;
+            lv.InitialGold = 300;
+            var roster = new List<string> { "guan_yu", "huang_zhong" };
+            var session = new BattleSession(db, lv, roster, true);
+            int slotId = lv.Slots[0].Id;
+            Require(session.TryRecruit("guan_yu", slotId) == null, "免费备战招募关羽失败");
+            Require(session.Gold == 300 && session.GoldSpent == 0, "免费备战招募不应扣费");
+
+            int upgradeCost2 = session.GetUpgradeCost(slotId);
+            Require(upgradeCost2 > 0, "关羽升2阶应有费用");
+            Require(session.TryUpgrade(slotId) == null, "关羽升2阶失败");
+            int upgradeCost3 = session.GetUpgradeCost(slotId);
+            Require(session.TryUpgrade(slotId) == null, "关羽升3阶失败");
+            int totalPaid = upgradeCost2 + upgradeCost3;
+            Require(session.Gold == 300 - totalPaid && session.GoldSpent == totalPaid, "升阶扣费异常");
+
+            Require(session.TryRecallHero(slotId) == null, "备战撤回关羽失败");
+            Require(session.Gold == 300 && session.GoldSpent == 0, "撤回应全额退还实付升阶费，当前军饷=" + session.Gold + "，支出=" + session.GoldSpent);
+            Require(session.TryRecallHero(slotId) != null, "重复撤回空阵位应失败");
+            Require(session.Gold == 300 && session.GoldSpent == 0, "重复撤回不得多退");
+
+            Require(session.TryRecruit("guan_yu", slotId) == null, "撤回后应允许重新免费出阵");
+            HeroUnit redeployed = session.Heroes.Find(h => h.SlotId == slotId);
+            Require(redeployed != null && redeployed.Level == 1, "重新出阵应回到1阶");
+            Require(session.TryRecallHero(slotId) == null, "1阶撤回失败");
+            Require(session.Gold == 300 && session.GoldSpent == 0, "1阶免费备战撤回军饷应保持300");
+        });
+
         Console.WriteLine("Relief领域测试：通过 {0}，失败 {1}", passed, failed);
         return failed == 0 ? 0 : 1;
     }

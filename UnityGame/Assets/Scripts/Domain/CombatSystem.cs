@@ -36,7 +36,7 @@ namespace YanyiSandpan.Domain
         private const float HealDirectDamageMultiplier = .5f;
         private const float SupplyDirectDamageMultiplier = .5f;
         private static float GetAttackCharge(HeroDefinition definition)
-        { return definition.Skill == "cleave" ? 1 : definition.Skill == "knockback" ? .55f : 0; }
+        { return definition.Skill == "cleave" ? 1 : definition.Skill == "knockback" ? .55f : definition.Skill == "shockwave" ? .4f : 0; }
         private static float LegacyCooldown(HeroDefinition definition)
         {
             float interval = Math.Max(.1f, definition.AttackInterval);
@@ -99,7 +99,7 @@ namespace YanyiSandpan.Domain
                 case "adaptive": return AdaptiveMeleeDamageMultiplier;
                 case "heal": return HealDirectDamageMultiplier;
                 case "supply": return SupplyDirectDamageMultiplier;
-                default: return 1;
+                default: return IsExpandedHeroSkill(skill) ? ExpandedPrimarySkillDamageMultiplier(skill) : 1;
             }
         }
         private sealed class FireArea
@@ -137,6 +137,7 @@ namespace YanyiSandpan.Domain
         private void AdvanceCombat(float delta)
         {
             AdvanceAreas(delta);
+            AdvanceExpandedEffects(delta);
             foreach (EnemyUnit enemy in Enemies.ToArray())
             {
                 if (Time < enemy.BurnUntil)
@@ -171,19 +172,24 @@ namespace YanyiSandpan.Domain
                 string skill = hero.Definition.Skill;
                 if (Time + .0001f >= hero.NextBasicAt)
                 {
-                    List<EnemyUnit> basicTargets = Targets(hero, GetMaximumRange(hero.Definition, hero.Level));
-                    if (basicTargets.Count > 0) { BasicShot(hero, basicTargets[0], true); hero.NextBasicAt = Time + GetBasicCooldown(hero.Definition); }
+                    List<EnemyUnit> basicTargets = Targets(hero, GetHeroEffectiveRange(hero));
+                    if (basicTargets.Count > 0)
+                    {
+                        BasicShot(hero, basicTargets[0], true);
+                        hero.NextBasicAt = Time + GetBasicCooldown(hero.Definition) / GetHeroAttackSpeedScale(hero);
+                    }
                 }
                 if (skill == "assist") continue;
                 if (skill == "ambush") { AdvanceAmbush(hero, growth); continue; }
                 if (Time + .0001f < hero.NextAttackAt) continue;
-                float range = skill == "sniper" || skill == "adaptive" && hero.AdaptiveBow ? GetMaximumRange(hero.Definition, hero.Level) : hero.Definition.Range;
+                float range = (skill == "sniper" || skill == "white_horse" || (skill == "adaptive" && hero.AdaptiveBow)
+                    ? GetMaximumRange(hero.Definition, hero.Level) : hero.Definition.Range) * GetExpandedRangeMultiplier(hero);
                 List<EnemyUnit> targets = Targets(hero, range);
                 if (skill == "adaptive" && targets.Count == 0 && growth.AdaptiveSwitch)
                 {
                     bool previous = hero.AdaptiveBow;
-                    List<EnemyUnit> distant = Targets(hero, GetMaximumRange(hero.Definition, hero.Level));
-                    if (distant.Count > 0) { hero.AdaptiveBow = Point2.Distance(hero.Position, distant[0].Position) > hero.Definition.Range; targets = distant; hero.AdaptiveRelay = hero.AdaptiveBow != previous; }
+                    List<EnemyUnit> distant = Targets(hero, GetHeroEffectiveRange(hero));
+                    if (distant.Count > 0) { hero.AdaptiveBow = Point2.Distance(hero.Position, distant[0].Position) > hero.Definition.Range * GetExpandedRangeMultiplier(hero); targets = distant; hero.AdaptiveRelay = hero.AdaptiveBow != previous; }
                 }
                 if (targets.Count == 0) continue;
                 if (skill == "execute") SortByHealth(targets);
@@ -197,14 +203,14 @@ namespace YanyiSandpan.Domain
                         FactionCastContext charged = BeginSkill(hero, target, false);
                         BattleEvent chargeEvent = Emit("skill_charge", hero.Definition.Id, hero.Position, target.Position, charge, "特色蓄力", target.Id);
                         chargeEvent.ExpiresAt = hero.ChargeUntil; Stamp(chargeEvent, hero, charged, FactionDamageKind.SkillDirect, target);
-                        Emit("notice", hero.Definition.Id, hero.Position, target.Position, charge, skill == "cleave" ? "蓄力重斩" : "蓄力枪击", target.Id); continue;
+                        Emit("notice", hero.Definition.Id, hero.Position, target.Position, charge, skill == "cleave" ? "蓄力重斩" : skill == "shockwave" ? "蓄力裂地" : "蓄力枪击", target.Id); continue;
                     }
                     if (Time + .0001f < hero.ChargeUntil) continue;
                     hero.ChargeUntil = 0;
                     EmitSkillCast(hero, target, SkillContext(hero));
                 }
                 else BeginSkill(hero, target, true);
-                hero.NextAttackAt = Time + GetAttackCooldown(hero.Definition); hero.AttackCount++;
+                hero.NextAttackAt = Time + GetAttackCooldown(hero.Definition) / GetHeroCooldownScale(hero); hero.AttackCount++;
                 switch (skill)
                 {
                     case "focus":
@@ -255,8 +261,9 @@ namespace YanyiSandpan.Domain
                     case "fire":
                         Shot(hero, target, damage * FireDirectDamageMultiplier, true);
                         int fireId = ++nextEffectId;
-                        fires.Add(new FireArea { Id = fireId, DiagnosticSource = DiagnosticSource(hero, SkillContext(hero), CombatDamageKind.FireArea, fireId, CombatTriggerKind.PersistentArea), Position = target.Position, Owner = hero, Damage = PeriodicDamage(hero, damage * FireAreaDamageMultiplier), Until = Time + 2.5f, Route = hero.Level >= 2 ? target.Route : null, Start = target.Travelled - 75, End = target.Travelled + 115, Embers = growth.FireEmbers });
-                        Emit("fire", hero.Definition.Id, target.Position, target.Position, 2.5f, "火攻持续燃烧", target.Id); break;
+                        float fireDur = 2.5f * (1f + modifiers.BurnDurationAdd);
+                        fires.Add(new FireArea { Id = fireId, DiagnosticSource = DiagnosticSource(hero, SkillContext(hero), CombatDamageKind.FireArea, fireId, CombatTriggerKind.PersistentArea), Position = target.Position, Owner = hero, Damage = PeriodicDamage(hero, damage * FireAreaDamageMultiplier), Until = Time + fireDur, Route = hero.Level >= 2 ? target.Route : null, Start = target.Travelled - 75, End = target.Travelled + 115, Embers = growth.FireEmbers });
+                        Emit("fire", hero.Definition.Id, target.Position, target.Position, fireDur, "火攻持续燃烧", target.Id); break;
                     case "spread_fire":
                         FireSpreadBudget budget = new FireSpreadBudget { Maximum = growth.FireBudget, Generations = growth.FireGenerations };
                         int seeds = 0;
@@ -341,12 +348,17 @@ namespace YanyiSandpan.Domain
                         bool switched = hero.AdaptiveRelay;
                         CastAdaptive(hero, targets, damage, hero.AdaptiveBow, true);
                         hero.AdaptiveBow = !hero.AdaptiveBow; hero.AdaptiveRelay = true;
-                        if (growth.AdaptiveRelay && switched) CastAdaptive(hero, Targets(hero, hero.AdaptiveBow ? GetMaximumRange(hero.Definition, hero.Level) : hero.Definition.Range), damage * .5f, hero.AdaptiveBow, false);
+                        if (growth.AdaptiveRelay && switched) CastAdaptive(hero, Targets(hero, hero.AdaptiveBow ? GetHeroEffectiveRange(hero) : hero.Definition.Range * GetExpandedRangeMultiplier(hero)), damage * .5f, hero.AdaptiveBow, false);
                         break;
                     case "heal": Shot(hero, target, damage * HealDirectDamageMultiplier, true); break;
                     case "supply": Shot(hero, target, damage * SupplyDirectDamageMultiplier, true); break;
-                    default: Shot(hero, target, damage, true); break;
+                    default:
+                        if (!TryCastExpandedSkill(hero, growth, targets, target, damage, range))
+                            Shot(hero, target, damage, true);
+                        break;
                 }
+                OnExpandedAllySkillCast(hero, target);
+                OnTacticHeroPrimarySkillCast(hero, target, damage);
             }
         }
         private void AdvanceAreas(float delta)
@@ -367,7 +379,7 @@ namespace YanyiSandpan.Domain
                         if (Diagnostics != null && (Time >= enemy.EmberUntil || fire.Damage * .6f > enemy.EmberDamage || fire.Damage * .6f == enemy.EmberDamage && fire.Id < emberDiagnosticId))
                         { enemy.EmberDiagnosticSource = fire.DiagnosticSource; enemy.EmberDiagnosticSource.Kind = CombatDamageKind.Ember; enemy.EmberDiagnosticSource.Trigger = CombatTriggerKind.Ember; emberDiagnosticId = fire.Id; }
                         enemy.EmberDamage = Time < enemy.EmberUntil ? Math.Max(enemy.EmberDamage, fire.Damage * .6f) : fire.Damage * .6f;
-                        enemy.EmberUntil = Time + .8f; enemy.EmberOwner = fire.Owner;
+                        enemy.EmberUntil = Time + .8f * (1f + modifiers.BurnDurationAdd); enemy.EmberOwner = fire.Owner;
                     }
                 }
                 enemy.BurnFromArea = enemy.EmberOwner != null && strongest.ContainsKey(enemy.EmberOwner);
@@ -474,33 +486,35 @@ namespace YanyiSandpan.Domain
         {
             float multiplier = 1;
             foreach (HeroUnit other in Heroes) if (other != hero && other.Definition.Skill == "buff" && Beneficiaries(other).Contains(hero)) multiplier = Math.Max(multiplier, 1.18f + (other.Level - 1) * .03f);
-            return BaseDamage(hero, hero.Level) * multiplier;
+            return BaseDamage(hero, hero.Level) * multiplier * GetExpandedPowerMultiplier(hero);
         }
         private static float BaseDamage(HeroUnit hero, int heroLevel) { return hero.Definition.Damage * HeroGrowth.Resolve(hero.Definition, heroLevel).DamageMultiplier; }
         private void BasicShot(HeroUnit hero, EnemyUnit enemy, bool triggerAssist)
         {
             if (enemy == null || enemy.Health <= 0) return;
-            float damage = Power(hero) * BasicScale(hero.Definition);
+            float damage = Power(hero) * BasicScale(hero.Definition) * GetExpandedBasicMultiplier(hero);
             FactionCastContext context = Snapshot(hero);
             BattleEvent basic = Emit("basic_attack", hero.Definition.Id, hero.Position, enemy.Position, damage * FactionMultiplier(context, FactionDamageKind.Basic, enemy), triggerAssist ? "普通攻击" : "号令追加普攻", enemy.Id);
             Stamp(basic, hero, context, FactionDamageKind.Basic, enemy);
-            DirectDamage(hero, enemy, damage, context, FactionDamageKind.Basic); if (triggerAssist) AssistShot(hero, enemy);
+            DirectDamage(hero, enemy, damage, context, FactionDamageKind.Basic);
+            ApplyExpandedBasicSideEffects(hero, enemy);
+            if (triggerAssist) AssistShot(hero, enemy);
         }
-        private void Shot(HeroUnit hero, EnemyUnit enemy, float amount, bool triggerAssist)
+        private void Shot(HeroUnit hero, EnemyUnit enemy, float amount, bool triggerAssist, float ignoreArmor = 0f)
         {
             if (enemy == null || enemy.Health <= 0) return;
             FactionCastContext context = SkillContext(hero);
             BattleEvent attack = Emit("attack", hero.Definition.Id, hero.Position, enemy.Position, amount * FactionMultiplier(context, FactionDamageKind.SkillDirect, enemy), hero.Definition.Name + "特色发动", enemy.Id);
             Stamp(attack, hero, context, FactionDamageKind.SkillDirect, enemy);
-            DirectDamage(hero, enemy, amount, context, FactionDamageKind.SkillDirect); if (triggerAssist) AssistShot(hero, enemy);
+            DirectDamage(hero, enemy, amount, context, FactionDamageKind.SkillDirect, ignoreArmor); if (triggerAssist) AssistShot(hero, enemy);
         }
         private void AssistShot(HeroUnit source, EnemyUnit original)
         {
             foreach (HeroUnit assist in Heroes)
             {
-                if (assist == source || assist.Definition.Skill != "assist" || Time < assist.AssistReadyAt || Point2.Distance(assist.Position, source.Position) > assist.Definition.Range) continue;
+                if (assist == source || assist.Definition.Skill != "assist" || Time < assist.AssistReadyAt || Point2.Distance(assist.Position, source.Position) > assist.Definition.Range * GetExpandedRangeMultiplier(assist)) continue;
                 HeroGrowthProfile growth = HeroGrowth.Resolve(assist.Definition, assist.Level);
-                EnemyUnit target = original.Health > 0 ? original : growth.AssistRetarget ? FirstAlive(Targets(assist, GetMaximumRange(assist.Definition, assist.Level)), null) : null;
+                EnemyUnit target = original.Health > 0 ? original : growth.AssistRetarget ? FirstAlive(Targets(assist, GetHeroEffectiveRange(assist)), null) : null;
                 if (target == null) continue;
                 FactionCastContext context = BeginSkill(assist, target, true);
                 assist.AssistReadyAt = Time + AssistCooldown; HashSet<int> shot = new HashSet<int>();
@@ -509,20 +523,37 @@ namespace YanyiSandpan.Domain
                     shot.Add(target.Id); float damage = Power(assist) * AssistDamageMultiplier;
                     BattleEvent arrow = Emit("attack", assist.Definition.Id, assist.Position, target.Position, damage * FactionMultiplier(context, FactionDamageKind.SkillDirect, target), "协同箭击", target.Id); arrow.TriggerHeroId = source.Definition.Id;
                     Stamp(arrow, assist, context, FactionDamageKind.SkillDirect, target); DirectDamage(assist, target, damage, context, FactionDamageKind.SkillDirect);
-                    target = FindUnvisited(Targets(assist, GetMaximumRange(assist.Definition, assist.Level)), shot);
+                    target = FindUnvisited(Targets(assist, GetHeroEffectiveRange(assist)), shot);
                 }
             }
         }
         private float Damage(HeroUnit owner, EnemyUnit enemy, float raw, bool canLink)
         { return Damage(owner, enemy, raw, canLink, DiagnosticSource(owner, null, CombatDamageKind.Unattributed, 0, CombatTriggerKind.Unattributed)); }
-        private float Damage(HeroUnit owner, EnemyUnit enemy, float raw, bool canLink, CombatDiagnosticSource source)
+        private float Damage(HeroUnit owner, EnemyUnit enemy, float raw, bool canLink, CombatDiagnosticSource source, float ignoreArmor = 0f, bool applyTacticOffense = true)
         {
             if (enemy == null || enemy.Health <= 0 || raw <= 0) return 0;
             float armor = Math.Max(0, Math.Min(.8f, enemy.Definition.Armor));
             if (!IsRecovering(enemy) && (enemy.Definition.Skill == "shield" || enemy.Definition.Skill == "armored" || enemy.Definition.Skill == "guard")) armor = Math.Min(.8f, armor + .15f);
             if (enemy.Definition.IsBoss && enemy.Definition.Skill == "guard" && Enemies.Exists(x => x != enemy && !x.Definition.IsBoss && x.Health > 0 && Point2.Distance(x.Position, enemy.Position) <= 140)) armor = Math.Min(.8f, armor + .15f);
             if (IsRecovering(enemy)) armor *= .4f;
-            float amount = raw * (1 - armor) * (Time < enemy.VulnerableUntil ? 1.25f : 1); if (IsRecovering(enemy)) amount *= 1.15f;
+            float armorBreak = 0f;
+            if (Time < enemy.ArmorBreakUntil && enemy.ArmorBreakRatio > 0f) armorBreak = Math.Max(armorBreak, enemy.ArmorBreakRatio);
+            if (Time < enemy.PoisonArmorBreakUntil) armorBreak = Math.Max(armorBreak, 0.35f);
+            if (armorBreak > 0f) armor *= Math.Max(0f, 1f - armorBreak);
+            if (owner != null && applyTacticOffense)
+            {
+                raw *= modifiers.GetDamageMultiplier(owner, enemy, GetTier3HeroCountIfNeeded(), Time);
+                ignoreArmor = Math.Min(1f, Math.Max(0f, ignoreArmor) + modifiers.GetArmorPierce());
+            }
+            if (ignoreArmor > 0f) armor *= Math.Max(0f, 1f - ignoreArmor);
+            float vulnMult = Time < enemy.VulnerableUntil ? 1.25f : (Time < enemy.DisciplineVulnUntil ? 1.18f : 1f);
+            float amount = raw * (1 - armor) * vulnMult; if (IsRecovering(enemy)) amount *= 1.15f;
+            if (Time < enemy.VendettaUntil && owner != null)
+            {
+                amount += raw * 0.22f;
+                if (enemy.VendettaOwner != null && enemy.VendettaOwner.Level >= 2)
+                    owner.HasteBuffUntil = Math.Max(owner.HasteBuffUntil, Time + 2f);
+            }
             List<EnemyUnit> linked = new List<EnemyUnit>();
             LinkGroup linkGroup = enemy.Links;
             if (canLink && enemy.Links != null && Time < enemy.Links.Until) foreach (int id in enemy.Links.Members) { EnemyUnit other = Enemies.Find(x => x.Id == id && x != enemy); if (other != null) linked.Add(other); }
@@ -532,14 +563,18 @@ namespace YanyiSandpan.Domain
             RecordDiagnostic(CombatDiagnosticKind.Damage, source, enemy, healthBefore, enemy.Health, 0, 0);
             if (enemy.Health <= 0) RecordDiagnostic(CombatDiagnosticKind.Kill, source, enemy, healthBefore, enemy.Health, 0, 0);
             if (raw >= .8f) Emit("hit", owner == null ? null : owner.Definition.Id, enemy.Position, enemy.Position, amount, "命中", enemy.Id);
-            if (enemy.Definition.IsBoss) ChargeStratagemOnBossDamage(enemy);
-            if (enemy.Health <= 0) Kill(enemy);
+            if (enemy.Definition.IsBoss)
+            {
+                ChargeStratagemOnBossDamage(enemy);
+                OnTacticBossDamaged(enemy);
+            }
+            if (enemy.Health <= 0) Kill(enemy, owner);
             foreach (EnemyUnit other in linked)
             {
                 // 返回值沿用接收者原减伤、易伤与过杀口径；语义事件不再触发结算。
                 CombatDiagnosticSource transferSource = default(CombatDiagnosticSource);
                 if (Diagnostics != null) transferSource = new CombatDiagnosticSource { Kind = CombatDamageKind.LinkTransfer, Trigger = CombatTriggerKind.LinkTransfer, TriggerHeroId = owner == null ? null : owner.Definition.Id, SourceEnemyId = enemy.Id, EffectId = linkGroup == null ? 0 : linkGroup.Id };
-                float received = Damage(owner, other, amount * .3f, false, transferSource);
+                float received = Damage(owner, other, amount * .3f, false, transferSource, 0f, false);
                 if (received <= 0) continue;
                 BattleEvent transfer = Emit("link_hit", linkGroup == null || linkGroup.Owner == null ? null : linkGroup.Owner.Definition.Id, enemy.Position, other.Position, received, "真实连环传伤", other.Id);
                 transfer.TriggerHeroId = owner == null ? null : owner.Definition.Id; transfer.SourceEnemyId = enemy.Id;
@@ -547,12 +582,15 @@ namespace YanyiSandpan.Domain
             }
             return amount;
         }
-        private void Kill(EnemyUnit enemy)
+        private void Kill(EnemyUnit enemy, HeroUnit killer = null)
         {
             if (!Enemies.Remove(enemy)) return;
+            OnWaveEnemyResolved(enemy.SpawnWave, false);
             RegisterBossDefeat(enemy);
             Gold += enemy.Definition.GoldReward; Emit("kill", null, enemy.Position, enemy.Position, enemy.Definition.GoldReward, enemy.Definition.Name + "被击退", enemy.Id);
             ChargeStratagemOnKill(enemy);
+            OnExpandedKill(killer, enemy);
+            OnTacticEnemyKilled(killer, enemy);
             if (enemy.MarkAt > 0) ExplodeMark(enemy);
             if (enemy.BurnBudget != null && enemy.BurnUntil > Time) SpreadBurn(enemy);
             if (enemy.VulnerableCanSpread && Time < enemy.VulnerableUntil && enemy.VulnerableOwner != null)
@@ -588,7 +626,8 @@ namespace YanyiSandpan.Domain
             bool isStratagemFire = owner == null;
             if (!isStratagemFire && enemy.BurnUntil > Time && enemy.BurnDamage > damage) return;
             float effectiveDamage = enemy.BurnUntil > Time ? Math.Max(enemy.BurnDamage, damage) : damage;
-            enemy.BurnUntil = Math.Max(enemy.BurnUntil, Time + 3);
+            float burnLen = 3f * (1f + modifiers.BurnDurationAdd);
+            enemy.BurnUntil = Math.Max(enemy.BurnUntil, Time + burnLen);
             enemy.BurnDamage = effectiveDamage;
             if (!isStratagemFire || enemy.BurnOwner == null) enemy.BurnOwner = owner;
             enemy.BurnFromStratagem = isStratagemFire || enemy.BurnFromStratagem;

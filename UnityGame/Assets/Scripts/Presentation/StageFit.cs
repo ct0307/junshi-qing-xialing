@@ -79,8 +79,8 @@ namespace YanyiSandpan.Presentation
     {
         public const float MapLeft = 32f, MapRight = 1888f;
         private RawImage leftWing, rightWing;
+        private RawImage leftBg, rightBg;
         private GameObject frame;
-        private GameObject[] lines;
         private int version = -1;
 
         public static void Create(UiFactory ui, RectTransform parent, Texture wideTexture,
@@ -89,30 +89,20 @@ namespace YanyiSandpan.Presentation
             RectTransform host = ui.Rect(parent, "沙盘两侧展开", 0, 0, 1920, 1080);
             BattleWideStage stage = host.gameObject.AddComponent<BattleWideStage>();
             stage.frame = frame;
-            stage.leftWing = CreateWing(ui, host, "左翼边缘延展", wideTexture, viewY);
-            stage.rightWing = CreateWing(ui, host, "右翼边缘延展", wideTexture, viewY);
-            stage.lines = new[]
-            {
-                CreateLine(ui, host, "沙盘上缘铜线", viewY - 3f),
-                CreateLine(ui, host, "沙盘下缘铜线", viewY + viewH)
-            };
+            // 上下全高衬底让宽屏两翼山水自然延续到屏顶与屏底，再由柔和墨晕覆盖，消除黑带硬切。
+            stage.leftBg = CreateWing(ui, host, "左翼全高衬底", wideTexture, 0f, 1080f);
+            stage.rightBg = CreateWing(ui, host, "右翼全高衬底", wideTexture, 0f, 1080f);
+            stage.leftWing = CreateWing(ui, host, "左翼边缘延展", wideTexture, viewY, 1080f * BattleLayout.ReliefGroundScale);
+            stage.rightWing = CreateWing(ui, host, "右翼边缘延展", wideTexture, viewY, 1080f * BattleLayout.ReliefGroundScale);
             stage.Apply();
         }
 
-        private static RawImage CreateWing(UiFactory ui, RectTransform host, string name, Texture texture, float y)
+        private static RawImage CreateWing(UiFactory ui, RectTransform host, string name, Texture texture, float y, float height)
         {
-            var image = ui.Rect(host, name, 0, y, 0, 1080f * BattleLayout.ReliefGroundScale).gameObject.AddComponent<RawImage>();
+            var image = ui.Rect(host, name, 0, y, 0, height).gameObject.AddComponent<RawImage>();
             image.texture = texture;
             image.raycastTarget = false;
             return image;
-        }
-
-        private static GameObject CreateLine(UiFactory ui, RectTransform host, string name, float y)
-        {
-            Image line = ui.Box(host, name, 0, y, 1920, 3, BattlePalette.Copper, false);
-            line.raycastTarget = false;
-            StageBleed.Attach(line, false);
-            return line.gameObject;
         }
 
         public void Refresh() { Apply(); }
@@ -128,10 +118,13 @@ namespace YanyiSandpan.Presentation
             float sl = SafeAreaLayout.ScreenLeft, sr = SafeAreaLayout.ScreenRight;
             bool wide = sl < -1f || sr > 1921f;
             frame.SetActive(!wide);
-            foreach (GameObject line in lines) line.SetActive(wide);
+            if (leftBg != null) leftBg.gameObject.SetActive(wide);
+            if (rightBg != null) rightBg.gameObject.SetActive(wide);
             leftWing.gameObject.SetActive(wide);
             rightWing.gameObject.SetActive(wide);
             if (!wide) return;
+            if (leftBg != null) Place(leftBg, MapLeft - sl, true);
+            if (rightBg != null) Place(rightBg, sr - MapRight, false);
             Place(leftWing, MapLeft - sl, true);
             Place(rightWing, sr - MapRight, false);
         }

@@ -214,6 +214,13 @@ namespace YanyiSandpan.Presentation
 
         private void HandleGrowthEvent(BattleEvent item)
         {
+            if (item.Kind == "recall")
+            {
+                upgrades.Remove(item.HeroId);
+                RefreshCards();
+                RefreshHud();
+                return;
+            }
             HeroUnit hero = Session.Heroes.Find(h => h.Definition.Id == item.HeroId);
             if (hero == null) return;
             UnitView view; heroViewsById.TryGetValue(item.HeroId, out view);

@@ -130,13 +130,18 @@ namespace YanyiSandpan.Presentation
                 case "link_created": case "link_replaced": case "link_hit":
                     LinkCue(item);
                     break;
+                default:
+                    TryEmitExpandedEvent(item, hero);
+                    break;
             }
             eventAge = 0;
         }
 
         private void BasicAttackCue(BattleEvent item, HeroDefinition hero)
         {
+            if (TryExpandedBasicAttack(item, hero)) return;
             string skill = hero == null ? "" : hero.Skill;
+            if (TryExpandedAttackCue(item, hero)) return;
             switch (skill)
             {
                 case "focus":
@@ -220,6 +225,7 @@ namespace YanyiSandpan.Presentation
                 if (nextAttackCues.TryGetValue(cueKey, out next) && cueAt < next) return;
                 nextAttackCues[cueKey] = cueAt + interval;
             }
+            if (TryExpandedAttackCue(item, hero)) return;
             switch (skill)
             {
                 case "focus":

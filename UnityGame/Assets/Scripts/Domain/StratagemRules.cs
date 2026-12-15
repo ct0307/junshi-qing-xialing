@@ -35,7 +35,8 @@ namespace YanyiSandpan.Domain
 
         public float GetStratagemRadius()
         {
-            return StratagemEnabled && level.Stratagem.Radius > 0 ? level.Stratagem.Radius : 180f;
+            float baseRadius = StratagemEnabled && level.Stratagem.Radius > 0 ? level.Stratagem.Radius : 180f;
+            return baseRadius * (1f + modifiers.StratagemRadiusAdd);
         }
 
         public float GetStratagemAutoDelay()
@@ -97,6 +98,8 @@ namespace YanyiSandpan.Domain
             {
                 suppressingStratagemCharge = false;
             }
+
+            OnTacticStratagemCastAfterSuppress();
 
             StratagemCastCount++;
             StratagemTotalKills += kills;
@@ -178,6 +181,7 @@ namespace YanyiSandpan.Domain
             if (rawAmount <= 0 || !StratagemEnabled || StratagemReady) return;
             float scale = (CurrentWave == TotalWaves && level.Stratagem.FinalWaveChargeMultiplier > 0f)
                 ? level.Stratagem.FinalWaveChargeMultiplier : 1f;
+            scale *= (1f + modifiers.StratagemChargeAdd);
             int scaled = Math.Max(1, (int)Math.Round(rawAmount * scale));
             bool wasReady = StratagemReady;
             StratagemCharge = Math.Min(StratagemMaxCharge, StratagemCharge + scaled);
@@ -210,7 +214,8 @@ namespace YanyiSandpan.Domain
                     acc += segLen;
                 }
             }
-            float halfLen = Math.Max(120f, cfg.SegmentLength * 0.5f);
+            float halfLen = Math.Max(120f, cfg.SegmentLength * 0.5f) * (1f + modifiers.StratagemRadiusAdd);
+            float segWidth = cfg.SegmentWidth * (1f + modifiers.StratagemRadiusAdd);
             float minT = Math.Max(0f, bestTravelled - halfLen);
             float maxT = bestTravelled + halfLen;
             startPos = SampleRoutePoint(bestRoute, minT);
@@ -221,7 +226,7 @@ namespace YanyiSandpan.Domain
             {
                 if (enemy.Health <= 0) continue;
                 bool hit = (enemy.Route == bestRoute && enemy.Travelled >= minT && enemy.Travelled <= maxT) ||
-                           Point2.Distance(enemy.Position, target) <= cfg.SegmentWidth;
+                           Point2.Distance(enemy.Position, target) <= segWidth;
                 if (!hit) continue;
                 if (ApplyStratagemHit(cfg, enemy)) kills++;
             }
@@ -337,16 +342,20 @@ namespace YanyiSandpan.Domain
             if (enemy.Definition.IsBoss)
             {
                 float dmg = enemy.MaxHealth * cfg.BossMaxHealthRatio;
+                if (modifiers.HasStratagemRefundAndExecute) dmg += enemy.Health * 0.12f;
+                float stunDuration = cfg.BossStunSeconds + modifiers.StratagemBossStunAdd;
                 enemy.Health = Math.Max(0f, enemy.Health - dmg);
-                enemy.StunUntil = Math.Max(enemy.StunUntil, Time + cfg.BossStunSeconds);
+                enemy.StunUntil = Math.Max(enemy.StunUntil, Time + stunDuration);
+                OnTacticBossDamaged(enemy);
                 Emit("hit", null, enemy.Position, enemy.Position, dmg, "军令重创", enemy.Id);
-                Emit("stun", null, enemy.Position, enemy.Position, cfg.BossStunSeconds, "军令定身", enemy.Id);
+                Emit("stun", null, enemy.Position, enemy.Position, stunDuration, "军令定身", enemy.Id);
                 if (enemy.Health <= 0f) { Kill(enemy); return true; }
                 return false;
             }
             if (enemy.Definition.Id == "elite")
             {
-                float dmg = enemy.Health * cfg.EliteCurrentHealthRatio;
+                float ratio = cfg.EliteCurrentHealthRatio + (modifiers.HasStratagemRefundAndExecute ? 0.12f : 0f);
+                float dmg = enemy.Health * Math.Min(1f, ratio);
                 enemy.Health = Math.Max(0f, enemy.Health - dmg);
                 Emit("hit", null, enemy.Position, enemy.Position, dmg, "军令破甲", enemy.Id);
                 if (enemy.Health <= 0f) { Kill(enemy); return true; }

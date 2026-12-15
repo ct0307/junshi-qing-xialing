@@ -34,3 +34,4 @@ __pycache__/
 
 # 本地临时规划与脑暴会话缓存。
 /.superpowers/
+/.ai/

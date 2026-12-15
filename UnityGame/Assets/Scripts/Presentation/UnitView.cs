@@ -35,6 +35,8 @@ namespace YanyiSandpan.Presentation
         private string displayName;
         private int displayedLevel = -1;
         private float size;
+        private readonly bool reliefView;
+        private float bossScale = 1;
         private float attackAt = -10;
         private float skillAt = -10;
         private float hitAt = -10;
@@ -57,10 +59,11 @@ namespace YanyiSandpan.Presentation
         private Vector2 retireVelocity;
         private float retireSpin;
 
-        public UnitView(UiFactory ui, RectTransform parent, bool enemy, float verticalScale = 1, RectTransform labelParent = null)
+        public UnitView(UiFactory ui, RectTransform parent, bool enemy, float verticalScale = 1, RectTransform labelParent = null, bool reliefView = false)
         {
             this.ui = ui;
             this.enemy = enemy;
+            this.reliefView = reliefView;
             Root = ui.Rect(parent, enemy ? "敌军" : "守将", 0, 0, 0, 0);
             Root.localScale = new Vector3(1, 1 / verticalScale, 1);
             visibility = Root.gameObject.AddComponent<CanvasGroup>();
@@ -144,6 +147,12 @@ namespace YanyiSandpan.Presentation
             status.text = "";
             status.color = UiFactory.Gold;
             IsBoss = boss;
+            // 对象池中的敌将可能被复用为普通士兵。
+            if (bossScale != 1)
+            {
+                bossScale = 1;
+                Root.localScale = new Vector3(1, 1 / BattleLayout.ReliefGroundScale, 1);
+            }
             enemyMarker.color = boss ? BattlePalette.Copper : BattlePalette.Danger;
             enemyMarker.rectTransform.sizeDelta = boss ? new Vector2(18, 18) : new Vector2(12, 12);
             enemyMarker.gameObject.SetActive(enemy);
@@ -214,6 +223,14 @@ namespace YanyiSandpan.Presentation
             hasLastPosition = true;
             stunnedState = stunned;
             Position = position;
+            if (reliefView && IsBoss)
+            {
+                // 北侧远景逐渐缩小，始终围绕脚底缩放，路径坐标与攻击判定保持原值。
+                float y = BattleLayout.ReliefGroundOffset + position.Y * BattleLayout.ReliefGroundScale;
+                float t = Mathf.InverseLerp(180f, 358f, y);
+                bossScale = Mathf.SmoothStep(.66f, 1f, t);
+                Root.localScale = new Vector3(bossScale, bossScale / BattleLayout.ReliefGroundScale, 1);
+            }
             UiFactory.Move(Root, position.X, position.Y);
             if (labelGroup != null) UiFactory.Move(labelGroup, position.X, position.Y);
             UiFactory.FillWidth(healthFill.rectTransform, 58 * Mathf.Clamp01(health));
@@ -279,8 +296,15 @@ namespace YanyiSandpan.Presentation
         {
             if (!enemy) return;
             float lift = IsBoss ? 0 : (lane % 3) * 10;
-            UiFactory.Move(healthTrack.rectTransform, -29, -size * .78f - lift);
-            UiFactory.Move(healthFill.rectTransform, -29, -size * .78f - lift);
+            float height = size * .78f + lift;
+            if (reliefView && IsBoss)
+            {
+                float y = BattleLayout.ReliefGroundOffset + Position.Y * BattleLayout.ReliefGroundScale;
+                height = Mathf.Min(size * .86f * bossScale, y - BattleLayout.ReliefHeaderBottom - 2);
+                UiFactory.Move(status.rectTransform, -48, -height / bossScale + 8);
+            }
+            UiFactory.Move(healthTrack.rectTransform, -29, -height);
+            UiFactory.Move(healthFill.rectTransform, -29, -height);
         }
         public void Hit(float time) { if (enemy && !IsRetired) hitAt = time; }
         // 规则层已移除敌人后，展示层继续用同一游戏时钟推进短暂退场。

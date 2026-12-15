@@ -174,6 +174,8 @@ namespace YanyiSandpan.Domain
         public FactionComboDefinition FactionCombo;
         // 启用后备战期可 0 费将全部所选武将出阵，战中军饷专注升阶。
         public bool FreePrepDeployment;
+        // 启用后在指定波次结束弹出波间轻肉鸽「军策三选一」。
+        public TacticDraftConfig TacticDraft;
         public string Name;
         public string Subtitle;
         public string Story;
@@ -196,8 +198,10 @@ namespace YanyiSandpan.Domain
         public List<HeroDefinition> Heroes = new List<HeroDefinition>();
         public List<EnemyDefinition> Enemies = new List<EnemyDefinition>();
         public List<LevelDefinition> Levels = new List<LevelDefinition>();
+        public List<TacticCardDefinition> TacticCards = new List<TacticCardDefinition>();
         public HeroDefinition FindHero(string id) { return Heroes.Find(x => x.Id == id); }
         public EnemyDefinition FindEnemy(string id) { return Enemies.Find(x => x.Id == id); }
         public LevelDefinition FindLevel(string id) { return Levels.Find(x => x.Id == id); }
+        public TacticCardDefinition FindTacticCard(string id) { return TacticCards == null ? null : TacticCards.Find(x => x != null && x.Id == id); }
     }
 }

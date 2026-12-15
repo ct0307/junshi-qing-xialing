@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace YanyiSandpan.Domain
 {
-    public enum BattleState { Preparation, Running, Paused, Victory, Defeat }
+    public enum BattleState { Preparation, Running, Paused, TacticDraft, Victory, Defeat }
 
     public sealed class BreachRecord
     {
@@ -22,11 +22,16 @@ namespace YanyiSandpan.Domain
         public int SlotId;
         public int Level = 1;
         public Point2 Position;
+        internal int InvestedGold;
         internal float NextAttackAt, ChargeUntil, NextBasicAt;
         internal int LastTargetId = -1, FocusStacks, AttackCount, BenefitUsed;
         internal float AssistReadyAt;
         internal int WaveBenefitUsed, WaveSupplyPaid, WaveSupplyBudget;
         internal bool LeakedHealUsed, AdaptiveBow, AdaptiveRelay;
+        internal int FrenzyStacks, RaidKillCounter, BulwarkCastCount, WhiteHorseCycle;
+        internal float LastCombatAt, RaidBuffUntil, AdaptSwitchReadyAt, BastionAssistReadyAt, TacticStrikeReadyAt;
+        internal float BenevolenceUntil, HasteBuffUntil, CooldownBuffUntil, CooldownBuffBonus, TacticBonusDamage;
+        internal bool LastAdaptMulti, AdaptInitialized;
         internal readonly HashSet<int> Ambushed = new HashSet<int>();
         internal readonly HashSet<int> Backstabbed = new HashSet<int>();
     }
@@ -61,6 +66,19 @@ namespace YanyiSandpan.Domain
         internal ReplacementBudget MarkBudget, VulnerableBudget;
         internal FactionCastContext MarkContext;
         internal int BossChargeStepsAwarded;
+        internal int BossTacticGoldStepsAwarded;
+        internal int SpawnWave;
+        internal float PoisonUntil, PoisonDamage, PoisonPercentDps;
+        internal HeroUnit PoisonOwner;
+        internal FireSpreadBudget PoisonBudget;
+        internal int PoisonGeneration;
+        internal bool PoisonAntiHeal;
+        internal float ArmorBreakUntil, ArmorBreakRatio, PoisonArmorBreakUntil;
+        internal float DisciplineVulnUntil;
+        internal float VendettaUntil;
+        internal HeroUnit VendettaOwner;
+        internal bool VendettaTransferred;
+        internal float BarricadeBlockedUntil;
     }
 
     internal sealed class FireSpreadBudget

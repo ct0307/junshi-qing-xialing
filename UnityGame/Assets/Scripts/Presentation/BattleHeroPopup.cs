@@ -14,16 +14,16 @@ namespace YanyiSandpan.Presentation
         {
             public readonly HeroDefinition Definition;
             public readonly UiButton Button;
-            public readonly Outline Border;
+            public readonly Image TileFrame;
             public readonly Text RankLabel;
             public readonly GameObject UpgradeDot;
             public readonly Image Portrait;
 
-            public QuickHeroBadge(HeroDefinition definition, UiButton button, Text rankLabel, GameObject upgradeDot, Image portrait)
+            public QuickHeroBadge(HeroDefinition definition, UiButton button, Image tileFrame, Text rankLabel, GameObject upgradeDot, Image portrait)
             {
                 Definition = definition;
                 Button = button;
-                Border = button.Background.GetComponent<Outline>();
+                TileFrame = tileFrame;
                 RankLabel = rankLabel;
                 UpgradeDot = upgradeDot;
                 Portrait = portrait;
@@ -31,6 +31,8 @@ namespace YanyiSandpan.Presentation
         }
 
         private readonly List<QuickHeroBadge> quickBadges = new List<QuickHeroBadge>();
+        private Sprite heroTileNormalSprite;
+        private Sprite heroTileActiveSprite;
         private RectTransform heroPopupRoot;
         private Text heroPopupTitle;
         private Text heroPopupSub;
@@ -43,38 +45,57 @@ namespace YanyiSandpan.Presentation
         {
             if (!reliefMode) return;
 
-            // 名签、阶位和升阶角标分区，横向热区之间留出空隙。
+            // 八角切角古铜金将牌：自带玉墨径向光底、底部渐隐名衬与罗马阶位，微浮于底部柔墨晕之上。
             quickBadges.Clear();
+            heroTileNormalSprite = ui.LoadSprite(UiSkin.HeroTileBgPath);
+            heroTileActiveSprite = ui.LoadSprite(UiSkin.HeroTileActivePath);
+            Sprite nameFadeSprite = ui.LoadSprite(UiSkin.HeroTileNameFadePath);
             int count = Mathf.Min(10, roster.Count);
-            const float cellW = 106f, step = 116f;
-            float startX = 960f - (count * step - 10) * .5f;
+            const float cellW = 104f, cellH = 118f, step = 115f;
+            float startX = 960f - (count * step - (step - cellW)) * .5f;
             for (int i = 0; i < count; i++)
             {
                 HeroDefinition hero = database.FindHero(roster[i]);
                 if (hero == null) continue;
                 string heroId = hero.Id;
-                UiButton btn = ui.Button(collapsedDockRoot, "", startX + i * step, 954, cellW, 118,
-                    () => OnClickQuickHeroBadge(heroId), InkWash.Ink, 18, false);
+                UiButton btn = ui.Button(collapsedDockRoot, "", startX + i * step, 950, cellW, cellH,
+                    () => OnClickQuickHeroBadge(heroId), Color.white, 18, false);
                 btn.Rect.name = "快捷将牌_" + heroId;
-                BattleTypography.Flat(btn.Background);
-                ui.Border(btn.Background, InkWash.Gold, 1.5f);
-                UiFactory.ExpandHitArea(btn.Background, 3, 5, 3, 5);
+                if (heroTileNormalSprite != null)
+                {
+                    btn.Background.sprite = heroTileNormalSprite;
+                    btn.Background.preserveAspect = false;
+                }
+                else
+                {
+                    btn.Background.color = InkWash.Ink;
+                    ui.Border(btn.Background, InkWash.Gold, 1.5f);
+                }
+                UiFactory.ExpandHitArea(btn.Background, 4, 6, 4, 6);
                 if (gridGround != null) btn.Rect.gameObject.AddComponent<CardDeploymentDrag>().Configure(gridGround, this, heroId);
-                Image portrait = ui.Picture(btn.Rect, UiFactory.PortraitPath(heroId), 3, 1, 100, 100);
-                InkWash.Fade(ui, btn.Rect, "名签墨色", 60, cellW, 40, false, false);
-                ui.Box(btn.Rect, "将名底", 0, 100, cellW, 18, InkWash.Ink, false);
-                Text nameTxt = ui.Label(btn.Rect, hero.Name, 0, 82, cellW, 35, 22, InkWash.Silk, TextAnchor.MiddleCenter);
-                BattleTypography.Display(nameTxt, 22);
-                Image rank = ui.Box(btn.Rect, "阶位底", 0, 0, 42, 29, InkWash.Glass, false);
-                Text rankTxt = ui.Label(rank.transform, "", 0, 0, 42, 29, 18, InkWash.Gold, TextAnchor.MiddleCenter);
+
+                Image portrait = ui.Picture(btn.Rect, UiFactory.PortraitPath(heroId), 5, 4, cellW - 10f, 94f);
+                Image nameFade = ui.Box(btn.Rect, "名签墨色", 4, 64, cellW - 8f, 48f, Color.white, false);
+                if (nameFadeSprite != null) { nameFade.sprite = nameFadeSprite; nameFade.preserveAspect = false; }
+                else nameFade.color = InkWash.Glass;
+
+                Text nameTxt = ui.Label(btn.Rect, hero.Name, 2, 79, cellW - 4f, 36, 24, InkWash.Silk, TextAnchor.MiddleCenter);
+                nameTxt.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, .85f);
+                BattleTypography.Display(nameTxt, 24);
+
+                Image rank = ui.Box(btn.Rect, "阶位底", 5, 5, 39, 29, new Color(.065f, .15f, .15f, .90f), false);
+                Text rankTxt = ui.Label(rank.transform, "", 0, 0, 39, 29, 18, InkWash.Gold, TextAnchor.MiddleCenter);
+                rankTxt.fontStyle = FontStyle.Bold;
                 rankTxt.gameObject.name = "快捷阶标";
 
-                Image upDot = ui.Box(btn.Rect, "快捷可升", cellW - 30, 0, 30, 30, BattlePalette.Jade, false);
-                Text upLbl = ui.Label(upDot.transform, "升", 0, 0, 30, 30, 19, InkWash.Silk, TextAnchor.MiddleCenter);
-                upLbl.raycastTarget = false;
+                // 可升阶用青玉箭头，金框仅表示当前选中。
+                Image upDot = ui.Circle(btn.Rect, "快捷可升", cellW - 33, 5, 28, 28, InkWash.Jade);
+                ui.Border(upDot, InkWash.Ink, 1.5f);
+                ui.Line(upDot.transform, new Vector2(6, 17), new Vector2(14, 9), InkWash.Ink, 4);
+                ui.Line(upDot.transform, new Vector2(14, 9), new Vector2(22, 17), InkWash.Ink, 4);
                 upDot.gameObject.SetActive(false);
 
-                quickBadges.Add(new QuickHeroBadge(hero, btn, rankTxt, upDot.gameObject, portrait));
+                quickBadges.Add(new QuickHeroBadge(hero, btn, btn.Background, rankTxt, upDot.gameObject, portrait));
             }
 
             // 2. 构建选中武将时的就地操作气泡（挂载在 root 屏层，自动贴靠武将上方或下方且防出屏）
@@ -95,23 +116,23 @@ namespace YanyiSandpan.Presentation
             {
                 GameAudio.Button();
                 ShowHeroDetails();
-            }, BattlePalette.Mist, 17, false);
+            }, InkWash.Glass, 17, false);
             heroPopupDetailBtn.Rect.name = "气泡详情";
             BattleTypography.Flat(heroPopupDetailBtn.Background);
             UiSkin.ButtonRim(ui, heroPopupDetailBtn, false);
             UiFactory.ExpandHitArea(heroPopupDetailBtn.Background, 8, 8, 4, 12);
-            heroPopupDetailBtn.Label.color = BattlePalette.Jade;
+            heroPopupDetailBtn.Label.color = InkWash.Gold;
 
             UiButton closeBtn = ui.Button(heroPopupRoot, "×", 308, 10, 48, 44, () =>
             {
                 GameAudio.Button();
                 ClearHeroSelection();
-            }, BattlePalette.Mist, 22, false);
+            }, InkWash.Glass, 22, false);
             closeBtn.Rect.name = "气泡关闭";
             BattleTypography.Flat(closeBtn.Background);
             UiSkin.ButtonRim(ui, closeBtn, false);
             UiFactory.ExpandHitArea(closeBtn.Background, 4, 8, 12, 12);
-            closeBtn.Label.color = BattlePalette.Muted;
+            closeBtn.Label.color = InkWash.Silk;
 
             heroPopupUpgradeBtn = ui.Button(heroPopupRoot, "升阶", 12, 69, 240, 54, () =>
             {
@@ -143,12 +164,12 @@ namespace YanyiSandpan.Presentation
                     BuildCards();
                     RefreshHud();
                 }
-            }, BattlePalette.Mist, 18, false);
+            }, InkWash.Glass, 18, false);
             heroPopupRecallBtn.Rect.name = "气泡撤回";
             BattleTypography.Flat(heroPopupRecallBtn.Background);
             UiSkin.ButtonRim(ui, heroPopupRecallBtn, false);
             UiFactory.ExpandHitArea(heroPopupRecallBtn.Background, 4, 7, 10, 6);
-            heroPopupRecallBtn.Label.color = BattlePalette.Danger;
+            heroPopupRecallBtn.Label.color = InkWash.Alert;
 
             heroPopupRoot.gameObject.SetActive(false);
         }
@@ -205,12 +226,23 @@ namespace YanyiSandpan.Presentation
                 int price = Session.GetRecruitCost(badge.Definition);
                 bool canUp = !ended && deployed != null && deployed.Level < BattleSession.MaxHeroLevel
                     && Session.CanAffordTransaction(Session.GetUpgradeCost(deployed.SlotId));
-                badge.RankLabel.text = deployed != null ? deployed.Level + "阶" : price == 0 ? "待" : price.ToString();
+                string roman = deployed == null ? (price == 0 ? "待" : price.ToString())
+                    : deployed.Level == 1 ? "Ⅰ" : deployed.Level == 2 ? "Ⅱ" : "Ⅲ";
+                badge.RankLabel.text = roman;
                 badge.RankLabel.color = deployed != null ? InkWash.Gold : price > 0 && !Session.CanAffordTransaction(price) ? InkWash.Alert : InkWash.Jade;
                 badge.UpgradeDot.SetActive(canUp);
-                badge.Button.Background.color = active ? BattlePalette.Jade : InkWash.Ink;
-                badge.Border.effectColor = active ? InkWash.Silk : canUp ? InkWash.Jade : InkWash.Gold;
-                badge.Border.effectDistance = active ? new Vector2(3, -3) : new Vector2(1.5f, -1.5f);
+                if (badge.TileFrame != null && heroTileNormalSprite != null)
+                {
+                    badge.TileFrame.sprite = active && heroTileActiveSprite != null ? heroTileActiveSprite : heroTileNormalSprite;
+                    badge.TileFrame.color = Color.white;
+                }
+                else
+                {
+                    badge.Button.Background.color = active ? BattlePalette.Jade : InkWash.Ink;
+                }
+                // 选中将牌轻微上浮 6px，贴合示意图微浮手势反馈。
+                Vector2 pos = badge.Button.Rect.anchoredPosition;
+                badge.Button.Rect.anchoredPosition = new Vector2(pos.x, active ? -944f : -950f);
                 badge.Portrait.color = deployed != null || active || price == 0 || Session.CanAffordTransaction(price)
                     ? Color.white : new Color(.65f, .65f, .65f);
             }

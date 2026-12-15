@@ -124,20 +124,33 @@ public static class YanyiBuild
         BuildAndroidTo("Builds/Relief-20261202/Android");
     }
 
-    private static void BuildAndroidTo(string output)
+    private static void BuildAndroidTo(string output, bool reviewBuild = false)
     {
         VerifyProject();
         var androidRoot = Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines/AndroidPlayer");
         var sdk = Path.Combine(androidRoot, "SDK");
         var ndk = Path.Combine(androidRoot, "NDK");
         var jdk = Path.Combine(androidRoot, "OpenJDK");
-        if (Directory.Exists(sdk)) EditorPrefs.SetString("AndroidSdkRoot", sdk);
-        if (Directory.Exists(ndk)) EditorPrefs.SetString("AndroidNdkRootR16b", ndk);
-        if (Directory.Exists(jdk)) EditorPrefs.SetString("JdkPath", jdk);
+        if (!reviewBuild)
+        {
+            if (Directory.Exists(sdk)) EditorPrefs.SetString("AndroidSdkRoot", sdk);
+            if (Directory.Exists(ndk)) EditorPrefs.SetString("AndroidNdkRootR16b", ndk);
+            if (Directory.Exists(jdk)) EditorPrefs.SetString("JdkPath", jdk);
+        }
         EditorUserBuildSettings.buildAppBundle = false;
         EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
         Directory.CreateDirectory(output);
-        BuildAndCheck(Path.Combine(output, "YanyiSandpan.apk"), BuildTarget.Android);
+        bool previousStrip = PlayerSettings.stripEngineCode;
+        try
+        {
+            // 本版运行时动态创建 uGUI 组件，裁剪会在 Android 上触发大量 class ID 115 报错。
+            if (reviewBuild) PlayerSettings.stripEngineCode = false;
+            BuildAndCheck(Path.Combine(output, "YanyiSandpan.apk"), BuildTarget.Android);
+        }
+        finally
+        {
+            if (reviewBuild) PlayerSettings.stripEngineCode = previousStrip;
+        }
     }
 
     [MenuItem("军师请下令/构建Windows试玩版")]
@@ -258,5 +271,96 @@ public static class YanyiBuild
         var errors = CatalogValidator.Validate(reliefDb);
         if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
         BuildAndroidTo("Builds/MobileUpgrade-20261208/Android");
+    }
+
+    public static void BuildAndroidScrollUI()
+    {
+        BuildScrollUI("Builds/ScrollUI-20261213/Android", false);
+    }
+
+    public static void BuildAndroidScrollUIReview()
+    {
+        BuildScrollUI("Builds/ScrollUI-20261214/Review", true);
+    }
+
+    private static void BuildScrollUI(string output, bool reviewBuild)
+    {
+        var reliefAsset = Resources.Load<TextAsset>("Game/database-relief");
+        if (reliefAsset == null) throw new InvalidOperationException("未找到 Game/database-relief.json");
+        var reliefDb = JsonUtility.FromJson<GameDatabase>(reliefAsset.text);
+        var errors = CatalogValidator.Validate(reliefDb);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        BuildAndroidTo(output, reviewBuild);
+    }
+
+    public static void BuildWindowsExpansion()
+    {
+        VerifyProject();
+        var expAsset = Resources.Load<TextAsset>("Game/database-expansion");
+        if (expAsset == null) throw new InvalidOperationException("未找到 Game/database-expansion.json");
+        var database = JsonUtility.FromJson<GameDatabase>(expAsset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        Directory.CreateDirectory("Builds/Expansion-20261214/Windows");
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck("Builds/Expansion-20261214/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildAndroidExpansion()
+    {
+        var expAsset = Resources.Load<TextAsset>("Game/database-expansion");
+        if (expAsset == null) throw new InvalidOperationException("未找到 Game/database-expansion.json");
+        var database = JsonUtility.FromJson<GameDatabase>(expAsset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        BuildAndroidTo("Builds/Expansion-20261214/Android", true);
+    }
+
+    public static void BuildWindowsAudioRemaster()
+    {
+        VerifyProject();
+        var expAsset = Resources.Load<TextAsset>("Game/database-expansion");
+        if (expAsset == null) throw new InvalidOperationException("未找到 Game/database-expansion.json");
+        var database = JsonUtility.FromJson<GameDatabase>(expAsset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        Directory.CreateDirectory("Builds/AudioRemaster-20261214/Windows");
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck("Builds/AudioRemaster-20261214/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildWindowsRoguelite()
+    { BuildWindowsRogueliteTo("Builds/Roguelite-20261214/Windows"); }
+
+    public static void BuildWindowsMusicV3()
+    { BuildWindowsRogueliteTo("Builds/MusicV3-20261215/Windows"); }
+
+    private static void BuildWindowsRogueliteTo(string output)
+    {
+        VerifyProject();
+        var asset = Resources.Load<TextAsset>("Game/database-roguelite");
+        if (asset == null) throw new InvalidOperationException("未找到 Game/database-roguelite.json");
+        var database = JsonUtility.FromJson<GameDatabase>(asset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        Directory.CreateDirectory(output);
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck(Path.Combine(output, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildAndroidRoguelite()
+    { BuildAndroidRogueliteTo("Builds/Roguelite-20261214/Android"); }
+
+    public static void BuildAndroidMusicV3()
+    { BuildAndroidRogueliteTo("Builds/MusicV3-20261215/Android"); }
+
+    private static void BuildAndroidRogueliteTo(string output)
+    {
+        var asset = Resources.Load<TextAsset>("Game/database-roguelite");
+        if (asset == null) throw new InvalidOperationException("未找到 Game/database-roguelite.json");
+        var database = JsonUtility.FromJson<GameDatabase>(asset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        BuildAndroidTo(output, true);
     }
 }

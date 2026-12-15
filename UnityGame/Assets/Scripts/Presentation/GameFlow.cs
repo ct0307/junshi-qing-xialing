@@ -15,6 +15,10 @@ namespace YanyiSandpan.Presentation
         public event Action<string> PageChanged;
         public BattleSession CurrentSession { get { return battle == null ? null : battle.Session; } }
         public LevelDefinition CurrentLevel { get { return currentLevel; } }
+        public IRewardProvider RewardProvider { get { return rewardProvider; } }
+        public bool IsPauseModalOpen { get { return modal != null && modalKind == "Pause"; } }
+        private IRewardProvider rewardProvider = DisabledRewardProvider.Instance;
+        public void SetRewardProvider(IRewardProvider provider) { rewardProvider = provider ?? DisabledRewardProvider.Instance; }
         private readonly UiFactory ui;
         private readonly RectTransform root;
         private readonly GameDatabase database;
@@ -108,14 +112,16 @@ namespace YanyiSandpan.Presentation
             if (!AcceptsApplicationInput) return;
             if (audioSettings != null) { CloseAudioSettings(); return; }
             if (modalKind == "MarchRules") { CloseMarchSpeedRules(false); return; }
+            if (battle != null && battle.CloseTacticOverview()) return;
             if (battle != null && battle.CloseDetails(true)) return;
             if (battle != null)
             {
+                if (battle.IsRequestingTacticReward) return;
                 if (modalKind == "PreparationExit") { CloseModal(); return; }
                 if (modalKind == "Pause") { ResumeBattle(); return; }
                 BattleState state = battle.Session.State;
                 if (state == BattleState.Preparation) ShowPreparationExit();
-                else if (state == BattleState.Running) PauseBattle();
+                else if (state == BattleState.Running || state == BattleState.TacticDraft) PauseBattle();
                 else if (state == BattleState.Paused) ResumeBattle();
                 else ShowLevels();
                 return;
@@ -136,11 +142,11 @@ namespace YanyiSandpan.Presentation
 
         public void PauseBattle()
         {
-            if (battle == null) return;
+            if (battle == null || battle.IsRequestingTacticReward) return;
             battle.CloseDetails(false);
             BattleSession session = battle.Session;
-            if (session.State != BattleState.Running && session.State != BattleState.Paused) return;
-            session.SetPaused(true);
+            if (session.State != BattleState.Running && session.State != BattleState.Paused && session.State != BattleState.TacticDraft) return;
+            if (session.State == BattleState.Running) session.SetPaused(true);
             GameAudio.SetBattlePaused(true);
             if (modal != null) return;
             FastestRecord fastest = Progress.GetFastestRecord(currentLevel.Id, session.RuleVersion);
@@ -182,13 +188,29 @@ namespace YanyiSandpan.Presentation
                 return;
             }
             bool reading = battle.CloseDetails(false);
+            battle.CloseTacticOverview();
+            if (battle.Session.State == BattleState.TacticDraft)
+            {
+                GameAudio.SetBattlePaused(true);
+                return;
+            }
             if (battle.Session.State == BattleState.Running || reading && battle.Session.State == BattleState.Paused) PauseBattle();
         }
 
         public void SetApplicationPaused(bool paused)
-        { applicationPaused = paused; if (paused) PauseForSystem(); RefreshMarchControls(); }
+        {
+            applicationPaused = paused;
+            if (paused) PauseForSystem();
+            else if (battle != null && battle.Session.State == BattleState.TacticDraft && modal == null) GameAudio.SetBattlePaused(false);
+            RefreshMarchControls();
+        }
         public void SetApplicationFocused(bool focused)
-        { applicationFocused = focused; if (!focused) PauseForSystem(); RefreshMarchControls(); }
+        {
+            applicationFocused = focused;
+            if (!focused) PauseForSystem();
+            else if (battle != null && battle.Session.State == BattleState.TacticDraft && modal == null) GameAudio.SetBattlePaused(false);
+            RefreshMarchControls();
+        }
 
         private void RefreshMarchControls()
         {
@@ -199,9 +221,11 @@ namespace YanyiSandpan.Presentation
 
         private void ResumeBattle()
         {
-            if (battle == null || !AcceptsApplicationInput || battle.Session.State != BattleState.Paused) return;
+            if (battle == null || !AcceptsApplicationInput) return;
+            BattleState state = battle.Session.State;
+            if (state != BattleState.Paused && state != BattleState.TacticDraft && !(modalKind == "Pause" && state == BattleState.Running)) return;
             CloseModal();
-            battle.Session.SetPaused(false);
+            if (state == BattleState.Paused) battle.Session.SetPaused(false);
             GameAudio.SetBattlePaused(false);
             GameAudio.SyncBattle(battle.Session);
         }
@@ -274,8 +298,12 @@ namespace YanyiSandpan.Presentation
             Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .72f), false); shade.raycastTarget = true; StageBleed.Attach(shade, true);
             RectTransform panel = AppTheme.Box(ui, modal, "倍率规则纸面", 460, 130, 1000, 820, BattlePalette.Silk).rectTransform;
             UiSkin.DoubleFrame(ui, panel, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
-            AppTheme.Box(ui, panel, "规则顶玉条", 0, 0, 1000, 5, BattlePalette.Jade);
-            AppTheme.Title(ui, panel, "进军倍率 · 以压力换时间", 55, 30, 890, 75, 40, BattlePalette.Jade);
+            Image rulesTop = ui.Box(panel, "规则墨顶", 2, 2, 996, 114, Color.white, false);
+            Sprite rulesWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
+            if (rulesWash != null) { rulesTop.sprite = rulesWash; rulesTop.preserveAspect = false; }
+            else rulesTop.color = InkWash.Ink;
+            ui.Box(panel, "规则顶玉条", 48, 106, 904, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
+            AppTheme.Title(ui, panel, "进军倍率 · 以压力换时间", 55, 18, 890, 75, 40, InkWash.Silk);
             AppTheme.Label(ui, panel, "当前选择 " + session.Speed.ToString("0") + "× · 同关同规则共用一个竞速榜。", 55, 125, 890, 65, 27);
             AppTheme.Label(ui, panel, "提速会加快敌军移动、出兵、波间等待与计时军饷。\n我方攻击与技能速度不变，来敌更密，守关压力更高。", 55, 205, 890, 112, 28);
             AppTheme.Label(ui, panel, "竞速资格", 55, 344, 890, 50, 30, BattlePalette.Jade);
@@ -311,9 +339,13 @@ namespace YanyiSandpan.Presentation
             shade.raycastTarget = true; StageBleed.Attach(shade, true);
             Image box = AppTheme.Box(ui, modal, "弹窗", 560, height > 470 ? 210 : 290, 800, height, BattlePalette.Silk);
             UiSkin.DoubleFrame(ui, box.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
-            AppTheme.Box(ui, box.transform, "弹窗顶玉条", 0, 0, 800, 5, BattlePalette.Jade);
-            AppTheme.Title(ui, box.transform, title, 60, 34, 680, 80, 48, BattlePalette.Ink, TextAnchor.MiddleCenter);
-            AppTheme.Label(ui, box.transform, message, 60, 109, 680, 116, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
+            Image modalTop = ui.Box(box.transform, "弹窗墨顶", 2, 2, 796, 112, Color.white, false);
+            Sprite modalWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
+            if (modalWash != null) { modalTop.sprite = modalWash; modalTop.preserveAspect = false; }
+            else modalTop.color = InkWash.Ink;
+            ui.Box(box.transform, "弹窗顶玉条", 48, 104, 704, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
+            AppTheme.Title(ui, box.transform, title, 60, 16, 680, 76, 46, InkWash.Silk, TextAnchor.MiddleCenter);
+            AppTheme.Label(ui, box.transform, message, 60, 118, 680, 108, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
             return box.rectTransform;
         }
 

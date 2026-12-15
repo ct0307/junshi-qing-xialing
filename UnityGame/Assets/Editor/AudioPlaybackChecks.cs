@@ -13,6 +13,7 @@ public static class AudioPlaybackChecks
 {
     private const string ActiveKey = "yanyi.audio.playback.active";
     private const string RegressionKey = "yanyi.audio.playback.regressions";
+    private const string OutputFolder = "../Logs/audio-playback-music-v3";
     private static GameObject owner;
     private static AudioOutputRecorder recorder;
     private static BattleSession session;
@@ -65,7 +66,7 @@ public static class AudioPlaybackChecks
     private static void Begin()
     {
         started = stageAt = EditorApplication.timeSinceStartup; dspStarted = AudioSettings.dspTime;
-        output = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../Logs/audio-playback"));
+        output = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, OutputFolder));
         if (SessionState.GetBool(RegressionKey, false)) output += "-regressions";
         Directory.CreateDirectory(output);
         if (UnityEngine.Object.FindAnyObjectByType<YanyiGame>() != null) throw new InvalidOperationException("音频采样未隔离Bootstrap，请检查编辑器播放测试守卫");
@@ -75,13 +76,15 @@ public static class AudioPlaybackChecks
         owner = new GameObject("真实音频输出采样");
         GameAudio.Initialize(owner, preferences);
         recorder = owner.AddComponent<AudioOutputRecorder>();
-        var database = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database").text);
+        var database = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-roguelite").text);
         var level = database.FindLevel("huangjin");
         session = new BattleSession(database, level, level.RecommendedRoster);
         steps = new List<Step> {
-            new Step { Name = "menu", Enter = () => GameAudio.ShowMenu() },
-            new Step { Name = "battle", Enter = () => { GameAudio.BeginBattle("huangjin"); session.Start(); GameAudio.SyncBattle(session); } },
-            new Step { Name = "boss", Enter = () => { session.Enemies.Add(new EnemyUnit { Id = 800, Health = 100, Definition = new EnemyDefinition { IsBoss = true } }); GameAudio.SyncBattle(session); } },
+            new Step { Name = "menu", Enter = () => GameAudio.ShowMenu(), Validate = () => CheckMusic("music.menu") },
+            new Step { Name = "battle", Enter = () => { GameAudio.BeginBattle("huangjin"); session.Start(); GameAudio.SyncBattle(session); },
+                Validate = () => CheckMusic("music.battle.huangjin") },
+            new Step { Name = "boss", Enter = () => { session.Enemies.Add(new EnemyUnit { Id = 800, Health = 100, Definition = new EnemyDefinition { IsBoss = true } }); GameAudio.SyncBattle(session); },
+                Validate = () => CheckMusic("music.boss") },
             new Step { Name = "warning", Settle = .3, Duration = 1.2,
                 Enter = () => GameAudio.MusicEnabled = false,
                 Capture = () => GameAudio.Event(new BattleEvent { Kind = "boss_warning", TargetEnemyId = 800 }) },
@@ -92,13 +95,39 @@ public static class AudioPlaybackChecks
             new Step { Name = "paused-ui", Settle = .1, Duration = .4, Capture = () => GameAudio.Button() },
             new Step { Name = "resume-2x", Enter = () => { session.SetSpeed(2); GameAudio.SetBattlePaused(false); GameAudio.SyncBattle(session); } },
             new Step { Name = "victory", Settle = .3, Duration = 2,
-                Enter = () => GameAudio.Event(new BattleEvent { Kind = "victory" }) },
-            new Step { Name = "retry", Enter = () => GameAudio.BeginBattle("hulao") },
+                Enter = () => GameAudio.Event(new BattleEvent { Kind = "victory" }), Validate = () => CheckMusic("music.victory", false) },
+            new Step { Name = "retry", Enter = () => GameAudio.BeginBattle("hulao"), Validate = () => CheckMusic("music.prep") },
+            StageMusic(database, "hulao"), StageMusic(database, "guandu"),
+            StageMusic(database, "chibi"), StageMusic(database, "finale"),
+            new Step { Name = "defeat", Settle = .4, Enter = () => GameAudio.Event(new BattleEvent { Kind = "defeat" }),
+                Validate = () => CheckMusic("music.defeat", false) },
             CombatMix(), ReliefShowcase(), ReliefBattle()
         };
         if (SessionState.GetBool(RegressionKey, false)) steps = RegressionSteps(database, level);
         index = 0; recording = false; stageReady = false; results.Clear(); regressionFailures.Clear(); steps[index].Enter();
         Debug.Log("音频PlayMode输出采样开始，输出目录：" + output);
+    }
+
+    private static Step StageMusic(GameDatabase database, string id)
+    {
+        return new Step { Name = "battle-" + id, Duration = .65,
+            Enter = () => {
+                var level = database.FindLevel(id);
+                session = new BattleSession(database, level, level.RecommendedRoster, true);
+                GameAudio.BeginBattle(id); session.Start(); GameAudio.SyncBattle(session);
+            },
+            Validate = () => CheckMusic("music.battle." + id) };
+    }
+
+    private static void CheckMusic(string cue, bool loop = true)
+    {
+        var source = MusicSources().Single(s => s.isPlaying && s.volume > 0);
+        var clip = source.clip;
+        if (GameAudio.CurrentMusicCue != cue || source.loop != loop || clip == null ||
+            clip.channels != 2 || clip.loadType != AudioClipLoadType.Streaming ||
+            (loop ? clip.length < 90 || clip.length > 150 : clip.length < 8 || clip.length > 14))
+            throw new InvalidOperationException("V3 配乐播放或循环设置异常：" + cue);
+        Debug.Log("V3 配乐实播：" + cue + " / " + clip.name + " / " + clip.length.ToString("F3") + "s");
     }
 
     // 固定事件节奏，便于在相同默认音量下对比密集交战和关键提示的实际混音。
@@ -223,7 +252,8 @@ public static class AudioPlaybackChecks
                     GameAudio.BeginBattle("huangjin");
                     session = new BattleSession(database, level, level.RecommendedRoster); session.Start(); GameAudio.SyncBattle(session);
                     // 同一主线程回调内取消请求，保证battle尚未被Update接入音乐源。
-                    GameAudio.BeginBattle("hulao");
+                    // 备战有独立曲目，取消加载回到原菜单须显式返回菜单。
+                    GameAudio.ShowMenu();
                 },
                 Validate = () => {
                     AudioSource current = MusicSources().Single(source => source.clip != null && source.volume > 0);
@@ -315,15 +345,15 @@ public static class AudioPlaybackChecks
         if (data.Length == 0) throw new InvalidOperationException("未取得DSP输出采样：" + step.Name + "；请确认-force-audio和可用音频设备");
         if (step.Silent ? peak > .0001f : rms < .000005f) throw new InvalidOperationException("实际输出能量不符合预期：" + step.Name + "，peak=" + peak + "，rms=" + rms);
         AudioSource[] sources = owner.GetComponentsInChildren<AudioSource>();
-        if (sources.Length != 11 || sources.Where(source => source.outputAudioMixerGroup.name == "Music").Any(source => source.pitch != 1))
-            throw new InvalidOperationException("实际播放时声部超过11或音乐音高改变");
+        if (sources.Length != 12 || MusicSources().Any(source => source.pitch != 1))
+            throw new InvalidOperationException("实际播放时声部数不是12或音乐音高改变");
         Debug.Log("音频输出采样：" + step.Name + "，samples=" + data.Length + "，peak=" + peak.ToString("F6") + "，rms=" + rms.ToString("F6"));
     }
 
     private static void Finish(Exception error)
     {
         SessionState.SetBool(ActiveKey, false); EditorApplication.update -= Tick;
-        if (string.IsNullOrEmpty(output)) output = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../Logs/audio-playback"));
+        if (string.IsNullOrEmpty(output)) output = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, OutputFolder));
         Directory.CreateDirectory(output);
         File.WriteAllText(System.IO.Path.Combine(output, "report.json"), JsonUtility.ToJson(new Report {
             Passed = error == null, Error = error == null ? null : error.ToString(), SampleRate = AudioSettings.outputSampleRate,

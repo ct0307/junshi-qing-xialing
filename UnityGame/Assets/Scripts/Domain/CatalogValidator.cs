@@ -5,10 +5,14 @@ namespace YanyiSandpan.Domain
 {
     public static class CatalogValidator
     {
-        private static readonly HashSet<string> HeroSkills = new HashSet<string>(new[] { "focus", "sniper", "duelist", "twin", "cleave", "pierce", "fire", "spread_fire", "rain", "mark", "stun", "slow", "knockback", "chain", "ambush", "buff", "vulnerable", "link", "assist", "disrupt", "execute", "splash", "adaptive", "heal", "supply" });
+        private static readonly HashSet<string> HeroSkills = new HashSet<string>(new[] { "focus", "sniper", "duelist", "twin", "cleave", "pierce", "fire", "spread_fire", "rain", "mark", "stun", "slow", "knockback", "chain", "ambush", "buff", "vulnerable", "link", "assist", "disrupt", "execute", "splash", "adaptive", "heal", "supply", "benevolence", "frenzy", "vendetta", "berserk_axe", "armor_break", "discipline", "adapt_net", "wrath_cleave", "balance_aura", "conqueror", "raid_reset", "bulwark", "bastion", "phalanx", "cooldown_tactic", "poison_mist", "anti_armor", "shockwave", "white_horse" });
         private static readonly HashSet<string> EnemySkills = new HashSet<string>(new[] { "normal", "shield", "runner", "armored", "healer", "charge", "summon", "guard", "rage", "disrupt" });
         private static readonly HashSet<string> StratagemIds = new HashSet<string>(new[] { "rolling_stone", "arrow_volley", "wuchao_fire", "east_wind", "eight_trigrams" });
         private static readonly HashSet<string> TerrainTags = new HashSet<string>(new[] { "vantage", "lone", "flank" });
+        private static readonly HashSet<string> TacticRarities = new HashSet<string>(new[] { "common", "rare", "epic" });
+        private static readonly HashSet<string> TacticArchetypes = new HashSet<string>(new[] { "stratagem", "faction", "aoe", "single", "snowball" });
+        private static readonly HashSet<string> KnownHeroRoles = new HashSet<string>(new[] { "定点破阵", "群体清场", "路线拦截", "协同谋略", "灵活补位" });
+        private static readonly HashSet<string> KnownTacticHooks = new HashSet<string>(new[] { "stratagem_haste_6s", "burst_bonus_charge", "stratagem_refund_35", "combo_reset_charge", "elite_death_splash", "fodder_fire_nova", "boss_step_gold", "skill_bonus_pierce" });
         public static List<string> Validate(GameDatabase database)
         {
             List<string> errors = new List<string>();
@@ -114,6 +118,57 @@ namespace YanyiSandpan.Domain
                 {
                     if (!Positive(level.FactionCombo.ProximityDistance) || !Positive(level.FactionCombo.TwoHeroCooldown) || !Positive(level.FactionCombo.FourHeroCooldown))
                         errors.Add("阵营合击配置无效：" + level.Id);
+                }
+                if (level.TacticDraft != null && level.TacticDraft.Enabled)
+                {
+                    if (database.TacticCards == null || database.TacticCards.Count < 3)
+                        errors.Add("启用波间军策但军策卡池不足 3 张：" + level.Id);
+                    if (level.TacticDraft.TriggerWaves == null || level.TacticDraft.TriggerWaves.Count == 0)
+                        errors.Add("波间军策缺少触发波次：" + level.Id);
+                    else
+                    {
+                        int prevWave = 0;
+                        for (int tw = 0; tw < level.TacticDraft.TriggerWaves.Count; tw++)
+                        {
+                            int waveNo = level.TacticDraft.TriggerWaves[tw];
+                            if (waveNo <= prevWave || waveNo >= level.Waves.Count)
+                                errors.Add("波间军策触发波次无效：" + level.Id + "#" + waveNo);
+                            prevWave = waveNo;
+                        }
+                    }
+                    if (level.TacticDraft.FreeRerollsPerBattle < 0 || level.TacticDraft.MaxRewardRerollsPerDraft < 0 || level.TacticDraft.MaxRewardTakeAllPerBattle < 0)
+                        errors.Add("波间军策重策/激励配额无效：" + level.Id);
+                }
+            }
+            if (database.TacticCards != null && database.TacticCards.Count > 0)
+            {
+                HashSet<string> tacticIds = new HashSet<string>();
+                foreach (TacticCardDefinition card in database.TacticCards)
+                {
+                    if (card == null) { errors.Add("军策条目为空"); continue; }
+                    Unique(tacticIds, card.Id, "军策", errors);
+                    if (string.IsNullOrWhiteSpace(card.Name) || string.IsNullOrWhiteSpace(card.Summary)) errors.Add("军策名称或摘要为空：" + card.Id);
+                    if (!TacticRarities.Contains(card.Rarity ?? "")) errors.Add("军策品质无效：" + card.Id);
+                    if (!TacticArchetypes.Contains(card.Archetype ?? "")) errors.Add("军策流派无效：" + card.Id);
+                    if (card.MaxStacks <= 0) errors.Add("军策最大叠层必须大于零：" + card.Id);
+                    if (!string.IsNullOrEmpty(card.RequireFaction) && !FactionRules.IsKnown(card.RequireFaction)) errors.Add("军策阵营条件未知：" + card.Id);
+                    if (!string.IsNullOrEmpty(card.TargetFaction) && !FactionRules.IsKnown(card.TargetFaction)) errors.Add("军策阵营目标未知：" + card.Id);
+                    if (!string.IsNullOrEmpty(card.RequireRole) && !KnownHeroRoles.Contains(card.RequireRole)) errors.Add("军策定位条件未知：" + card.Id);
+                    if (!string.IsNullOrEmpty(card.TargetRole) && !KnownHeroRoles.Contains(card.TargetRole)) errors.Add("军策定位目标未知：" + card.Id);
+                    if (!string.IsNullOrEmpty(card.HookId) && !KnownTacticHooks.Contains(card.HookId)) errors.Add("军策钩子标识未知：" + card.Id);
+                    if (card.RequireFactionMinCount < 0 || card.RequireRoleMinCount < 0) errors.Add("军策入池人数条件不能为负：" + card.Id);
+                    if (card.LowHpThreshold > 1f) errors.Add("军策残血比例阈值不能大于1：" + card.Id);
+                    if (!Nonnegative(card.DamageAdd) || !Nonnegative(card.AttackSpeedAdd) || !Nonnegative(card.RangeAdd) ||
+                        !Nonnegative(card.ArmorPierceAdd) || !Nonnegative(card.UpgradeCostDiscount) || !Nonnegative(card.StratagemChargeAdd) ||
+                        !Nonnegative(card.StratagemRadiusAdd) || !Nonnegative(card.StratagemBossStunAdd) || !Nonnegative(card.FactionComboCooldownReduce) ||
+                        !Nonnegative(card.FactionComboDistanceAdd) || !Nonnegative(card.FactionComboDamageAdd) || !Nonnegative(card.FactionComboRadiusAdd) ||
+                        !Nonnegative(card.BurnDurationAdd) || !Nonnegative(card.StatusTargetDamageAdd) || !Nonnegative(card.LowHpThreshold) ||
+                        !Nonnegative(card.LowHpDamageAdd) || !Nonnegative(card.BossDamageAdd) || !Nonnegative(card.ShieldEliteDamageAdd) ||
+                        !Nonnegative(card.Tier3DamageAdd) || !Nonnegative(card.Tier3AttackSpeedAdd) || !Nonnegative(card.PerTier3HeroDamageAdd) ||
+                        !Nonnegative(card.PerTier3HeroDamageCap) || !Nonnegative(card.FallbackDamageAdd) ||
+                        card.InstantGold < 0 || card.InstantCastleHeal < 0 || card.InstantFreeUpgradeCount < 0 ||
+                        card.FallbackGold < 0 || card.CleanWaveCastleHeal < 0)
+                        errors.Add("军策数值不能为负：" + card.Id);
                 }
             }
             if (database.Heroes.Count == 0 || database.Enemies.Count == 0 || database.Levels.Count == 0) errors.Add("目录内容不能为空");

@@ -13,25 +13,53 @@ namespace YanyiSandpan.Presentation
             Image shade = AppTheme.Box(ui, root, "声音设置遮罩", 0, 0, 1920, 1080,
                 new Color(.02f, .09f, .07f, .64f), false);
             shade.raycastTarget = true; StageBleed.Attach(shade, true);
-            Image panel = AppTheme.Box(ui, root, "声音设置内容", 460, 200, 1000, 680, BattlePalette.Silk);
+            Image panel = AppTheme.Box(ui, root, "声音设置内容", 460, 148, 1000, 784, BattlePalette.Silk);
             UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
-            AppTheme.Box(ui, panel.transform, "设置顶玉条", 0, 0, 1000, 5, BattlePalette.Jade);
-            UiSkin.Icon(ui, panel.transform, UiSkin.IconAudioPath, 54, 42, 42, BattlePalette.Jade, "设置标题图标");
-            AppTheme.Title(ui, panel.transform, "声音设置", 110, 28, 820, 70, 44, BattlePalette.Ink);
-            AppTheme.Box(ui, panel.transform, "设置分隔线", 54, 114, 892, 1.5f, BattlePalette.CopperInner);
+            Image setTop = ui.Box(panel.transform, "设置墨顶", 2, 2, 996, 120, Color.white, false);
+            Sprite setWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
+            if (setWash != null) { setTop.sprite = setWash; setTop.preserveAspect = false; }
+            else setTop.color = InkWash.Ink;
+            ui.Box(panel.transform, "设置顶玉条", 48, 112, 904, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
+            UiSkin.Icon(ui, panel.transform, UiSkin.IconAudioPath, 54, 38, 42, InkWash.Gold, "设置标题图标");
+            AppTheme.Title(ui, panel.transform, "声音设置", 110, 24, 820, 70, 44, InkWash.Silk);
 
             AddRow(ui, panel.transform, "音乐", 142,
                 () => GameAudio.MusicEnabled, value => GameAudio.MusicEnabled = value,
                 () => GameAudio.MusicVolume, value => GameAudio.MusicVolume = value);
-            AddRow(ui, panel.transform, "音效", 312,
+            AddRow(ui, panel.transform, "音效", 308,
                 () => GameAudio.SoundEnabled, value => GameAudio.SoundEnabled = value,
                 () => GameAudio.SoundVolume, value => GameAudio.SoundVolume = value);
+            AddVoiceRow(ui, panel.transform, 474);
 
-            AppTheme.Label(ui, panel.transform, "音乐与音效分别调节，设置将自动保存至本机。",
-                58, 496, 884, 44, 24, BattlePalette.Muted);
-            UiButton done = AppTheme.Button(ui, panel.transform, "完成", 58, 564, 884, 78, close, null, 30);
+            AppTheme.Label(ui, panel.transform, "音乐、打击音效与武将战吼语音可分别开关，设置自动保存至本机。",
+                58, 608, 884, 44, 24, BattlePalette.Muted);
+            UiButton done = AppTheme.Button(ui, panel.transform, "完成", 58, 672, 884, 78, close, null, 30);
             UiFactory.ExpandHitArea(done.Background, 10);
             return root;
+        }
+
+        private static void AddVoiceRow(UiFactory ui, Transform parent, float y)
+        {
+            Image card = AppTheme.Box(ui, parent, "武将语音设置", 54, y, 892, 114, BattlePalette.Card);
+            UiSkin.DoubleFrame(ui, card.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
+            RectTransform row = card.rectTransform;
+            AppTheme.Title(ui, row, "武将语音", 28, 18, 220, 44, 32, BattlePalette.Ink);
+            AppTheme.Label(ui, row, "军师下令呐喊与招牌名将登场战吼（跟随音效总音量）", 28, 64, 620, 36, 21, BattlePalette.Muted);
+            UiButton toggle = null;
+            Action refresh = () =>
+            {
+                bool on = GameAudio.VoiceEnabled;
+                if (toggle != null)
+                {
+                    toggle.Label.text = on ? "已开启" : "已关闭";
+                    toggle.Background.color = on ? BattlePalette.Jade : BattlePalette.Mist;
+                    toggle.Label.color = on ? BattlePalette.Silk : BattlePalette.Ink;
+                }
+            };
+            toggle = AppTheme.Button(ui, row, "", 674, 20, 188, 74,
+                () => { GameAudio.VoiceEnabled = !GameAudio.VoiceEnabled; refresh(); }, BattlePalette.Mist, 26);
+            UiFactory.ExpandHitArea(toggle.Background, 10);
+            refresh();
         }
 
         private static void AddRow(UiFactory ui, Transform parent, string title, float y,

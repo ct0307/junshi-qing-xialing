@@ -14,6 +14,9 @@ namespace YanyiSandpan.Domain
         public bool VulnerableSpread, ReplaceLink, AssistRetarget, DisruptRecovery, DisruptRelay;
         public bool AdaptiveSwitch, AdaptiveRelay, HealSoldierLeak, HealBossBreach;
         public bool SupplyHalfAdvance, SupplyTransactionAdvance;
+        public float IgnoreArmorRatio, ArmorBreakRatio, CooldownSpeedBonus, BarrierDuration, PoisonRadius, WaveRadius, WaveLength;
+        public int MaxFrenzyStacks, ExtraTargets, MultiHitCount;
+        public bool SpreadPoison, PoisonAntiHeal, TransferVendetta, DoubleWave, BarrierCounter, AuraRefresh, KillCooldownReset;
     }
 
     public static class HeroGrowth
@@ -75,6 +78,11 @@ namespace YanyiSandpan.Domain
                 case "assist": profile.TargetLimit = third ? 2 : 1; break;
                 case "knockback": profile.TargetLimit = second ? 3 : 1; break;
             }
+            if (HeroGrowthExpanded.IsExpandedSkill(skill))
+            {
+                HeroGrowthExpanded.Apply(definition, stage, profile);
+                return profile;
+            }
             return profile;
         }
 
@@ -82,6 +90,7 @@ namespace YanyiSandpan.Domain
         {
             if (definition == null) return "";
             HeroGrowthProfile value = Resolve(definition, level);
+            if (HeroGrowthExpanded.IsExpandedSkill(definition.Skill)) return HeroGrowthExpanded.GetDescription(definition, value);
             bool second = value.Level >= 2, third = value.Level >= 3;
             switch (definition.Skill)
             {
@@ -118,6 +127,7 @@ namespace YanyiSandpan.Domain
         {
             if (definition == null) return "";
             if (currentLevel >= 3) return "已达最高阶";
+            if (HeroGrowthExpanded.IsExpandedSkill(definition.Skill)) return HeroGrowthExpanded.GetUpgradeSummary(definition, currentLevel);
             bool third = currentLevel >= 2;
             string change;
             switch (definition.Skill)

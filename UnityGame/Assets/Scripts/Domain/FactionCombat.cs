@@ -60,11 +60,11 @@ namespace YanyiSandpan.Domain
         }
         private float PeriodicDamage(HeroUnit hero, float amount)
         { return amount * FactionMultiplier(SkillContext(hero), FactionDamageKind.SkillPeriodic, null); }
-        private float DirectDamage(HeroUnit hero, EnemyUnit target, float raw, FactionCastContext context, FactionDamageKind kind)
+        private float DirectDamage(HeroUnit hero, EnemyUnit target, float raw, FactionCastContext context, FactionDamageKind kind, float ignoreArmor = 0f)
         {
             float multiplier = FactionMultiplier(context, kind, target);
             CombatDiagnosticSource source = DiagnosticSource(hero, context, kind == FactionDamageKind.Basic ? CombatDamageKind.Basic : CombatDamageKind.SkillDirect, 0, kind == FactionDamageKind.Basic ? CombatTriggerKind.BasicAttack : CombatTriggerKind.SkillCast);
-            float dealt = Damage(hero, target, raw * multiplier, true, source);
+            float dealt = Damage(hero, target, raw * multiplier, true, source, ignoreArmor);
             if (multiplier > 1 && dealt > 0)
             {
                 BattleEvent hit = Emit("faction_hit", hero.Definition.Id, hero.Position, target.Position, dealt, "军势增强", target.Id);

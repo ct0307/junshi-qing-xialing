@@ -18,16 +18,30 @@ namespace YanyiSandpan.Presentation
         public const string IconAudioPath = "Game/UiSkin/icon_audio";
         public const string IconPausePath = "Game/UiSkin/icon_pause";
         public const string IconBackPath = "Game/UiSkin/icon_back";
+        public const string HudHazeTopPath = "Game/UiSkin/hud_haze_top";
+        public const string HudHazeBottomPath = "Game/UiSkin/hud_haze_bottom";
+        public const string HeroTileBgPath = "Game/UiSkin/hero_tile_bg";
+        public const string HeroTileActivePath = "Game/UiSkin/hero_tile_active";
+        public const string HeroTileNameFadePath = "Game/UiSkin/hero_tile_name_fade";
+        public const string CommandSealOrbPath = "Game/UiSkin/command_seal_orb";
+        public const string CommandSealChargedPath = "Game/UiSkin/command_seal_charged";
+        public const string CommandSealGlowPath = "Game/UiSkin/command_seal_glow";
+        public const string MenuHeaderWashPath = "Game/UiSkin/menu_header_wash";
 
         public static void PageBackdrop(UiFactory ui, Transform parent, bool withMountains = false)
         {
             Image baseFill = ui.Box(parent, "宣纸底色", 0, 0, 1920, 1080, BattlePalette.Silk, false);
+            StageBleed.Attach(baseFill, true);
             Sprite grain = ui.LoadSprite(PaperGrainPath);
             if (grain != null)
             {
                 Image texture = ui.Box(baseFill.transform, "宣纸肌理", 0, 0, 1920, 1080, Color.white, false);
                 texture.sprite = grain;
                 texture.preserveAspect = false;
+                texture.rectTransform.anchorMin = Vector2.zero;
+                texture.rectTransform.anchorMax = Vector2.one;
+                texture.rectTransform.offsetMin = Vector2.zero;
+                texture.rectTransform.offsetMax = Vector2.zero;
             }
             if (withMountains)
             {
@@ -37,6 +51,10 @@ namespace YanyiSandpan.Presentation
                     Image cover = ui.Box(baseFill.transform, "山河全景封面", 0, 0, 1920, 1080, Color.white, false);
                     cover.sprite = coverArt;
                     cover.preserveAspect = false;
+                    cover.rectTransform.anchorMin = Vector2.zero;
+                    cover.rectTransform.anchorMax = Vector2.one;
+                    cover.rectTransform.offsetMin = Vector2.zero;
+                    cover.rectTransform.offsetMax = Vector2.zero;
                 }
                 else
                 {
@@ -46,6 +64,10 @@ namespace YanyiSandpan.Presentation
                         Image wash = ui.Box(baseFill.transform, "远山淡墨", 0, 0, 1920, 1080, new Color(1, 1, 1, .92f), false);
                         wash.sprite = mountains;
                         wash.preserveAspect = false;
+                        wash.rectTransform.anchorMin = Vector2.zero;
+                        wash.rectTransform.anchorMax = Vector2.one;
+                        wash.rectTransform.offsetMin = Vector2.zero;
+                        wash.rectTransform.offsetMax = Vector2.zero;
                     }
                 }
             }
@@ -82,8 +104,17 @@ namespace YanyiSandpan.Presentation
                 deco.type = Image.Type.Sliced;
                 deco.raycastTarget = false;
                 Image hostImage = target.GetComponent<Image>();
-                float alpha = hostImage != null ? Mathf.Clamp01(hostImage.color.a * .72f) : .68f;
-                deco.color = new Color(1f, 1f, 1f, alpha);
+                float lum = hostImage != null ? (hostImage.color.r * .299f + hostImage.color.g * .587f + hostImage.color.b * .114f) : 1f;
+                if (lum < .35f)
+                {
+                    // 深墨底板仅叠加微弱古铜金回纹，避免把深墨冲灰。
+                    deco.color = new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .14f);
+                }
+                else
+                {
+                    float alpha = hostImage != null ? Mathf.Clamp01(hostImage.color.a * .72f) : .68f;
+                    deco.color = new Color(1f, 1f, 1f, alpha);
+                }
                 decoRect.SetAsFirstSibling();
             }
 

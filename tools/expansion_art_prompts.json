@@ -1,0 +1,137 @@
+{
+  "style_prefix_hero": "2D mobile strategy game character sprite illustration in Chinese ink-outline cel-shaded heavy impasto painterly style (matching Three Kingdoms tactical RPG hero art), 5-head heroic slightly compact proportion, crisp dark ink outlines, ornate gilded Chinese armor and flowing robes, dynamic 3/4 view battle stance, full body floating isolated silhouette, NO wooden base, NO pedestal, NO ground shadow, NO text, NO frame, centered on pure solid white background #FFFFFF.",
+  "style_prefix_vfx": "2D Chinese ink-and-fire stylized game VFX sprite icon, ornate swirling traditional Chinese cloud-scroll energy brushstrokes, luminous glowing core, dynamic flying sparks, completely isolated centered object on pure solid black background #000000, NO text, NO border, NO ground.",
+  "heroes": [
+    {
+      "id": "liu_bei",
+      "name": "刘备",
+      "faction": "shu",
+      "prompt_body": "Three Kingdoms Shu Han ruler Liu Bei, benevolent dignified bearded face with imperial jade-green and gold dragon-embroidered war robe and lamellar armor, wielding twin gilded Yin-Yang double swords (Shuang Gu Jian) raised in a commanding rallying stance, jade green tassels flowing"
+    },
+    {
+      "id": "wei_yan",
+      "name": "魏延",
+      "faction": "shu",
+      "prompt_body": "Three Kingdoms fierce Shu general Wei Yan, intense determined expression, dark crimson-red and emerald-green spiked heavy battle armor with beast-head pauldrons, swinging a massive curved heavy war saber (Da Dao) in a wild sweeping slash stance"
+    },
+    {
+      "id": "fa_zheng",
+      "name": "法正",
+      "faction": "shu",
+      "prompt_body": "Three Kingdoms sharp-eyed Shu strategist Fa Zheng, cunning resolute expression, plum-violet and emerald-trimmed scholarly war robes with bronze collar armor, pointing forward with a bamboo military tally scroll in one hand and holding a sleek bronzejian sword in the other"
+    },
+    {
+      "id": "dian_wei",
+      "name": "典韦",
+      "faction": "wei",
+      "prompt_body": "Three Kingdoms mighty Wei bodyguard general Dian Wei, hulking muscular warrior with fierce roaring expression, dark gunmetal-iron and navy-blue heavy lamellar battle armor with wolf-pelt shoulders, dual-wielding two massive heavy iron short halberds (Shuang Tie Ji) crossed in a ferocious blocking stance"
+    },
+    {
+      "id": "xu_huang",
+      "name": "徐晃",
+      "faction": "wei",
+      "prompt_body": "Three Kingdoms disciplined Wei general Xu Huang, stern square-jawed veteran wearing steel-blue and silver-trimmed Wei armor with white war turban helmet, gripping a huge ornate long-handled heavy battle axe (Da Fu) poised for an armor-shattering downward cleave"
+    },
+    {
+      "id": "yu_jin",
+      "name": "于禁",
+      "faction": "wei",
+      "prompt_body": "Three Kingdoms strict Wei general Yu Jin, stoic disciplined commander in deep navy-blue and bronze plated Wei heavy armor with high iron collar, holding a heavy iron war spear planted firmly while raising a bronze command halberd blade in a defensive formation stance"
+    },
+    {
+      "id": "zhang_he",
+      "name": "张郃",
+      "faction": "wei",
+      "prompt_body": "Three Kingdoms agile Wei general Zhang He, sharp tactical gaze, sleek slate-blue and gilded lamellar armor with flowing azure cape, drawing a gilded recurve war bow with a quiver of iron-tipped arrows and a spear strapped across his back in an agile crouched firing stance"
+    },
+    {
+      "id": "xiahou_dun",
+      "name": "夏侯惇",
+      "faction": "wei",
+      "prompt_body": "Three Kingdoms fearless Wei general Xiahou Dun, rugged scarred warrior wearing a black leather eyepatch over his left eye, dark crimson-brown and iron-black Wei heavy armor with lion-head shoulder guards, sweeping a heavy steel broad-spear with fiery battle aura"
+    },
+    {
+      "id": "sun_quan",
+      "name": "孙权",
+      "faction": "wu",
+      "prompt_body": "Three Kingdoms Wu ruler Sun Quan, regal bearded commander with distinct amber-emerald eyes and gilded crown helmet, wearing teal-jade and crimson-gold ornate Eastern Wu armor and cape, drawing an ornate imperial Wu dragon sword forward in a poised sovereign command pose"
+    },
+    {
+      "id": "sun_ce",
+      "name": "孙策",
+      "faction": "wu",
+      "prompt_body": "Three Kingdoms charismatic young Wu conqueror Sun Ce, blazing heroic expression with crimson headband and golden hair crown, wearing bright vermilion-red and gold tiger-motif armor, lunging forward thrusting a blazing gilded war spear (Ba Wang Qiang) dynamically"
+    },
+    {
+      "id": "gan_ning",
+      "name": "甘宁",
+      "faction": "wu",
+      "prompt_body": "Three Kingdoms daring Wu raider general Gan Ning, wild confident grin, wearing golden silk scarf with tiny copper bells tied at waist and red-gold brocade light armor with feathers on his headband, dual-wielding twin curved pirate scimitars in an explosive lunging dash stance"
+    },
+    {
+      "id": "zhou_tai",
+      "name": "周泰",
+      "faction": "wu",
+      "prompt_body": "Three Kingdoms stoic battle-scarred Wu bodyguard Zhou Tai, scarred arms and resolute expression, dark olive-iron and red-trimmed battered heavy Eastern Wu armor, gripping a thick curved heavy broadsword (Huan Shou Dao) in a low immovable guard stance"
+    },
+    {
+      "id": "lu_kang",
+      "name": "陆抗",
+      "faction": "wu",
+      "prompt_body": "Three Kingdoms composed late-Wu grand commander Lu Kang, refined intelligent scholar-general wearing sea-teal and silver-gold Eastern Wu ceremonial armor with jade sash, holding a bronze military map scroll in one hand and signaling an arrow barrage with a gilded ceremonial sword"
+    },
+    {
+      "id": "gao_shun",
+      "name": "高顺",
+      "faction": "qun",
+      "prompt_body": "Three Kingdoms elite Xianzhenying commander Gao Shun, austere solemn veteran in dark charcoal-iron and dull-gold heavy full plate lamellar armor, bracing a massive reinforced iron tower shield embossed with brass studs in one hand and thrusting a heavy iron lance forward"
+    },
+    {
+      "id": "chen_gong",
+      "name": "陈宫",
+      "faction": "qun",
+      "prompt_body": "Three Kingdoms wise strategist Chen Gong, sharp brows and goatee, wearing dark indigo-purple and bronze-gold scholar-advisor battle robes with tall traditional strategist hat, waving a bronze-tipped tactical baton and unfurling a glowing stratagem scroll"
+    },
+    {
+      "id": "jia_xu",
+      "name": "贾诩",
+      "faction": "qun",
+      "prompt_body": "Three Kingdoms enigmatic master schemer Jia Xu, calm calculating shadowed gaze, wearing dark moss-green and obsidian-black hooded strategist robes with subtle jade serpent clasp, conjuring swirling emerald poison mist around his outstretched palm while holding an iron fan"
+    },
+    {
+      "id": "ju_yi",
+      "name": "鞠义",
+      "faction": "qun",
+      "prompt_body": "Three Kingdoms hardened elite vanguard commander Ju Yi, fierce battle-worn soldier in bronze-ochre and dark iron heavy scale armor with horned iron helmet, crouching low aiming a massive reinforced bronze armor-piercing heavy crossbow (Xian Deng Qiang Nu)"
+    },
+    {
+      "id": "yan_liang",
+      "name": "颜良",
+      "faction": "qun",
+      "prompt_body": "Three Kingdoms ferocious Hebei champion Yan Liang, imposing bearded warlord in burnt-orange, crimson and gilded bronze heavy armor with flowing red plume helmet, raising a gigantic gilded crescent-headed poleaxe (Da Dao Fu) overhead for a ground-shattering cleave"
+    },
+    {
+      "id": "gongsun_zan",
+      "name": "公孙瓒",
+      "faction": "qun",
+      "prompt_body": "Three Kingdoms noble northern general Gongsun Zan, handsome resolute warrior in gleaming silver-white and ice-blue cavalry armor with flowing white cloak and feathered helmet, aiming an ornate silver composite cavalry bow in a swift agile firing stance"
+    }
+  ],
+  "vfx": [
+    {
+      "id": "vfx_poison_mist",
+      "name": "乱武毒瘴",
+      "prompt_body": "Swirling vortex of toxic jade-emerald and eerie chartreuse poison mist clouds with traditional Chinese ink-scroll vapor curls and glowing green toxic bubbles spiraling from center"
+    },
+    {
+      "id": "vfx_shield_wall",
+      "name": "陷阵盾墙",
+      "prompt_body": "Arc-shaped ancient Chinese bronze-and-iron defensive energy shield barrier wall with glowing golden runes, vertical armored light pillars, and metallic sparks radiating outward"
+    },
+    {
+      "id": "vfx_shockwave_gold",
+      "name": "勇冠裂地波",
+      "prompt_body": "Explosive blazing gold and crimson-vermilion circular ground-shattering shockwave energy burst with sharp ink-brush slash arcs and fiery embers exploding radially"
+    }
+  ]
+}

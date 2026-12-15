@@ -30,7 +30,7 @@ public static class AudioMixerSetup
             object music = NewGroup(controller, "Music");
             object sfx = NewGroup(controller, "SFX");
             SetChildren(master, groupType, music, sfx);
-            SetChildren(sfx, groupType, NewGroup(controller, "UI"), NewGroup(controller, "Battle"), NewGroup(controller, "Critical"));
+            SetChildren(sfx, groupType, NewGroup(controller, "UI"), NewGroup(controller, "Battle"), NewGroup(controller, "Critical"), NewGroup(controller, "Voice"));
             object snapshot = controllerType.GetProperty("TargetSnapshot", Flags).GetValue(controller, null);
             groupType.GetMethod("SetValueForVolume", Flags).Invoke(master, new object[] { controller, snapshot, -3f });
             EditorUtility.SetDirty((UnityEngine.Object)snapshot);
@@ -38,13 +38,40 @@ public static class AudioMixerSetup
             AssetDatabase.SaveAssets();
         }
         var mixer = controller as AudioMixer;
-        foreach (string name in new[] { "Master", "Music", "SFX", "UI", "Battle", "Critical" })
+        if (!HasGroup(mixer, "Voice"))
         {
-            bool exists = false;
-            foreach (AudioMixerGroup group in mixer.FindMatchingGroups(name)) if (group.name == name) exists = true;
-            if (!exists) throw new InvalidOperationException("音频混音器缺少组：" + name);
+            AudioMixerGroup sfxGroup = FindExactGroup(mixer, "SFX");
+            if (sfxGroup == null) throw new InvalidOperationException("音频混音器缺少唯一的 SFX 父组，无法升级挂载 Voice 分组");
+            Array existing = (Array)groupType.GetProperty("children", Flags).GetValue(sfxGroup, null);
+            object[] merged = new object[(existing == null ? 0 : existing.Length) + 1];
+            if (existing != null) existing.CopyTo(merged, 0);
+            merged[merged.Length - 1] = NewGroup(controller, "Voice");
+            SetChildren(sfxGroup, groupType, merged);
+            EditorUtility.SetDirty(controller);
+            AssetDatabase.SaveAssets();
         }
-        Debug.Log("原生音频混音器验证通过：Master(-3dB)/Music、SFX/UI、Battle、Critical");
+        foreach (string name in new[] { "Master", "Music", "SFX", "UI", "Battle", "Critical", "Voice" })
+        {
+            if (!HasGroup(mixer, name)) throw new InvalidOperationException("音频混音器缺少组：" + name);
+        }
+        Debug.Log("原生音频混音器验证通过：Master(-3dB)/Music、SFX/UI、Battle、Critical、Voice");
+    }
+
+    private static AudioMixerGroup FindExactGroup(AudioMixer mixer, string name)
+    {
+        AudioMixerGroup found = null;
+        foreach (AudioMixerGroup group in mixer.FindMatchingGroups(name))
+        {
+            if (group.name != name) continue;
+            if (found != null) return null;
+            found = group;
+        }
+        return found;
+    }
+
+    private static bool HasGroup(AudioMixer mixer, string name)
+    {
+        return FindExactGroup(mixer, name) != null;
     }
 
     private static Type FindType(string name)

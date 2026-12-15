@@ -74,10 +74,11 @@ namespace YanyiSandpan.Domain
             public SpawnGroup Group;
             public int Remaining;
             public float NextAt;
+            public int WaveNumber;
         }
         private sealed class ClockSlice { public double Remaining; public int Speed; }
 
-        public BattleSession(GameDatabase database, LevelDefinition level, IEnumerable<string> roster, bool factionEnabled = false)
+        public BattleSession(GameDatabase database, LevelDefinition level, IEnumerable<string> roster, bool factionEnabled = false, uint tacticSeed = 0)
         {
             if (database == null || level == null || roster == null) throw new ArgumentNullException("战斗配置与阵容不能为空");
             this.database = database; this.level = level;
@@ -99,6 +100,7 @@ namespace YanyiSandpan.Domain
                     if (enemy.IsBoss && !string.IsNullOrEmpty(enemy.CharacterId)) excluded.Add(enemy.CharacterId);
                     if (enemy.IsBoss) ExpectedBossCount += group.Count;
                 }
+            InitializeTactics(tacticSeed);
         }
         public bool IsRecruited(string heroId) { return recruited.Contains(heroId); }
         public bool IsInRoster(string heroId) { return roster.Contains(heroId) && !excluded.Contains(heroId); }
@@ -136,7 +138,9 @@ namespace YanyiSandpan.Domain
         public int GetUpgradeCost(int slotId)
         {
             HeroUnit hero = Heroes.Find(x => x.SlotId == slotId);
-            return hero == null || hero.Level >= MaxHeroLevel ? 0 : (int)Math.Ceiling(hero.Definition.Cost * (hero.Level == 1 ? 0.75 : 1.25));
+            if (hero == null || hero.Level >= MaxHeroLevel) return 0;
+            int baseCost = (int)Math.Ceiling(hero.Definition.Cost * (hero.Level == 1 ? 0.75 : 1.25));
+            return Math.Max(1, (int)Math.Ceiling(baseCost * modifiers.GetUpgradeCostMultiplier()));
         }
         public string GetUpgradeDescription(int slotId)
         {
@@ -164,7 +168,7 @@ namespace YanyiSandpan.Domain
                 Gold -= recruitCost; GoldSpent += recruitCost;
             }
             recruited.Add(heroId);
-            Heroes.Add(new HeroUnit { Definition = definition, SlotId = slotId, Position = slot.Position, NextAttackAt = Time, WaveSupplyBudget = waveActive ? 15 : 0 });
+            Heroes.Add(new HeroUnit { Definition = definition, SlotId = slotId, Position = slot.Position, InvestedGold = recruitCost, NextAttackAt = Time, WaveSupplyBudget = waveActive ? 15 : 0 });
             RecordRaceAction("recruit", Heroes[Heroes.Count - 1]);
             Emit("recruit", definition.Id, slot.Position, slot.Position, recruitCost, definition.Name + "已出阵");
             return null;
@@ -195,10 +199,11 @@ namespace YanyiSandpan.Domain
             if (hero == null) return "该阵位没有武将";
             Heroes.Remove(hero);
             recruited.Remove(hero.Definition.Id);
-            int refund = level.FreePrepDeployment ? 0 : hero.Definition.Cost;
+            int refund = hero.InvestedGold;
             if (refund > 0) { Gold += refund; GoldSpent = Math.Max(0, GoldSpent - refund); }
             RecordRaceAction("recall", hero);
-            Emit("recall", hero.Definition.Id, hero.Position, hero.Position, refund, hero.Definition.Name + "已撤回");
+            string recallText = refund > 0 ? hero.Definition.Name + "已撤回，退还" + refund + "军饷" : hero.Definition.Name + "已撤回";
+            Emit("recall", hero.Definition.Id, hero.Position, hero.Position, refund, recallText);
             return null;
         }
         public List<KeyValuePair<string, int>> SuggestPrepFormation(IList<string> heroIds)
@@ -375,7 +380,7 @@ namespace YanyiSandpan.Domain
             if (hero.Level >= MaxHeroLevel) return "武将已满级";
             int cost = GetUpgradeCost(slotId);
             if (!TryFundTransaction(cost)) return "军饷不足，还差" + (cost - Gold) + "军饷";
-            Gold -= cost; GoldSpent += cost; hero.Level++;
+            Gold -= cost; GoldSpent += cost; hero.InvestedGold += cost; hero.Level++;
             RecordRaceAction("upgrade", hero);
             Emit("upgrade", hero.Definition.Id, hero.Position, hero.Position, hero.Level, "升至" + hero.Level + "级");
             return null;
@@ -436,10 +441,15 @@ namespace YanyiSandpan.Domain
                 PendingSpawn spawn = pending[i];
                 while (spawn.Remaining > 0 && MarchTime + 0.0001f >= spawn.NextAt)
                 {
-                    Spawn(database.FindEnemy(spawn.Group.EnemyId), level.Routes.Find(x => x.Id == spawn.Group.RouteId), spawn.Group.HealthScale, spawn.Group.SpeedScale, 0);
+                    Spawn(database.FindEnemy(spawn.Group.EnemyId), level.Routes.Find(x => x.Id == spawn.Group.RouteId), spawn.Group.HealthScale, spawn.Group.SpeedScale, 0, spawn.WaveNumber);
                     spawn.Remaining--; spawn.NextAt += spawn.Group.Interval;
                 }
-                if (spawn.Remaining == 0) pending.RemoveAt(i);
+                if (spawn.Remaining == 0)
+                {
+                    int completedSpawnWave = spawn.WaveNumber;
+                    pending.RemoveAt(i);
+                    TryResolveCleanWaveReward(completedSpawnWave);
+                }
             }
             AdvanceStratagemZones(delta);
             AdvanceEnemies(delta);
@@ -461,6 +471,7 @@ namespace YanyiSandpan.Domain
                 {
                     float delay = earlyPacing ? level.WavePacing.CountdownSeconds : level.Waves[CurrentWave].StartDelay;
                     nextWaveAt = MarchTime + delay;
+                    CheckTriggerTacticDraft(CurrentWave);
                 }
             }
             if (CurrentWave == TotalWaves && !waveActive && Enemies.Count == 0) Finish(BattleState.Victory);
@@ -469,17 +480,19 @@ namespace YanyiSandpan.Domain
         {
             WaveDefinition wave = level.Waves[CurrentWave++]; waveActive = true;
             foreach (HeroUnit hero in Heroes) { hero.WaveBenefitUsed = 0; hero.LeakedHealUsed = false; hero.WaveSupplyPaid = 0; hero.WaveSupplyBudget = 12 + 3 * hero.Level; }
-            foreach (SpawnGroup group in wave.Groups) pending.Add(new PendingSpawn { Group = group, Remaining = group.Count, NextAt = MarchTime + group.Delay });
+            foreach (SpawnGroup group in wave.Groups) pending.Add(new PendingSpawn { Group = group, Remaining = group.Count, NextAt = MarchTime + group.Delay, WaveNumber = CurrentWave });
             Emit("wave", null, new Point2(), new Point2(), CurrentWave, wave.Name);
             if (CurrentWave == TotalWaves && StratagemEnabled && level.Stratagem.FinalWaveChargeMultiplier >= 1.49f)
                 Emit("notice", null, new Point2(), new Point2(), level.Stratagem.FinalWaveChargeMultiplier, "决战时刻 · 军令充能 +50%");
         }
-        private EnemyUnit Spawn(EnemyDefinition definition, RouteDefinition route, float healthScale, float speedScale, float travelled)
+        private EnemyUnit Spawn(EnemyDefinition definition, RouteDefinition route, float healthScale, float speedScale, float travelled, int waveNumber = 0)
         {
             float length = 0;
             for (int i = 1; i < route.Points.Count; i++) length += Point2.Distance(route.Points[i - 1], route.Points[i]);
-            EnemyUnit enemy = new EnemyUnit { Id = ++nextEnemyId, Definition = definition, Route = route, RouteLength = length, MaxHealth = definition.MaxHealth * healthScale, MoveSpeed = definition.Speed * speedScale, Travelled = travelled, NextAbilityAt = Time + 5 + (nextEnemyId % 3) * 1.5f };
+            int assignedWave = waveNumber > 0 ? waveNumber : CurrentWave;
+            EnemyUnit enemy = new EnemyUnit { Id = ++nextEnemyId, Definition = definition, Route = route, RouteLength = length, MaxHealth = definition.MaxHealth * healthScale, MoveSpeed = definition.Speed * speedScale, Travelled = travelled, NextAbilityAt = Time + 5 + (nextEnemyId % 3) * 1.5f, SpawnWave = assignedWave };
             enemy.Health = enemy.MaxHealth; Place(enemy); Enemies.Add(enemy);
+            RegisterWaveEnemySpawned(assignedWave);
             RegisterBossSpawn(enemy);
             foreach (HeroUnit hero in Heroes) if (hero.Definition.Skill == "supply" && hero.Level >= 2 && hero.WaveSupplyPaid == 0) PaySupply(hero, hero.WaveSupplyBudget / 2);
             if (definition.IsBoss)
@@ -515,7 +528,7 @@ namespace YanyiSandpan.Domain
                     enemy.Enraged = true; Emit("boss_phase", null, enemy.Position, enemy.Position, 0.5f, enemy.Definition.Name + "进入第二阶段", enemy.Id);
                 }
                 AdvanceEnemySkill(enemy);
-                if (Time < enemy.StunUntil) continue;
+                if (Time < enemy.StunUntil || Time < enemy.BarricadeBlockedUntil) continue;
                 float factor = Time < enemy.SlowUntil ? enemy.SlowFactor : 1f;
                 if (enemy.Enraged) factor *= 1.18f;
                 if (Time < enemy.HasteUntil) factor *= 1.8f;
@@ -527,6 +540,7 @@ namespace YanyiSandpan.Domain
                 LastBreach = new BreachRecord { EnemyName = enemy.Definition.Name, RouteId = enemy.Route.Id, Health = enemy.Health, MaxHealth = enemy.MaxHealth, IsBoss = enemy.Definition.IsBoss, Wave = CurrentWave, Gold = Gold, Speed = lastRaceSpeed == 0 ? Speed : lastRaceSpeed, ElapsedSeconds = RaceElapsedSeconds };
                 if (FirstBreach == null) FirstBreach = LastBreach.Copy();
                 Enemies.Remove(enemy); CastleHealth = Math.Max(0, CastleHealth - enemy.Definition.CastleDamage);
+                OnWaveEnemyResolved(enemy.SpawnWave, true);
                 if (enemy.Definition.IsBoss) BossBreachCount++;
                 Emit("leak", null, enemy.Position, enemy.Position, enemy.Definition.CastleDamage, enemy.Definition.IsBoss ? "敌将突破城防" : "敌军抵城", enemy.Id);
                 if (CastleHealth == 0) { Finish(BattleState.Defeat, enemy.Definition.IsBoss ? "敌将突破，守城失败" : "城池失守"); return; }
@@ -540,7 +554,7 @@ namespace YanyiSandpan.Domain
                 if (enemy.Definition.Skill == "healer" && Time >= enemy.NextAbilityAt)
                 {
                     enemy.NextAbilityAt = Time + 6; OnDisruptedCast(enemy); enemy.AbilityDelay = 0;
-                    foreach (EnemyUnit other in Enemies) if (Point2.Distance(enemy.Position, other.Position) <= 160) other.Health = Math.Min(other.MaxHealth, other.Health + other.MaxHealth * 0.08f);
+                    foreach (EnemyUnit other in Enemies) if (Point2.Distance(enemy.Position, other.Position) <= 160) other.Health = Math.Min(other.MaxHealth, other.Health + other.MaxHealth * 0.08f * Math.Min(GetEnemyHealerScale(enemy), GetEnemyHealerScale(other)));
                     Emit("notice", null, enemy.Position, enemy.Position, 0, "军医恢复附近敌军", enemy.Id);
                 }
                 return;
@@ -591,6 +605,7 @@ namespace YanyiSandpan.Domain
                     PaySupply(hero, hero.WaveSupplyBudget - hero.WaveSupplyPaid);
                 }
             }
+            ApplyExpandedWaveBenefits();
         }
         private void HealCastle(HeroUnit hero)
         {

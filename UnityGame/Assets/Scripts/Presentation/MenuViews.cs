@@ -16,208 +16,236 @@ namespace YanyiSandpan.Presentation
         public MenuViews(GameFlow game, UiFactory ui, GameDatabase database)
         { this.game = game; this.ui = ui; this.database = database; }
 
-        private void Header(Transform root, string title, string subtitle, System.Action back)
+        private string previewLevel;
+        private static readonly Color DeepInk = UiFactory.Hex("0B2223");
+
+        // 仅在换图时短暂淡入，快速切换仍立即响应点按。
+        private static void Reveal(Image image, Sprite sprite)
         {
-            UiSkin.PageBackdrop(ui, root, false);
-            AppTheme.Box(ui, root, "页眉铜线", 40, 151, 1840, 2, BattlePalette.Copper);
-            AppTheme.Box(ui, root, "页眉内细线", 40, 155, 1840, 1, BattlePalette.CopperInner);
-            UiButton backBtn = AppTheme.Button(ui, root, "‹ 返回", 45, 36, 155, 68, back, BattlePalette.Mist, 26);
+            if (image.sprite == sprite) return;
+            image.sprite = sprite;
+            if (!Application.isPlaying) return;
+            image.CrossFadeAlpha(.38f, 0, true);
+            image.CrossFadeAlpha(1, .16f, true);
+        }
+
+        private UiButton Primary(Transform root, string label, float x, float y, float w, float h, System.Action action, int size)
+        {
+            UiButton button = AppTheme.Button(ui, root, label, x, y, w, h, action, BattlePalette.Danger, size);
+            BattleTypography.Display(button.Label, size);
+            button.Label.gameObject.AddComponent<Shadow>().effectColor = new Color(.18f, .04f, .02f, .8f);
+            Image shade = AppTheme.Box(ui, button.Rect, "朱砂渐染", 4, 4, w - 8, h - 8, new Color(.25f,.035f,.015f,.46f));
+            shade.gameObject.AddComponent<InkWash>();
+            shade.transform.SetSiblingIndex(0);
+            UiSkin.DrawRectBorder(ui, button.Rect, "描金", 6, 6, w - 12, h - 12, 1, InkWash.Gold);
+            return button;
+        }
+
+        private void Header(Transform root, string title, string subtitle, System.Action back, bool landscape = false)
+        {
+            UiSkin.PageBackdrop(ui, root, true);
+            Image ground = AppTheme.Box(ui, root, "绘卷底色", 0, 0, 1920, 1080,
+                landscape ? new Color(.91f, .87f, .73f, .8f) : new Color(.024f,.087f,.091f,.90f));
+            StageBleed.Attach(ground, true);
+            InkWash.Fade(ui, root, "页眉墨韵", 0, 1920, landscape ? 222 : 580, true, true);
+            Image bar = AppTheme.Box(ui, root, "绘卷页眉底", 0, 0, 1920, 118, InkWash.Glass);
+            StageBleed.Attach(bar, false);
+            UiButton backBtn = AppTheme.Button(ui, root, "‹ 返回", 48, 25, 144, 68, back, InkWash.Glass, 26);
+            backBtn.Label.color = InkWash.Silk;
             UiFactory.ExpandHitArea(backBtn.Background, 12);
-            AppTheme.Title(ui, root, title, 235, 20, 1250, 70, 44);
-            AppTheme.Label(ui, root, subtitle, 239, 88, 1470, 36, 22, BattlePalette.Muted);
+            Text heading = AppTheme.Title(ui, root, title, 232, 18, 540, 80, 44, InkWash.Silk);
+            float subtitleX = 280 + heading.preferredWidth;
+            AppTheme.Label(ui, root, subtitle, subtitleX, 35, 1870 - subtitleX, 48, 23, InkWash.Gold);
         }
 
         public void Main(RectTransform root)
         {
             UiSkin.PageBackdrop(ui, root, true);
-            // 左侧半透宣纸卷轴主卡，留足右侧视域完整呈现青绿雄关与三名将三层景深。
-            Image titlePanel = AppTheme.Box(ui, root, "题字留白", 64, 158, 772, 748, new Color(.98f, .965f, .925f, .88f));
-            UiSkin.DoubleFrame(ui, titlePanel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 6);
-            AppTheme.Box(ui, titlePanel.transform, "题字顶玉条", 0, 0, 772, 5, BattlePalette.Jade);
-            AppTheme.Box(ui, root, "题字铜线", 118, 654, 460, 2, BattlePalette.Copper);
-            UiSkin.SealBadge(ui, root, "题签", "令", 116, 198, 70, 88, BattlePalette.Danger, 45);
-            AppTheme.Title(ui, root, "军师请下令", 114, 294, 690, 134, 92);
-            AppTheme.Label(ui, root, "三国名将 · 布阵守城", 118, 434, 670, 52, 36, BattlePalette.Danger);
-            AppTheme.Label(ui, root, "军师一声令，名将守山河。\n遣十位演义名将排兵布阵、审时升阶，守住五处关山。",
-                118, 500, 676, 130, 28, BattlePalette.Ink, TextAnchor.UpperLeft);
+            InkWash.Cover(ui, root);
+            InkWash.Fade(ui, root, "山脚墨韵", 840, 1920, 305, false, true);
+            Transform left = StageShift.Create(ui, root, "题字", true).transform;
+            Transform right = StageShift.Create(ui, root, "雄关", false).transform;
+            UiSkin.SealBadge(ui, left, "题签", "令", 92, 144, 82, 98, BattlePalette.Danger, 48);
+            AppTheme.Label(ui, left, "三国名将 · 布阵守城", 194, 164, 600, 52, 32, InkWash.Gold);
+            Text title = AppTheme.Title(ui, left, "军师请下令", 92, 240, 780, 164, 116, InkWash.Silk);
+            title.gameObject.AddComponent<Shadow>().effectColor = DeepInk;
+            AppTheme.Box(ui, left, "题字铜线", 100, 418, 580, 2, BattlePalette.Copper);
+            AppTheme.Label(ui, left, "军师一声令，名将守山河。\n遣十位名将布阵，借山势阻敌，守住五处关山。",
+                102, 450, 736, 128, 30, InkWash.Silk, TextAnchor.UpperLeft);
+            DrawAttributePill(left, "五处关山", 102, 584, 138, 44, InkWash.Glass, InkWash.Jade);
+            string heroBadge = database.Heroes.Count == 44 ? "四十四名将" : database.Heroes.Count == 25 ? "廿五名将" : database.Heroes.Count + "名将";
+            float heroBadgeW = heroBadge.Length >= 5 ? 160f : 138f;
+            DrawAttributePill(left, heroBadge, 256, 584, heroBadgeW, 44, InkWash.Glass, InkWash.Jade);
+            DrawAttributePill(left, "离线单机", 256 + heroBadgeW + 16, 584, 138, 44, InkWash.Glass, InkWash.Jade);
+            UiButton start = Primary(left, "开始推演  ›", 102, 686, 466, 106, game.ShowLevels, 40);
+            UiFactory.ExpandHitArea(start.Background, 12);
+            AppTheme.Label(ui, left, "每局最多十将 · 同关敌将不可选 · 纪录本机保存", 102, 820, 670, 46, 22, InkWash.Gold);
 
-            // 精炼特性胶囊：提升首屏完成度与信息层次。
-            DrawAttributePill(root, "五处关山", 118, 600, 134, 36, BattlePalette.Mist, BattlePalette.Jade);
-            DrawAttributePill(root, "廿五名将", 264, 600, 134, 36, BattlePalette.Mist, BattlePalette.Jade);
-            DrawAttributePill(root, "纯离线单机", 410, 600, 152, 36, BattlePalette.Mist, BattlePalette.Muted);
-
-            UiButton startBtn = AppTheme.Button(ui, root, "开始推演  ›", 118, 690, 440, 104, game.ShowLevels, BattlePalette.Danger, 38);
-            UiFactory.ExpandHitArea(startBtn.Background, 12);
-            AppTheme.Label(ui, root, "每局最多十将 · 同关敌将不可选 · 纪录本机保存", 120, 822, 670, 42, 22, BattlePalette.Muted);
-
-            // 右侧前景三名将错落站位，坐落在青绿雄关山道下方，与远景城楼形成电影级三层构图。
             string[] ids = { "guan_yu", "zhao_yun", "zhuge_liang" };
-            float[] xs = { 916f, 1172f, 1430f };
-            float[] ys = { 548f, 476f, 558f };
             for (int i = 0; i < ids.Length; i++)
             {
                 HeroDefinition hero = database.FindHero(ids[i]);
                 if (hero == null) continue;
-                float x = xs[i];
-                float y = ys[i];
-                ui.Circle(root, "主菜单接地阴影_" + hero.Id, x + 84, y + 340, 216, 30,
-                    new Color(.05f, .12f, .09f, .14f));
-                ui.Picture(root, hero.SpriteId, x, y, 384, 384);
+                float x = 670 + i * 315;
+                float y = i == 1 ? 480 : 558;
+                ui.Circle(right, "主菜单接地阴影_" + hero.Id, x + 90, y + 420, 284, 42, new Color(.05f, .12f, .09f, .26f));
+                ui.Picture(right, hero.SpriteId, x, y, 470, 470);
             }
-
-            // 右上角常驻极简音量图标按钮，保留节点名 "声音设置" 供流程与集成检查定位。
-            UiButton audioBtn = AppTheme.Button(ui, root, "", 1796, 40, 76, 76, game.ShowAudioSettings, new Color(.98f, .965f, .925f, .92f), 24);
-            audioBtn.Rect.name = "声音设置";
-            UiFactory.ExpandHitArea(audioBtn.Background, 14);
-            UiSkin.Icon(ui, audioBtn.Rect, UiSkin.IconAudioPath, 20, 20, 36, BattlePalette.Ink, "音量图标");
+            UiButton audio = ui.Button(right, "", 1780, 38, 84, 84, game.ShowAudioSettings, Color.clear);
+            audio.Rect.name = "声音设置";
+            BattleTypography.Flat(audio.Background);
+            UiFactory.ExpandHitArea(audio.Background, 14);
+            ui.Circle(audio.Rect, "声音底", 2, 2, 80, 80, InkWash.Glass);
+            UiSkin.Icon(ui, audio.Rect, UiSkin.IconAudioPath, 22, 22, 40, InkWash.Silk, "音量图标");
         }
 
         public void Levels(RectTransform root)
         {
-            Header(root, "选择战役", "左右滑动浏览五处关山；点击卡片查看敌情并备战。", game.ShowMainMenu);
+            Header(root, "山河舆图 · 选择战役", "点选关隘查看战况，五处关山均可挑战", game.ShowMainMenu, true);
             IList<LevelDefinition> levels = game.CampaignLevels;
-            int count = levels.Count;
-
-            // 横向 ScrollRect + RectMask2D：单卡宽 500px，手机横屏一屏清晰露出 ~3.4 张卡片。
-            RectTransform viewport = ui.Rect(root, "战役滑动视口", 44, 184, 1832, 764);
-            Image vpHit = viewport.gameObject.AddComponent<Image>();
-            vpHit.color = new Color(1, 1, 1, 0);
-            vpHit.raycastTarget = true;
-            viewport.gameObject.AddComponent<RectMask2D>();
-            ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = viewport;
-            scroll.horizontal = true;
-            scroll.vertical = false;
-            scroll.movementType = ScrollRect.MovementType.Elastic;
-            scroll.elasticity = .12f;
-            scroll.scrollSensitivity = 48f;
-
-            const float cardW = 500f;
-            const float cardH = 736f;
-            const float gap = 28f;
-            float contentW = Mathf.Max(1832f, count * cardW + Mathf.Max(0, count - 1) * gap + 24f);
-            RectTransform content = ui.Rect(viewport, "战役卡片容器", 0, 0, contentW, 764);
-            scroll.content = content;
-
-            for (int i = 0; i < count; i++)
+            if (levels.Count == 0) return;
+            Image[] seals = new Image[levels.Count];
+            Image[] captions = new Image[levels.Count];
+            int selectedIndex = 0;
+            Vector2 previous = Vector2.zero;
+            RectTransform panel = ui.Rect(root, "战役预览", 1194, 155, 680, 864);
+            AppTheme.Box(ui, panel, "军报底", 0, 0, 680, 864, DeepInk);
+            Image map = AppTheme.Box(ui, panel, "战役地形", 0, 0, 680, 383, Color.white);
+            InkWash.Fade(ui, panel, "地形墨韵", 148, 680, 236, false, false);
+            Text number = AppTheme.Label(ui, panel, "", 32, 258, 600, 38, 23, InkWash.Gold);
+            Text name = AppTheme.Title(ui, panel, "", 30, 292, 600, 82, 50, InkWash.Silk);
+            Text sub = AppTheme.Label(ui, panel, "", 32, 404, 616, 48, 28, InkWash.Silk);
+            Text bosses = AppTheme.Label(ui, panel, "", 32, 464, 616, 48, 25, InkWash.Alert);
+            AppTheme.Box(ui, panel, "军报分隔", 32, 538, 616, 1, BattlePalette.Copper);
+            string[] headings = { "竞速最快", "城防最佳", "进攻规模", "布阵地形" };
+            Text[] values = new Text[4];
+            for (int i = 0; i < 4; i++)
             {
-                LevelDefinition level = levels[i];
-                float x = 12f + i * (cardW + gap);
-                UiButton card = AppTheme.Button(ui, content, "", x, 14f, cardW, cardH, () => game.ShowIntel(level), BattlePalette.Card);
-                card.Rect.name = "战役卡_" + level.Id;
-                UiSkin.DoubleFrame(ui, card.Rect, BattlePalette.Copper, BattlePalette.CopperInner, true, 5);
-
-                // 放大地图缩略图占比（490x286），直观展示路线与地貌。
-                ui.Picture(card.Rect, level.MapResource, 5, 5, cardW - 10, 286);
-                AppTheme.Box(ui, card.Rect, "地图底线", 5, 292, cardW - 10, 1, BattlePalette.CopperInner);
-
-                bool cleared = game.Progress.IsCleared(level.Id);
-                if (cleared)
-                {
-                    // 已通关改为地图右上角朱砂印章，避免底部实心色条与按钮混淆。
-                    Image seal = UiSkin.SealBadge(ui, card.Rect, "已通关印章", "已通", cardW - 108, 16, 90, 56, BattlePalette.Danger, 24);
-                    seal.rectTransform.pivot = new Vector2(.5f, .5f);
-                    seal.rectTransform.anchoredPosition = new Vector2(cardW - 63, -44);
-                    seal.rectTransform.localRotation = Quaternion.Euler(0, 0, 10f);
-                }
-
-                string number = "第" + (i + 1) + "局" + (level.Id == "huangjin" ? " · 推荐首战" : "");
-                AppTheme.Label(ui, card.Rect, number, 28, 306, cardW - 56, 38, 25, BattlePalette.Danger);
-                AppTheme.Title(ui, card.Rect, level.Name, 26, 348, cardW - 52, 70, 44, BattlePalette.Ink);
-                AppTheme.Label(ui, card.Rect, level.Subtitle, 28, 420, cardW - 56, 66, 26, BattlePalette.Ink);
-                AppTheme.Label(ui, card.Rect,
-                    "敌将：" + BossNames(level) + "\n" + level.Waves.Count + "波敌军 · " +
-                    (DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + "处玉石阵台"),
-                    28, 494, cardW - 56, 74, 24, BattlePalette.Muted);
-
-                // 仅保留核心 2 行战绩：竞速最快 + 城防最佳，移除冗余空行。
-                RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
-                Text fastest = AppTheme.Label(ui, card.Rect,
-                    "竞速最快  " + (race == null ? "—" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0)),
-                    28, 580, cardW - 56, 36, 24, BattlePalette.Ink);
-                fastest.gameObject.name = "关卡最快";
-
-                string bestCastle = cleared
-                    ? "城防最佳  " + game.Progress.GetBestCastle(level.Id) + " / " + level.CastleMaxHealth
-                    : "城防最佳  尚未通关";
-                Text castleBest = AppTheme.Label(ui, card.Rect, bestCastle, 28, 620, cardW - 56, 36, 24,
-                    cleared ? BattlePalette.Jade : BattlePalette.Muted);
-                castleBest.gameObject.name = "关卡城防最佳";
-
-                // 底部统一为清晰交互提示条。
-                AppTheme.Box(ui, card.Rect, "进入指引条", 24, 672, cardW - 48, 44, cleared ? BattlePalette.Mist : BattlePalette.Jade);
-                AppTheme.Label(ui, card.Rect, cleared ? "再战推演  ›" : "查看敌情  ›",
-                    26, 672, cardW - 52, 44, 23, cleared ? BattlePalette.Jade : BattlePalette.Silk, TextAnchor.MiddleCenter);
+                float x = 32 + i % 2 * 318, y = 554 + i / 2 * 88;
+                AppTheme.Label(ui, panel, headings[i], x, y, 290, 34, 21, InkWash.Gold);
+                values[i] = AppTheme.Label(ui, panel, "", x, y + 33, 290, 46, 29, InkWash.Silk);
             }
+            values[0].name = "关卡最快";
+            values[1].name = "关卡城防最佳";
+            UiButton go = Primary(panel, "查看敌情  ›", 30, 746, 620, 90,
+                () => game.ShowIntel(levels[selectedIndex]), 34);
+            go.Rect.name = "战役查看敌情";
+            UiSkin.DrawRectBorder(ui, panel, "军报铜边", 0, 0, 680, 864, 2, BattlePalette.Copper);
+            System.Action<int> preview = index =>
+            {
+                selectedIndex = index;
+                LevelDefinition level = levels[index];
+                previewLevel = level.Id;
+                for (int i = 0; i < levels.Count; i++)
+                {
+                    captions[i].color = i == index ? BattlePalette.Danger : InkWash.Ink;
+                    seals[i].color = i == index ? InkWash.Gold : BattlePalette.Copper;
+                }
+                Reveal(map, ui.LoadSprite(level.MapResource));
+                number.text = "第 " + (index + 1) + " 关" + (level.Id == "huangjin" ? "  ·  推荐首战" : "");
+                name.text = level.Name;
+                sub.text = level.Subtitle;
+                bosses.text = "敌将   " + BossNames(level);
+                bool cleared = game.Progress.IsCleared(level.Id);
+                RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
+                values[0].text = race == null ? "—" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0);
+                values[1].text = cleared ? game.Progress.GetBestCastle(level.Id) + " / " + level.CastleMaxHealth : "尚未通关";
+                values[2].text = level.Waves.Count + " 波敌军";
+                values[3].text = DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + " 处玉石阵台";
+                go.Label.text = cleared ? "再战推演  ›" : "查看敌情  ›";
+            };
 
-            AppTheme.Label(ui, root, "竞速资格：守关成功且全部敌将击退；本机离线保存纪录。",
-                60, 972, 1800, 44, 24, BattlePalette.Muted, TextAnchor.MiddleCenter);
+            RectTransform roads = ui.Rect(root, "行军路线", 0, 0, 1160, 1080);
+            float[] heights = { 668, 464, 308, 654, 354 };
+            for (int i = 0; i < levels.Count; i++)
+            {
+                int index = i;
+                LevelDefinition level = levels[i];
+                if (level.Id == previewLevel) selectedIndex = i;
+                Vector2 pos = new Vector2(144 + i * 909f / Mathf.Max(1, levels.Count - 1), heights[i % heights.Length]);
+                if (i > 0)
+                {
+                    bool passed = game.Progress.IsCleared(levels[i - 1].Id);
+                    Vector2 dir = (pos - previous).normalized;
+                    float length = Vector2.Distance(previous, pos) - 76;
+                    for (float d = 76; d < length; d += 36)
+                        ui.Line(roads, previous + dir * d, previous + dir * Mathf.Min(length, d + 21),
+                            passed ? BattlePalette.Danger : BattlePalette.Copper, 8);
+                }
+                previous = pos;
+                UiButton node = ui.Button(root, "", pos.x - 96, pos.y - 76, 192, 218, () => preview(index), Color.clear);
+                node.Rect.name = "战役卡_" + level.Id;
+                BattleTypography.Flat(node.Background);
+                seals[i] = ui.Circle(node.Rect, "关隘金边", 20, 0, 152, 152, InkWash.Gold);
+                seals[i].gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2, -6);
+                Image mask = ui.Circle(node.Rect, "关隘圆窗", 26, 6, 140, 140, Color.white);
+                mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+                ui.Picture(mask.transform, level.MapResource, -55, 0, 250, 140);
+                captions[i] = AppTheme.Box(ui, node.Rect, "关隘名签", 4, 158, 184, 58, InkWash.Ink);
+                AppTheme.Title(ui, node.Rect, level.Name, 4, 158, 184, 58, 28, InkWash.Silk, TextAnchor.MiddleCenter);
+                if (game.Progress.IsCleared(level.Id))
+                    UiSkin.SealBadge(ui, node.Rect, "已通关印章", "已通", 120, -10, 76, 48, BattlePalette.Danger, 22);
+            }
+            preview(selectedIndex);
+            AppTheme.Label(ui, root, "守住城寨并击退全部敌将，即可留下本机关卡竞速纪录。", 64, 948, 1080, 58, 24, InkWash.Ink);
         }
 
         public void Intel(RectTransform root, LevelDefinition level)
         {
+            previewLevel = level.Id;
             Header(root, level.Name + " · 敌将情报", level.Subtitle, game.ShowLevels);
-            Image map = AppTheme.Box(ui, root, "地形预览", 40, 184, 1070, 696, BattlePalette.Card);
-            UiSkin.DoubleFrame(ui, map.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 5);
-            ui.Picture(map.transform, level.MapResource, 8, 8, 1054, 593);
-            BuildTacticalMapOverlay(map.transform, level, 8f, 8f, 1054f, 593f);
-
-            AppTheme.Label(ui, map.transform,
-                level.Theme + "  ·  " + level.Routes.Count + "条敌军路线  ·  " +
-                (DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + "处玉石阵台"),
-                25, 616, 1020, 60, 27, BattlePalette.Jade, TextAnchor.MiddleCenter);
-
+            Image map = ui.Picture(root, level.MapResource, 44, 164, 1088, 612);
+            map.name = "地形预览";
+            BuildTacticalMapOverlay(map.transform, level, 0, 0, 1088, 612);
+            UiSkin.DrawRectBorder(ui, map.rectTransform, "地图边", 0, 0, 1088, 612, 2, BattlePalette.Copper);
+            AppTheme.Label(ui, root, level.Theme + "   ·   " + level.Routes.Count + " 条敌军路线   ·   " +
+                (DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + " 处玉石阵台"),
+                48, 796, 1080, 56, 28, InkWash.Gold);
+            string tactic = level.Stratagem != null && level.Stratagem.Enabled
+                ? "军令 · " + level.Stratagem.Name + "    " + level.Stratagem.Description
+                : level.Story;
+            AppTheme.Label(ui, root, tactic, 48, 866, 1076, 86, 25, InkWash.Silk);
             RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
-            AppTheme.Label(ui, root,
-                "竞速最快 " + (race == null ? "— · 全部敌将击退后建立" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0)) +
-                "\n" + level.Story, 50, 896, 1050, 140, 25, BattlePalette.Ink);
+            AppTheme.Label(ui, root, "竞速最快   " + (race == null ? "—  守城成功并击退全部敌将后建立" :
+                BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0)), 48, 976, 1076, 52, 23, InkWash.Jade);
 
-            AppTheme.Title(ui, root, "本关敌将", 1134, 184, 720, 56, 36, BattlePalette.Danger);
-            int bossCount = Mathf.Max(1, level.BossHeroIds.Count);
-            float availableBossH = 492f;
-            float rowHeight = Mathf.Min(196f, availableBossH / bossCount);
+            int count = Mathf.Max(1, level.BossHeroIds.Count);
+            float row = 612f / count;
             for (int i = 0; i < level.BossHeroIds.Count; i++)
             {
                 string id = level.BossHeroIds[i];
                 HeroDefinition hero = database.FindHero(id);
                 EnemyDefinition enemy = database.Enemies.Find(e => e.IsBoss && e.CharacterId == id);
-                float y = 250 + i * rowHeight;
-                float cardH = rowHeight - 14f;
-                Image bossCard = AppTheme.Box(ui, root, "敌将情报", 1134, y, 720, cardH, BattlePalette.Card);
-                UiSkin.DoubleFrame(ui, bossCard.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 4);
-                float portraitSize = Mathf.Min(128f, cardH - 24f);
-                UiSkin.PortraitBox(ui, bossCard.transform, UiFactory.PortraitPath(id), 14, (cardH - portraitSize) * .5f, portraitSize, portraitSize);
-                float tx = 28 + portraitSize;
-                AppTheme.Title(ui, bossCard.transform, hero == null ? id : hero.Name, tx, 12, 220, 44, 32, BattlePalette.Ink);
-
-                // 醒目属性胶囊：基础生命 + 抵城损失。
+                float h = row - (count > 1 ? 12 : 0);
+                Image card = AppTheme.Box(ui, root, "敌将情报", 1160, 164 + i * row, 716, h, InkWash.Ink);
+                UiSkin.DrawRectBorder(ui, card.rectTransform, "军报边", 0, 0, 716, h, 1, BattlePalette.Copper);
+                float size = Mathf.Min(244, h - 32);
+                if (count == 1)
+                {
+                    AppTheme.Title(ui, card.transform, "本关敌将", 32, 44, 600, 72, 36, InkWash.Gold);
+                    AppTheme.Box(ui, card.transform, "敌将分隔", 32, 136, 652, 1, BattlePalette.Copper);
+                    AppTheme.Label(ui, card.transform, "守城要诀    " + level.Story, 32, 456, 652, 118, 22, InkWash.Jade);
+                }
+                float x = 36 + size, y = (h - 168) / 2;
+                ui.Picture(card.transform, UiFactory.PortraitPath(id), 16, (h - size) / 2, size, size);
+                AppTheme.Title(ui, card.transform, hero == null ? id : hero.Name, x, y, 156, 56, 36, InkWash.Silk);
                 if (enemy != null)
                 {
-                    DrawAttributePill(bossCard.transform, "生命 " + Mathf.RoundToInt(enemy.MaxHealth),
-                        tx + 190, 14, 166, 36, BattlePalette.Mist, BattlePalette.Ink);
-                    DrawAttributePill(bossCard.transform, "抵城 -" + enemy.CastleDamage + "防",
-                        tx + 366, 14, 152, 36, new Color(BattlePalette.Danger.r, BattlePalette.Danger.g, BattlePalette.Danger.b, .14f), BattlePalette.Danger);
+                    DrawAttributePill(card.transform, FormatBossActualHealth(level, enemy), x + 144, y + 9, 255, 40, DeepInk, InkWash.Gold);
+                    DrawAttributePill(card.transform, "抵城 -" + enemy.CastleDamage + "防", x, y + 64, 132, 38,
+                        new Color(.45f,.16f,.1f,.62f), InkWash.Silk);
+                    AppTheme.Label(ui, card.transform, BossSkill(enemy.Skill), x, y + 112, 700 - x, 76, 21, InkWash.Silk, TextAnchor.UpperLeft);
                 }
-
-                string skillDesc = enemy == null ? "守关强敌" : BossSkill(enemy.Skill);
-                AppTheme.Label(ui, bossCard.transform, skillDesc, tx, 60, 720 - tx - 14, Mathf.Max(52, cardH - 68), 21, BattlePalette.Muted, TextAnchor.UpperLeft);
             }
-
-            // 独立「本关军备」小卡片：整理初始军饷、秒收入与胜负说明，填补右侧中下部留白。
-            Image supplyCard = AppTheme.Box(ui, root, "本关军备卡", 1134, 756, 720, 190, BattlePalette.Card);
-            UiSkin.DoubleFrame(ui, supplyCard.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 4);
-            AppTheme.Title(ui, supplyCard.transform, "本关军备", 22, 12, 220, 40, 26, BattlePalette.Jade);
-            UiSkin.Icon(ui, supplyCard.transform, UiSkin.IconGoldPath, 24, 62, 30, BattlePalette.Copper, "军备军饷图");
-            AppTheme.Label(ui, supplyCard.transform, "初始军饷 " + level.InitialGold + "  ·  每进军秒 +" + level.IncomePerSecond,
-                62, 58, 410, 38, 24, BattlePalette.Ink);
-            UiSkin.Icon(ui, supplyCard.transform, UiSkin.IconCastlePath, 480, 62, 30, BattlePalette.Jade, "军备城防图");
-            AppTheme.Label(ui, supplyCard.transform, "城防上限 " + level.CastleMaxHealth, 518, 58, 184, 38, 24, BattlePalette.Ink);
-            AppTheme.Label(ui, supplyCard.transform,
-                "本关敌将不可加入己方 · 守完全部波次且城防仍存即通关；击退全部敌将计入竞速。",
-                22, 110, 676, 68, 21, BattlePalette.Muted, TextAnchor.UpperLeft);
-
-            UiButton goRoster = AppTheme.Button(ui, root, "前往选将  ›", 1320, 968, 534, 78, () => game.ShowRoster(level));
-            UiFactory.ExpandHitArea(goRoster.Background, 10);
+            Image supply = AppTheme.Box(ui, root, "本关军备卡", 1160, 798, 716, 126, InkWash.Ink);
+            UiSkin.Icon(ui, supply.transform, UiSkin.IconGoldPath, 22, 22, 32, InkWash.Gold, "军备军饷图");
+            AppTheme.Label(ui, supply.transform, "初始军饷 " + level.InitialGold + "  ·  每进军秒 +" + level.IncomePerSecond,
+                64, 14, 406, 48, 24, InkWash.Gold);
+            UiSkin.Icon(ui, supply.transform, UiSkin.IconCastlePath, 464, 22, 32, InkWash.Jade, "军备城防图");
+            AppTheme.Label(ui, supply.transform, "城防上限 " + level.CastleMaxHealth, 506, 14, 200, 48, 24, InkWash.Silk);
+            AppTheme.Label(ui, supply.transform, "本关敌将不可入阵，守完 " + level.Waves.Count + " 波且城防仍存即通关。", 24, 68, 668, 40, 22, InkWash.Silk);
+            UiButton go = Primary(root, "前往选将  ›", 1160, 950, 716, 90, () => game.ShowRoster(level), 34);
+            UiFactory.ExpandHitArea(go.Background, 10);
         }
 
         private void DrawAttributePill(Transform parent, string text, float x, float y, float w, float h, Color bg, Color fg)
@@ -299,7 +327,7 @@ namespace YanyiSandpan.Presentation
 
         public void Roster(RectTransform root, LevelDefinition level, IList<string> previousRoster = null)
         {
-            Header(root, "战前选将", "点卡片看详情，点右侧圆钮上阵/移出；每局最多10人，同关敌将不可选。", () => game.ShowIntel(level));
+            Header(root, "战前选将", "点将牌看详情，点右上角圆钮编入或移出阵容   ·   每局最多十将", () => game.ShowIntel(level));
             List<string> selected = new List<string>();
             bool autoFilledFirstPlay = false;
             if (previousRoster != null)
@@ -317,7 +345,9 @@ namespace YanyiSandpan.Presentation
             Dictionary<string, UiButton> cards = new Dictionary<string, UiButton>();
             Dictionary<string, Text> states = new Dictionary<string, Text>();
             Dictionary<string, Text> names = new Dictionary<string, Text>();
-            Dictionary<string, Text> roles = new Dictionary<string, Text>();
+            Dictionary<string, Image> frames = new Dictionary<string, Image>();
+            Sprite enrolledTile = ui.LoadSprite(UiSkin.HeroTileActivePath);
+            Sprite plainTile = ui.LoadSprite(UiSkin.HeroTileBgPath);
             Dictionary<string, UiButton> choices = new Dictionary<string, UiButton>();
             Dictionary<string, Image> choiceCircles = new Dictionary<string, Image>();
             Dictionary<string, Image> portraits = new Dictionary<string, Image>();
@@ -330,32 +360,35 @@ namespace YanyiSandpan.Presentation
 
             string activeFilter = "all";
 
-            // 右侧出阵概览与详情面板。
-            Image overviewPanel = AppTheme.Box(ui, root, "出阵概览纸面", 1446, 178, 424, 756, BattlePalette.Card);
-            UiSkin.DoubleFrame(ui, overviewPanel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, true, 5);
-            Text count = AppTheme.Label(ui, root, "", 1468, 190, 380, 62, 38, BattlePalette.Jade);
-            Text hint = AppTheme.Label(ui, root,
-                autoFilledFirstPlay ? "已默认带入黄巾推荐阵容，可直接开战或自由调整。" : "点击名将查看详情，点击右侧圆钮编入阵容。",
-                1468, 258, 380, 88, 23, BattlePalette.Muted);
+            Image overviewPanel = AppTheme.Box(ui, root, "出阵概览纸面", 1350, 146, 526, 780, BattlePalette.Silk);
+            AppTheme.Box(ui, overviewPanel.transform, "出阵概览墨顶", 0, 0, 526, 220, InkWash.Ink);
+            UiSkin.DrawRectBorder(ui, overviewPanel.rectTransform, "将传边", 0, 0, 526, 780, 2, BattlePalette.Copper);
+            Image inspectedPortrait = AppTheme.Box(ui, root, "当前武将", 1366, 164, 180, 180, Color.white);
+            inspectedPortrait.preserveAspect = true;
+            Text heroName = AppTheme.Title(ui, root, "", 1570, 164, 292, 72, 42, InkWash.Silk);
+            Text identity = AppTheme.Label(ui, root, "", 1572, 230, 296, 44, 23, InkWash.Gold);
 
-            // 底部阵营羁绊徽章预览（对齐战斗页阵营徽章风格，如「魏 0/2」）。
-            RectTransform synergyBar = ui.Rect(root, "名单军势徽章栏", 620, 982, 796, 68);
+            // 队列独立于筛选结果，点头像可以跨阵营回看已选名将。
+            AppTheme.Box(ui, root, "出阵队列", 48, 846, 1274, 194, DeepInk);
+            Text count = AppTheme.Label(ui, root, "", 60, 850, 240, 52, 30, InkWash.Gold);
+            Text hint = AppTheme.Label(ui, root, autoFilledFirstPlay ? "已带入黄巾推荐阵容，可直接出阵。" : "已选武将将按下方顺序出阵。",
+                312, 852, 980, 48, 23, InkWash.Silk);
+            Image[] lineup = new Image[10];
+            Text[] lineupNames = new Text[10];
+            RectTransform synergyBar = ui.Rect(root, "名单军势徽章栏", 60, 770, 1260, 64);
             string[] factionKeys = { "wei", "shu", "wu", "qun" };
             for (int f = 0; f < factionKeys.Length; f++)
             {
                 string fk = factionKeys[f];
-                Image pill = AppTheme.Box(ui, synergyBar, "军势预览_" + fk, f * 184, 8, 172, 52, BattlePalette.Mist);
-                UiSkin.DrawRectBorder(ui, pill.rectTransform, "军势边", 0, 0, 172, 52, 1.5f, BattlePalette.CopperInner);
-                Text lbl = AppTheme.Label(ui, pill.transform, "", 6, 0, 160, 52, 22, BattlePalette.Ink, TextAnchor.MiddleCenter);
+                Image pill = AppTheme.Box(ui, synergyBar, "军势预览_" + fk, f * 162, 6, 144, 48, InkWash.Ink);
                 synergyPills[fk] = pill;
-                synergyTexts[fk] = lbl;
+                synergyTexts[fk] = AppTheme.Label(ui, pill.transform, "", 4, 0, 136, 48, 22, InkWash.Silk, TextAnchor.MiddleCenter);
             }
-            Text armyPreview = AppTheme.Label(ui, root, "", 620, 1046, 796, 26, 16, BattlePalette.Muted);
+            Text armyPreview = AppTheme.Label(ui, root, "", 722, 772, 600, 58, 19, InkWash.Jade);
             armyPreview.gameObject.name = "名单军势预览";
 
-            Image detailBox = AppTheme.Box(ui, root, "选将详情底", 1462, 434, 392, 462, BattlePalette.Silk);
-            UiSkin.DrawRectBorder(ui, detailBox.rectTransform, "选将详情框", 0, 0, 392, 462, 1.5f, BattlePalette.CopperInner);
-            RectTransform detailViewport = ui.Rect(root, "选将详情视口", 1466, 438, 384, 454);
+            AppTheme.Box(ui, root, "选将详情底", 1356, 372, 514, 548, BattlePalette.Silk);
+            RectTransform detailViewport = ui.Rect(root, "选将详情视口", 1360, 376, 506, 494);
             Image detailHitSurface = detailViewport.gameObject.AddComponent<Image>();
             detailHitSurface.color = new Color(1, 1, 1, 0);
             detailHitSurface.raycastTarget = true;
@@ -366,18 +399,20 @@ namespace YanyiSandpan.Presentation
             detailScroll.vertical = true;
             detailScroll.movementType = ScrollRect.MovementType.Clamped;
             detailScroll.scrollSensitivity = 36;
-            RectTransform detailContent = ui.Rect(detailViewport, "选将详情内容", 0, 0, 384, 640);
+            RectTransform detailContent = ui.Rect(detailViewport, "选将详情内容", 0, 0, 506, 840);
             detailScroll.content = detailContent;
-            Text detail = RosterText(detailContent, "选将详情", "", 6, 32, 19, BattlePalette.Ink);
-            Text feature = RosterText(detailContent, "选将特点", "", 40, 54, 17, BattlePalette.Ink);
-            Text metrics = RosterText(detailContent, "选将数值", "", 96, 100, 16, BattlePalette.Ink);
-            Text damageNote = RosterText(detailContent, "选将数值口径", "", 198, 42, 14, BattlePalette.Muted);
-            Text strength = RosterText(detailContent, "选将优点", "", 246, 50, 16, BattlePalette.Jade);
-            Text limitation = RosterText(detailContent, "选将局限", "", 300, 50, 16, BattlePalette.Danger);
-            Text useCase = RosterText(detailContent, "选将适合", "", 354, 50, 16, BattlePalette.Ink);
-            Text timing = RosterText(detailContent, "选将出手节奏", "", 414, 86, 16, BattlePalette.Ink);
-            Text growth = RosterText(detailContent, "选将成长说明", "", 506, 120, 16, BattlePalette.Muted);
-            AppTheme.Label(ui, root, "上滑查看出手节奏与三阶成长", 1462, 902, 392, 26, 15, BattlePalette.Muted, TextAnchor.MiddleCenter);
+            Text detail = RosterText(detailContent, "选将详情", 24, BattlePalette.Ink);
+            Text feature = RosterText(detailContent, "选将特点", 22, BattlePalette.Ink);
+            Text metrics = RosterText(detailContent, "选将数值", 21, BattlePalette.Ink);
+            Text damageNote = RosterText(detailContent, "选将数值口径", 17, BattlePalette.Muted);
+            Text strength = RosterText(detailContent, "选将优点", 21, BattlePalette.Jade);
+            Text limitation = RosterText(detailContent, "选将局限", 21, BattlePalette.Danger);
+            Text useCase = RosterText(detailContent, "选将适合", 21, BattlePalette.Ink);
+            Text timing = RosterText(detailContent, "选将出手节奏", 21, BattlePalette.Ink);
+            Text growth = RosterText(detailContent, "选将成长说明", 21, BattlePalette.Muted);
+            AppTheme.Label(ui, root, "上滑查看出手节奏与三阶成长", 1360, 874, 506, 42, 20, BattlePalette.Muted, TextAnchor.MiddleCenter);
+
+            Text[] paragraphs = { detail, feature, metrics, damageNote, strength, limitation, useCase, timing, growth };
 
             // 默认选中首位可用武将，消除进入页面时右侧详情区空白。
             HeroDefinition inspected = null;
@@ -394,25 +429,26 @@ namespace YanyiSandpan.Presentation
             {
                 foreach (KeyValuePair<string, Outline> focus in focuses)
                 {
-                    bool isSelectedHero = selected.Contains(focus.Key);
                     bool isInspected = inspected != null && focus.Key == inspected.Id;
-                    focus.Value.enabled = isSelectedHero || isInspected;
-                    focus.Value.effectColor = isInspected ? UiFactory.Gold : BattlePalette.Jade;
-                    focus.Value.effectDistance = isInspected ? new Vector2(4f, -4f) : new Vector2(3f, -3f);
+                    focus.Value.enabled = isInspected;
+                    focus.Value.effectColor = InkWash.Gold;
+                    focus.Value.effectDistance = new Vector2(3f, -3f);
                 }
                 foreach (KeyValuePair<int, UiButton> tier in tiers)
                 {
                     bool active = tier.Key == inspectedLevel;
-                    tier.Value.Background.color = active ? BattlePalette.Jade : BattlePalette.Mist;
-                    tier.Value.Label.color = active ? BattlePalette.Silk : BattlePalette.Ink;
+                    tier.Value.Background.color = active ? InkWash.Gold : DeepInk;
+                    tier.Value.Label.color = active ? DeepInk : InkWash.Silk;
                 }
                 if (inspected == null) return;
-                detail.color = BattlePalette.Ink;
-                detail.text = inspected.Name + " · " + FactionTitle(inspected.Faction) + " · " + inspected.Role + " · " + inspectedLevel + "阶";
+                Reveal(inspectedPortrait, ui.LoadSprite(UiFactory.PortraitPath(inspected.Id)));
+                heroName.text = inspected.Name;
+                identity.text = FactionTitle(inspected.Faction) + "  ·  " + inspected.Role;
+                detail.text = inspected.Name + "  ·  " + inspectedLevel + "阶" + (level.BossHeroIds.Contains(inspected.Id) ? "  ·  本关敌将" : selected.Contains(inspected.Id) ? "  ·  已入阵" : "  ·  待选");
                 feature.text = "特点  " + (inspected.SelectionFeature ?? inspected.Description);
                 string timingText = inspected.Skill == "ambush" ? "入区触发/每敌1次" :
                     inspected.SkillCooldown.ToString("0.##", CultureInfo.InvariantCulture) + "秒特色冷却";
-                metrics.text = "招募 " + inspected.Cost + " · 射界 " + Mathf.RoundToInt(BattleSession.GetMaximumRange(inspected, inspectedLevel)) +
+                metrics.text = (level.FreePrepDeployment ? "备战免费 · 战时招募 " : "招募 ") + inspected.Cost + " · 射界 " + Mathf.RoundToInt(BattleSession.GetMaximumRange(inspected, inspectedLevel)) +
                     "\n普攻单击 " + FormatPreviewDamage(BattleSession.GetBasicDamagePreview(inspected, inspectedLevel)) +
                     " · 间隔 " + inspected.BasicAttackInterval.ToString("0.###", CultureInfo.InvariantCulture) + "秒" +
                     "\n特色伤害基准 " + FormatPreviewDamage(BattleSession.GetPrimarySkillDamagePreview(inspected, inspectedLevel)) +
@@ -423,20 +459,48 @@ namespace YanyiSandpan.Presentation
                 useCase.text = "适合  " + (inspected.SelectionUseCase ?? "");
                 timing.text = "出手节奏  " + BattleSession.GetAttackTimingDescription(inspected, inspectedLevel);
                 growth.text = inspectedLevel + "阶成长  " + BattleSession.GetGrowthDescription(inspected, inspectedLevel);
+                float y = 10;
+                foreach (Text paragraph in paragraphs)
+                {
+                    float height = Mathf.Ceil(paragraph.preferredHeight) + 4;
+                    UiFactory.Move(paragraph.rectTransform, 14, y);
+                    paragraph.rectTransform.sizeDelta = new Vector2(478, height);
+                    y += height + 18;
+                }
+                detailContent.sizeDelta = new Vector2(506, Mathf.Max(y, detailViewport.rect.height));
             };
 
             for (int tier = 1; tier <= 3; tier++)
             {
                 int capturedTier = tier;
-                UiButton preview = AppTheme.Button(ui, root, tier + "阶", 1468 + (tier - 1) * 130, 356, 118, 66,
+                UiButton preview = AppTheme.Button(ui, root, tier + "阶", 1570 + (tier - 1) * 96, 284, 86, 58,
                     () => { inspectedLevel = capturedTier; detailScroll.verticalNormalizedPosition = 1; inspect(); }, BattlePalette.Mist, 25);
                 preview.Rect.name = "选将成长" + tier;
                 UiFactory.ExpandHitArea(preview.Background, 6);
                 tiers[tier] = preview;
             }
 
-            // 左侧纵向 ScrollRect + 4 列大卡片网格（单卡高 166px >= 150px，手机每屏约展示 3~4 行）。
-            RectTransform gridViewport = ui.Rect(root, "选将滑动视口", 44, 240, 1384, 718);
+            for (int slot = 0; slot < lineup.Length; slot++)
+            {
+                int index = slot;
+                UiButton seat = ui.Button(root, "", 60 + slot * 126, 912, 114, 120, () =>
+                {
+                    if (index >= selected.Count) return;
+                    inspected = database.FindHero(selected[index]);
+                    inspectedLevel = 1;
+                    detailScroll.verticalNormalizedPosition = 1;
+                    inspect();
+                }, InkWash.Ink);
+                BattleTypography.Flat(seat.Background);
+                seat.Rect.name = "出阵位_" + slot;
+                UiSkin.DrawRectBorder(ui, seat.Rect, "席位边", 0, 0, 114, 120, 1, BattlePalette.Copper);
+                lineup[slot] = AppTheme.Box(ui, seat.Rect, "已选头像", 12, 2, 90, 90, Color.white);
+                lineupNames[slot] = AppTheme.Label(ui, seat.Rect, "", 0, 85, 114, 34, 21, InkWash.Silk, TextAnchor.MiddleCenter);
+            }
+            const int cols = 6;
+            const float cardW = 196, cardH = 246, gapX = 16, gapY = 16;
+            const float gridW = 1280, gridH = 524;
+            RectTransform gridViewport = ui.Rect(root, "选将滑动视口", 48, 232, gridW, gridH);
             Image gridHit = gridViewport.gameObject.AddComponent<Image>();
             gridHit.color = new Color(1, 1, 1, 0);
             gridHit.raycastTarget = true;
@@ -447,17 +511,12 @@ namespace YanyiSandpan.Presentation
             gridScroll.vertical = true;
             gridScroll.movementType = ScrollRect.MovementType.Clamped;
             gridScroll.scrollSensitivity = 48f;
-            RectTransform gridContent = ui.Rect(gridViewport, "选将网格内容", 0, 0, 1384, 718);
+            RectTransform gridContent = ui.Rect(gridViewport, "选将网格内容", 0, 0, gridW, gridH);
             gridScroll.content = gridContent;
 
             UiButton begin = null;
             System.Action layoutGrid = () =>
             {
-                const int cols = 4;
-                const float cardW = 326f;
-                const float cardH = 166f;
-                const float gapX = 16f;
-                const float gapY = 16f;
                 int visibleIdx = 0;
                 foreach (HeroDefinition hero in database.Heroes)
                 {
@@ -472,16 +531,16 @@ namespace YanyiSandpan.Presentation
                     visibleIdx++;
                 }
                 int rows = Mathf.Max(1, Mathf.CeilToInt(visibleIdx / (float)cols));
-                float contentH = Mathf.Max(718f, 16f + rows * cardH + Mathf.Max(0, rows - 1) * gapY);
-                gridContent.sizeDelta = new Vector2(1384f, contentH);
+                float contentH = Mathf.Max(gridH, 16f + rows * cardH + Mathf.Max(0, rows - 1) * gapY);
+                gridContent.sizeDelta = new Vector2(gridW, contentH);
                 gridScroll.verticalNormalizedPosition = 1f;
 
                 foreach (KeyValuePair<string, UiButton> pair in filterButtons)
                 {
                     bool active = pair.Key == activeFilter;
                     Color baseCol = pair.Key == "all" ? BattlePalette.Jade : BattlePalette.FactionColor(pair.Key);
-                    pair.Value.Background.color = active ? baseCol : BattlePalette.Mist;
-                    pair.Value.Label.color = active ? BattlePalette.Silk : BattlePalette.Ink;
+                    pair.Value.Background.color = active ? baseCol : InkWash.Ink;
+                    pair.Value.Label.color = active ? InkWash.Gold : InkWash.Silk;
                 }
             };
 
@@ -491,7 +550,7 @@ namespace YanyiSandpan.Presentation
             for (int f = 0; f < filterIds.Length; f++)
             {
                 string capturedFilter = filterIds[f];
-                UiButton fBtn = AppTheme.Button(ui, root, filterNames[f], 50 + f * 124, 176, 112, 52, () =>
+                UiButton fBtn = AppTheme.Button(ui, root, filterNames[f], 52 + f * 110, 146, 98, 64, () =>
                 {
                     activeFilter = capturedFilter;
                     layoutGrid();
@@ -500,34 +559,40 @@ namespace YanyiSandpan.Presentation
                 UiFactory.ExpandHitArea(fBtn.Background, 4, 10, 4, 10);
                 filterButtons[capturedFilter] = fBtn;
             }
-            AppTheme.Label(ui, root, "上下滑览全部 25 位名将 · 点击圆钮切换上阵", 686, 182, 720, 40, 21, BattlePalette.Muted);
+            AppTheme.Label(ui, root, "上下滑动浏览", 626, 150, 220, 56, 22, InkWash.Gold);
 
+            armyPreview.text = "同阵营部署 2 人激活军势，4 人达到最高档";
             System.Action refresh = () =>
             {
                 count.text = "已选 " + selected.Count + " / 10";
-                string prediction = "名单可达：";
+                for (int slot = 0; slot < lineup.Length; slot++)
+                {
+                    HeroDefinition member = slot < selected.Count ? database.FindHero(selected[slot]) : null;
+                    lineup[slot].enabled = member != null;
+                    Reveal(lineup[slot], member == null ? null : ui.LoadSprite(UiFactory.PortraitPath(member.Id)));
+                    lineupNames[slot].text = member == null ? "—" : member.Name;
+                }
+
                 foreach (string faction in factionKeys)
                 {
                     int members = 0;
                     foreach (string id in selected) if (database.FindHero(id).Faction == faction) members++;
                     int tier = FactionRules.GetTier(members);
-                    int nextTarget = members < 2 ? 2 : members < 4 ? 4 : 6;
+                    string progress = tier == 4 ? members + "人 · 满" : members + (tier == 2 ? "/4" : "/2");
                     Color fCol = BattlePalette.FactionColor(faction);
-                    synergyPills[faction].color = tier > 0 ? fCol : BattlePalette.Mist;
-                    synergyTexts[faction].color = tier > 0 ? BattlePalette.Silk : BattlePalette.Ink;
-                    synergyTexts[faction].text = FactionTitle(faction) + " " + members + "/" + nextTarget + (tier > 0 ? " ✓" : "");
-                    prediction += FactionTitle(faction) + (tier > 0 ? tier + "人档" : "未成") + "  ";
+                    synergyPills[faction].color = tier > 0 ? fCol : InkWash.Ink;
+                    synergyTexts[faction].color = tier > 0 ? InkWash.Silk : InkWash.Gold;
+                    synergyTexts[faction].text = FactionTitle(faction) + " " + progress;
                 }
-                armyPreview.text = prediction + "（实际招募生效）";
                 if (begin != null) begin.Button.interactable = selected.Count > 0;
                 foreach (HeroDefinition hero in database.Heroes)
                 {
                     if (!cards.ContainsKey(hero.Id)) continue;
                     bool excluded = level.BossHeroIds.Contains(hero.Id);
                     bool active = selected.Contains(hero.Id);
-                    cards[hero.Id].Background.color = excluded ? Color.Lerp(BattlePalette.Mist, BattlePalette.Line, .45f)
-                        : active ? new Color(.90f, .96f, .89f, 1f) : BattlePalette.Card;
-                    states[hero.Id].text = excluded ? "本关敌将" : active ? "已入阵容" : "饷 " + hero.Cost;
+                    frames[hero.Id].sprite = active ? enrolledTile : plainTile;
+                    frames[hero.Id].color = excluded ? new Color(.62f,.58f,.52f,1f) : Color.white;
+                    states[hero.Id].text = excluded ? "本关敌将" : hero.Role;
                     choices[hero.Id].Label.text = excluded ? "禁选" : active ? "✓" : "+";
                     choices[hero.Id].Label.fontSize = excluded ? 22 : 38;
                     choices[hero.Id].Label.rectTransform.localRotation = Quaternion.Euler(0, 0, excluded ? 12f : 0f);
@@ -535,14 +600,13 @@ namespace YanyiSandpan.Presentation
                     if (choiceCircles.ContainsKey(hero.Id))
                     {
                         choiceCircles[hero.Id].gameObject.SetActive(!excluded);
-                        choiceCircles[hero.Id].color = active ? BattlePalette.Jade : BattlePalette.Mist;
+                        choiceCircles[hero.Id].color = active ? InkWash.Jade : InkWash.Glass;
                     }
-                    choices[hero.Id].Label.color = excluded ? BattlePalette.Danger : active ? BattlePalette.Silk : BattlePalette.Jade;
+                    choices[hero.Id].Label.color = excluded ? InkWash.Alert : active ? DeepInk : InkWash.Silk;
                     if (forbiddenFrames.ContainsKey(hero.Id)) forbiddenFrames[hero.Id].SetActive(excluded);
                     if (portraits.ContainsKey(hero.Id)) portraits[hero.Id].color = excluded ? new Color(.78f, .76f, .72f, .55f) : Color.white;
-                    states[hero.Id].color = excluded ? BattlePalette.Danger : active ? BattlePalette.Jade : BattlePalette.Muted;
-                    names[hero.Id].color = excluded ? BattlePalette.Muted : BattlePalette.Ink;
-                    roles[hero.Id].color = excluded ? BattlePalette.Muted : BattlePalette.Ink;
+                    states[hero.Id].color = excluded ? InkWash.Alert : active ? InkWash.Jade : InkWash.Gold;
+                    names[hero.Id].color = excluded ? InkWash.Gold : InkWash.Silk;
                 }
                 inspect();
             };
@@ -550,38 +614,34 @@ namespace YanyiSandpan.Presentation
             for (int i = 0; i < database.Heroes.Count; i++)
             {
                 HeroDefinition hero = database.Heroes[i];
-                UiButton card = AppTheme.Button(ui, gridContent, "", 0, 0, 326, 166, () =>
+                UiButton card = AppTheme.Button(ui, gridContent, "", 0, 0, cardW, cardH, () =>
                 {
                     inspected = hero;
                     inspectedLevel = 1;
                     detailScroll.verticalNormalizedPosition = 1;
                     inspect();
                     GameAudio.Button();
-                }, BattlePalette.Card, 28, false);
+                }, DeepInk, 28, false);
                 card.Rect.name = "选将卡_" + hero.Id;
-                UiSkin.DoubleFrame(ui, card.Rect, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
-                ui.Border(card.Background, BattlePalette.Jade, 3.5f);
+                BattleTypography.Flat(card.Background);
+                ui.Border(card.Background, InkWash.Gold, 3f);
                 focuses[hero.Id] = card.Background.GetComponent<Outline>();
                 focuses[hero.Id].enabled = false;
-
-                portraits[hero.Id] = UiSkin.PortraitBox(ui, card.Rect, UiFactory.PortraitPath(hero.Id), 10, 34, 84, 96);
-                names[hero.Id] = AppTheme.Title(ui, card.Rect, hero.Name, 102, 14, 140, 44, 32, BattlePalette.Ink);
-                Color fColor = BattlePalette.FactionColor(hero.Faction);
-                Image fSeal = ui.Box(card.Rect, "阵营印_" + hero.Id, 266, 12, 48, 34,
-                    new Color(fColor.r, fColor.g, fColor.b, .14f), false);
-                UiSkin.DrawRectBorder(ui, fSeal.rectTransform, "阵营印框", 0, 0, 48, 34, 1f, fColor);
-                Text factionMark = AppTheme.Label(ui, card.Rect, FactionTitle(hero.Faction), 266, 12, 48, 34, 22, fColor, TextAnchor.MiddleCenter);
+                frames[hero.Id] = AppTheme.Box(ui, card.Rect, "将牌", 0, 0, cardW, cardH, Color.white);
+                portraits[hero.Id] = ui.Picture(card.Rect, UiFactory.PortraitPath(hero.Id), 6, 8, 184, 184);
+                Image fade = AppTheme.Box(ui, card.Rect, "名签墨色", 5, 120, 186, 118, Color.white);
+                fade.sprite = ui.LoadSprite(UiSkin.HeroTileNameFadePath);
+                names[hero.Id] = AppTheme.Title(ui, card.Rect, hero.Name, 4, 158, 188, 48, 31, InkWash.Silk, TextAnchor.MiddleCenter);
+                states[hero.Id] = AppTheme.Label(ui, card.Rect, "", 4, 202, 188, 34, 20, InkWash.Gold, TextAnchor.MiddleCenter);
+                AppTheme.Box(ui, card.Rect, "阵营印_" + hero.Id, 10, 10, 42, 44, BattlePalette.FactionColor(hero.Faction));
+                Text factionMark = AppTheme.Label(ui, card.Rect, FactionTitle(hero.Faction), 10, 10, 42, 44, 24, InkWash.Silk, TextAnchor.MiddleCenter);
                 factionMark.gameObject.name = "阵营_" + hero.Id;
-
-                float roleY = 16 + names[hero.Id].rectTransform.rect.height + 4;
-                roles[hero.Id] = AppTheme.Label(ui, card.Rect, hero.Role, 102, roleY, 124, 36, 24, BattlePalette.Ink);
-                float stateY = roleY + roles[hero.Id].rectTransform.rect.height + 6;
-                states[hero.Id] = AppTheme.Label(ui, card.Rect, "", 102, stateY, 124, 36, 23, BattlePalette.Muted);
-
-                // 右下角圆形上阵/移出大热区按钮（内部圆底装饰，Button 本体保持无 sprite 以兼容样式检查）。
-                UiButton choiceBtn = ui.Button(card.Rect, "+", 226, 66, 88, 88, () =>
+                bool forbidden = level.BossHeroIds.Contains(hero.Id);
+                UiButton choiceBtn = ui.Button(card.Rect, "+", forbidden ? 54 : 112, forbidden ? 66 : 0, 88, 88, () =>
                 {
                     bool rejected = false;
+                    inspectedLevel = 1;
+                    detailScroll.verticalNormalizedPosition = 1;
                     inspected = hero;
                     if (level.BossHeroIds.Contains(hero.Id)) { hint.text = "本关敌将不可加入己方阵容。"; rejected = true; }
                     else if (selected.Contains(hero.Id)) { selected.Remove(hero.Id); hint.text = "已将" + hero.Name + "移出阵容。"; }
@@ -592,8 +652,8 @@ namespace YanyiSandpan.Presentation
                 }, BattlePalette.Mist, 38, false);
                 BattleTypography.Flat(choiceBtn.Background);
                 choiceBtn.Rect.name = "选择_" + hero.Id;
-                UiFactory.ExpandHitArea(choiceBtn.Background, 10);
-                Image circleBg = ui.Circle(choiceBtn.Rect, "圆钮底框", 8, 8, 72, 72, BattlePalette.Mist);
+                UiFactory.ExpandHitArea(choiceBtn.Background, 2);
+                Image circleBg = ui.Circle(choiceBtn.Rect, "圆钮底框", 16, 16, 56, 56, BattlePalette.Mist);
                 ui.Border(circleBg, BattlePalette.Copper, 1.5f);
                 circleBg.transform.SetAsFirstSibling();
                 choiceCircles[hero.Id] = circleBg;
@@ -616,7 +676,7 @@ namespace YanyiSandpan.Presentation
                 cards[hero.Id] = card;
             }
 
-            UiButton recBtn = AppTheme.Button(ui, root, "推荐阵容", 50, 984, 270, 66, () =>
+            UiButton recBtn = AppTheme.Button(ui, root, "推荐阵容", 886, 146, 212, 64, () =>
             {
                 selected.Clear();
                 foreach (string id in level.RecommendedRoster)
@@ -629,19 +689,28 @@ namespace YanyiSandpan.Presentation
             }, BattlePalette.Mist, 26);
             UiFactory.ExpandHitArea(recBtn.Background, 8);
 
-            UiButton clearBtn = AppTheme.Button(ui, root, "清空阵容", 336, 984, 240, 66, () => { selected.Clear(); refresh(); }, BattlePalette.Mist, 26);
+            UiButton clearBtn = AppTheme.Button(ui, root, "清空阵容", 1118, 146, 200, 64, () =>
+            {
+                selected.Clear();
+                hint.text = "已清空，请至少选择一名守将。";
+                GameAudio.Button();
+                refresh();
+            }, BattlePalette.Mist, 26);
             UiFactory.ExpandHitArea(clearBtn.Background, 8);
+            recBtn.Background.color = BattlePalette.Jade;
+            clearBtn.Background.color = InkWash.Ink;
+            recBtn.Label.color = clearBtn.Label.color = InkWash.Silk;
 
-            begin = AppTheme.Button(ui, root, "进入沙盘  ›", 1450, 968, 416, 80, () => game.BeginBattle(level, selected));
+            begin = Primary(root, "进入沙盘  ›", 1350, 950, 526, 90, () => game.BeginBattle(level, selected), 34);
             UiFactory.ExpandHitArea(begin.Background, 10);
 
             layoutGrid();
             refresh();
         }
 
-        private Text RosterText(RectTransform parent, string name, string value, float y, float height, int size, Color color)
+        private Text RosterText(RectTransform parent, string name, int size, Color color)
         {
-            Text label = AppTheme.Label(ui, parent, value, 10, y, 364, height, size, color, TextAnchor.UpperLeft);
+            Text label = AppTheme.Label(ui, parent, "", 14, 0, 478, 40, size, color, TextAnchor.UpperLeft);
             label.gameObject.name = name;
             label.verticalOverflow = VerticalWrapMode.Overflow;
             return label;
@@ -649,6 +718,33 @@ namespace YanyiSandpan.Presentation
 
         private static string FormatPreviewDamage(float amount)
         { return amount.ToString("0.#", CultureInfo.InvariantCulture); }
+
+        // 按本关真实波次配置与 HealthScale 计算敌将出场生命并标明波次，避免与实战血量脱节。
+        private static string FormatBossActualHealth(LevelDefinition level, EnemyDefinition enemy)
+        {
+            if (enemy == null) return "生命 —";
+            if (level == null || level.Waves == null) return "生命 " + Mathf.CeilToInt(enemy.MaxHealth);
+            List<int> waves = new List<int>();
+            int maxActualHp = 0;
+            for (int w = 0; w < level.Waves.Count; w++)
+            {
+                WaveDefinition wave = level.Waves[w];
+                if (wave == null || wave.Groups == null) continue;
+                for (int g = 0; g < wave.Groups.Count; g++)
+                {
+                    SpawnGroup grp = wave.Groups[g];
+                    if (grp == null || grp.EnemyId != enemy.Id) continue;
+                    int waveNo = w + 1;
+                    if (!waves.Contains(waveNo)) waves.Add(waveNo);
+                    float scale = grp.HealthScale > 0f ? grp.HealthScale : 1f;
+                    int hp = Mathf.CeilToInt(enemy.MaxHealth * scale);
+                    if (hp > maxActualHp) maxActualHp = hp;
+                }
+            }
+            if (maxActualHp <= 0) return "生命 " + Mathf.CeilToInt(enemy.MaxHealth);
+            string waveTag = waves.Count == 1 ? "第" + waves[0] + "波" : "第" + string.Join("/", waves.ConvertAll(x => x.ToString()).ToArray()) + "波";
+            return waveTag + " · 生命 " + maxActualHp;
+        }
 
         private string BossNames(LevelDefinition level)
         {

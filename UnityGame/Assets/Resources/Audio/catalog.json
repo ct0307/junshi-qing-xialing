@@ -6,17 +6,17 @@
       "Paths": [
         "Audio/Music/mus_menu_an_shang_shan_he_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.72,
       "Cooldown": 0.0,
       "Priority": 50,
       "Loop": true
     },
     {
-      "Id": "music.battle.hulao",
+      "Id": "music.prep",
       "Paths": [
-        "Audio/Music/mus_battle_hulao_v01"
+        "Audio/Music/mus_prep_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.66,
       "Cooldown": 0.0,
       "Priority": 50,
       "Loop": true
@@ -26,7 +26,17 @@
       "Paths": [
         "Audio/Music/mus_battle_huangjin_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.74,
+      "Cooldown": 0.0,
+      "Priority": 50,
+      "Loop": true
+    },
+    {
+      "Id": "music.battle.hulao",
+      "Paths": [
+        "Audio/Music/mus_battle_hulao_v01"
+      ],
+      "Gain": 0.74,
       "Cooldown": 0.0,
       "Priority": 50,
       "Loop": true
@@ -36,7 +46,7 @@
       "Paths": [
         "Audio/Music/mus_battle_guandu_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.74,
       "Cooldown": 0.0,
       "Priority": 50,
       "Loop": true
@@ -46,7 +56,7 @@
       "Paths": [
         "Audio/Music/mus_battle_chibi_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.74,
       "Cooldown": 0.0,
       "Priority": 50,
       "Loop": true
@@ -56,7 +66,7 @@
       "Paths": [
         "Audio/Music/mus_battle_finale_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.76,
       "Cooldown": 0.0,
       "Priority": 50,
       "Loop": true
@@ -66,7 +76,7 @@
       "Paths": [
         "Audio/Music/mus_boss_lin_zhen_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.78,
       "Cooldown": 0.0,
       "Priority": 50,
       "Loop": true
@@ -76,7 +86,7 @@
       "Paths": [
         "Audio/Music/mus_result_victory_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.8,
       "Cooldown": 0.0,
       "Priority": 100,
       "Loop": false
@@ -86,7 +96,7 @@
       "Paths": [
         "Audio/Music/mus_result_defeat_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.76,
       "Cooldown": 0.0,
       "Priority": 100,
       "Loop": false
@@ -98,7 +108,7 @@
         "Audio/Sfx/sfx_ui_click_v02",
         "Audio/Sfx/sfx_ui_click_v03"
       ],
-      "Gain": 0.64,
+      "Gain": 0.8,
       "Cooldown": 0.035,
       "Priority": 50,
       "Loop": false
@@ -109,7 +119,7 @@
         "Audio/Sfx/sfx_ui_reject_v01",
         "Audio/Sfx/sfx_ui_reject_v02"
       ],
-      "Gain": 0.78,
+      "Gain": 0.85,
       "Cooldown": 0.12,
       "Priority": 50,
       "Loop": false
@@ -120,7 +130,7 @@
         "Audio/Sfx/sfx_action_recruit_v01",
         "Audio/Sfx/sfx_action_recruit_v02"
       ],
-      "Gain": 0.82,
+      "Gain": 0.9,
       "Cooldown": 0.12,
       "Priority": 65,
       "Loop": false
@@ -131,7 +141,7 @@
         "Audio/Sfx/sfx_action_upgrade_v01",
         "Audio/Sfx/sfx_action_upgrade_v02"
       ],
-      "Gain": 0.9,
+      "Gain": 0.92,
       "Cooldown": 0.12,
       "Priority": 65,
       "Loop": false
@@ -140,9 +150,10 @@
       "Id": "attack.melee",
       "Paths": [
         "Audio/Sfx/sfx_attack_melee_v01",
-        "Audio/Sfx/sfx_attack_melee_v02"
+        "Audio/Sfx/sfx_attack_melee_v02",
+        "Audio/Sfx/sfx_attack_melee_v03"
       ],
-      "Gain": 0.73,
+      "Gain": 0.72,
       "Cooldown": 0.07,
       "Priority": 30,
       "Loop": false
@@ -151,9 +162,10 @@
       "Id": "attack.bow",
       "Paths": [
         "Audio/Sfx/sfx_attack_bow_v01",
-        "Audio/Sfx/sfx_attack_bow_v02"
+        "Audio/Sfx/sfx_attack_bow_v02",
+        "Audio/Sfx/sfx_attack_bow_v03"
       ],
-      "Gain": 0.62,
+      "Gain": 0.7,
       "Cooldown": 0.07,
       "Priority": 30,
       "Loop": false
@@ -162,9 +174,10 @@
       "Id": "attack.fire",
       "Paths": [
         "Audio/Sfx/sfx_attack_fire_v01",
-        "Audio/Sfx/sfx_attack_fire_v02"
+        "Audio/Sfx/sfx_attack_fire_v02",
+        "Audio/Sfx/sfx_attack_fire_v03"
       ],
-      "Gain": 0.88,
+      "Gain": 0.75,
       "Cooldown": 0.07,
       "Priority": 30,
       "Loop": false
@@ -173,9 +186,10 @@
       "Id": "attack.control",
       "Paths": [
         "Audio/Sfx/sfx_attack_control_v01",
-        "Audio/Sfx/sfx_attack_control_v02"
+        "Audio/Sfx/sfx_attack_control_v02",
+        "Audio/Sfx/sfx_attack_control_v03"
       ],
-      "Gain": 0.64,
+      "Gain": 0.76,
       "Cooldown": 0.07,
       "Priority": 30,
       "Loop": false
@@ -184,9 +198,10 @@
       "Id": "attack.tactic",
       "Paths": [
         "Audio/Sfx/sfx_attack_tactic_v01",
-        "Audio/Sfx/sfx_attack_tactic_v02"
+        "Audio/Sfx/sfx_attack_tactic_v02",
+        "Audio/Sfx/sfx_attack_tactic_v03"
       ],
-      "Gain": 0.62,
+      "Gain": 0.72,
       "Cooldown": 0.07,
       "Priority": 30,
       "Loop": false
@@ -195,11 +210,84 @@
       "Id": "attack.support",
       "Paths": [
         "Audio/Sfx/sfx_attack_support_v01",
-        "Audio/Sfx/sfx_attack_support_v02"
+        "Audio/Sfx/sfx_attack_support_v02",
+        "Audio/Sfx/sfx_attack_support_v03"
       ],
-      "Gain": 0.64,
+      "Gain": 0.68,
       "Cooldown": 0.07,
       "Priority": 30,
+      "Loop": false
+    },
+    {
+      "Id": "attack.heavy_axe",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_heavy_axe_v01",
+        "Audio/Sfx/sfx_attack_heavy_axe_v02",
+        "Audio/Sfx/sfx_attack_heavy_axe_v03"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.08,
+      "Priority": 32,
+      "Loop": false
+    },
+    {
+      "Id": "attack.twin_blade",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_twin_blade_v01",
+        "Audio/Sfx/sfx_attack_twin_blade_v02",
+        "Audio/Sfx/sfx_attack_twin_blade_v03"
+      ],
+      "Gain": 0.75,
+      "Cooldown": 0.07,
+      "Priority": 32,
+      "Loop": false
+    },
+    {
+      "Id": "attack.heavy_crossbow",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_heavy_crossbow_v01",
+        "Audio/Sfx/sfx_attack_heavy_crossbow_v02",
+        "Audio/Sfx/sfx_attack_heavy_crossbow_v03"
+      ],
+      "Gain": 0.78,
+      "Cooldown": 0.08,
+      "Priority": 32,
+      "Loop": false
+    },
+    {
+      "Id": "attack.poison",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_poison_v01",
+        "Audio/Sfx/sfx_attack_poison_v02",
+        "Audio/Sfx/sfx_attack_poison_v03"
+      ],
+      "Gain": 0.74,
+      "Cooldown": 0.09,
+      "Priority": 32,
+      "Loop": false
+    },
+    {
+      "Id": "attack.phalanx",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_phalanx_v01",
+        "Audio/Sfx/sfx_attack_phalanx_v02",
+        "Audio/Sfx/sfx_attack_phalanx_v03"
+      ],
+      "Gain": 0.82,
+      "Cooldown": 0.09,
+      "Priority": 34,
+      "Loop": false
+    },
+    {
+      "Id": "attack.command",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_command_v01",
+        "Audio/Sfx/sfx_attack_command_v02",
+        "Audio/Sfx/sfx_attack_command_v03"
+      ],
+      "Gain": 0.74,
+      "Cooldown": 0.08,
+      "Priority": 32,
       "Loop": false
     },
     {
@@ -209,20 +297,34 @@
         "Audio/Sfx/sfx_combat_hit_v02",
         "Audio/Sfx/sfx_combat_hit_v03"
       ],
-      "Gain": 0.54,
+      "Gain": 0.6,
       "Cooldown": 0.07,
-      "Priority": 30,
+      "Priority": 28,
       "Loop": false
     },
     {
       "Id": "enemy.defeat",
       "Paths": [
         "Audio/Sfx/sfx_enemy_defeat_v01",
-        "Audio/Sfx/sfx_enemy_defeat_v02"
+        "Audio/Sfx/sfx_enemy_defeat_v02",
+        "Audio/Sfx/sfx_enemy_defeat_v03"
       ],
-      "Gain": 0.76,
-      "Cooldown": 0.12,
-      "Priority": 30,
+      "Gain": 0.78,
+      "Cooldown": 0.1,
+      "Priority": 34,
+      "Loop": false
+    },
+    {
+      "Id": "reward.gold",
+      "Paths": [
+        "Audio/Sfx/sfx_reward_gold_v01",
+        "Audio/Sfx/sfx_reward_gold_v02",
+        "Audio/Sfx/sfx_reward_gold_v03",
+        "Audio/Sfx/sfx_reward_gold_v04"
+      ],
+      "Gain": 0.64,
+      "Cooldown": 0.08,
+      "Priority": 35,
       "Loop": false
     },
     {
@@ -231,7 +333,7 @@
         "Audio/Sfx/sfx_castle_leak_v01",
         "Audio/Sfx/sfx_castle_leak_v02"
       ],
-      "Gain": 1.0,
+      "Gain": 0.95,
       "Cooldown": 0.12,
       "Priority": 75,
       "Loop": false
@@ -241,7 +343,7 @@
       "Paths": [
         "Audio/Sfx/sfx_wave_start_v01"
       ],
-      "Gain": 0.86,
+      "Gain": 0.9,
       "Cooldown": 0.12,
       "Priority": 65,
       "Loop": false
@@ -251,7 +353,7 @@
       "Paths": [
         "Audio/Sfx/sfx_boss_warning_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.98,
       "Cooldown": 0.12,
       "Priority": 90,
       "Loop": false
@@ -261,7 +363,7 @@
       "Paths": [
         "Audio/Sfx/sfx_boss_phase_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.98,
       "Cooldown": 0.12,
       "Priority": 90,
       "Loop": false
@@ -271,7 +373,7 @@
       "Paths": [
         "Audio/Sfx/sfx_identity_lv_bu_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.9,
       "Cooldown": 0.12,
       "Priority": 65,
       "Loop": false
@@ -281,7 +383,7 @@
       "Paths": [
         "Audio/Sfx/sfx_identity_zhang_fei_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.9,
       "Cooldown": 0.12,
       "Priority": 65,
       "Loop": false
@@ -291,7 +393,7 @@
       "Paths": [
         "Audio/Sfx/sfx_identity_zhuge_liang_v01"
       ],
-      "Gain": 1.0,
+      "Gain": 0.9,
       "Cooldown": 0.12,
       "Priority": 65,
       "Loop": false
@@ -311,7 +413,7 @@
       "Paths": [
         "Audio/Sfx/sfx_faction_combo_v01"
       ],
-      "Gain": 0.85,
+      "Gain": 0.9,
       "Cooldown": 0.12,
       "Priority": 55,
       "Loop": false
@@ -322,9 +424,9 @@
         "Audio/Sfx/sfx_skill_lv_bu_v01",
         "Audio/Sfx/sfx_skill_lv_bu_v02"
       ],
-      "Gain": 0.83,
+      "Gain": 0.88,
       "Cooldown": 0.12,
-      "Priority": 40,
+      "Priority": 42,
       "Loop": false
     },
     {
@@ -333,9 +435,9 @@
         "Audio/Sfx/sfx_skill_zhuge_liang_v01",
         "Audio/Sfx/sfx_skill_zhuge_liang_v02"
       ],
-      "Gain": 0.72,
+      "Gain": 0.86,
       "Cooldown": 0.12,
-      "Priority": 40,
+      "Priority": 42,
       "Loop": false
     },
     {
@@ -344,9 +446,9 @@
         "Audio/Sfx/sfx_skill_zhou_yu_v01",
         "Audio/Sfx/sfx_skill_zhou_yu_v02"
       ],
-      "Gain": 0.85,
+      "Gain": 0.86,
       "Cooldown": 0.12,
-      "Priority": 40,
+      "Priority": 42,
       "Loop": false
     },
     {
@@ -355,9 +457,9 @@
         "Audio/Sfx/sfx_skill_zhang_fei_v01",
         "Audio/Sfx/sfx_skill_zhang_fei_v02"
       ],
-      "Gain": 0.76,
+      "Gain": 0.88,
       "Cooldown": 0.12,
-      "Priority": 40,
+      "Priority": 42,
       "Loop": false
     },
     {
@@ -366,9 +468,86 @@
         "Audio/Sfx/sfx_skill_huang_zhong_v01",
         "Audio/Sfx/sfx_skill_huang_zhong_v02"
       ],
-      "Gain": 0.72,
+      "Gain": 0.86,
       "Cooldown": 0.12,
-      "Priority": 40,
+      "Priority": 42,
+      "Loop": false
+    },
+    {
+      "Id": "skill.gao_shun",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_gao_shun_v01",
+        "Audio/Sfx/sfx_skill_gao_shun_v02"
+      ],
+      "Gain": 0.88,
+      "Cooldown": 0.12,
+      "Priority": 42,
+      "Loop": false
+    },
+    {
+      "Id": "skill.jia_xu",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_jia_xu_v01",
+        "Audio/Sfx/sfx_skill_jia_xu_v02"
+      ],
+      "Gain": 0.85,
+      "Cooldown": 0.12,
+      "Priority": 42,
+      "Loop": false
+    },
+    {
+      "Id": "skill.dian_wei",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_dian_wei_v01",
+        "Audio/Sfx/sfx_skill_dian_wei_v02"
+      ],
+      "Gain": 0.88,
+      "Cooldown": 0.12,
+      "Priority": 42,
+      "Loop": false
+    },
+    {
+      "Id": "skill.sun_ce",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_sun_ce_v01",
+        "Audio/Sfx/sfx_skill_sun_ce_v02"
+      ],
+      "Gain": 0.88,
+      "Cooldown": 0.12,
+      "Priority": 42,
+      "Loop": false
+    },
+    {
+      "Id": "skill.ju_yi",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_ju_yi_v01",
+        "Audio/Sfx/sfx_skill_ju_yi_v02"
+      ],
+      "Gain": 0.86,
+      "Cooldown": 0.12,
+      "Priority": 42,
+      "Loop": false
+    },
+    {
+      "Id": "skill.liu_bei",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_liu_bei_v01",
+        "Audio/Sfx/sfx_skill_liu_bei_v02"
+      ],
+      "Gain": 0.84,
+      "Cooldown": 0.12,
+      "Priority": 42,
+      "Loop": false
+    },
+    {
+      "Id": "skill.sun_quan",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_sun_quan_v01",
+        "Audio/Sfx/sfx_skill_sun_quan_v02"
+      ],
+      "Gain": 0.84,
+      "Cooldown": 0.12,
+      "Priority": 42,
       "Loop": false
     },
     {
@@ -376,7 +555,7 @@
       "Paths": [
         "Audio/Sfx/sfx_burst_5_v01"
       ],
-      "Gain": 0.62,
+      "Gain": 0.88,
       "Cooldown": 0.12,
       "Priority": 50,
       "Loop": false
@@ -386,9 +565,9 @@
       "Paths": [
         "Audio/Sfx/sfx_burst_15_v01"
       ],
-      "Gain": 0.7,
+      "Gain": 0.92,
       "Cooldown": 0.12,
-      "Priority": 50,
+      "Priority": 52,
       "Loop": false
     },
     {
@@ -396,9 +575,9 @@
       "Paths": [
         "Audio/Sfx/sfx_burst_30_v01"
       ],
-      "Gain": 0.78,
+      "Gain": 0.96,
       "Cooldown": 0.12,
-      "Priority": 50,
+      "Priority": 54,
       "Loop": false
     },
     {
@@ -406,9 +585,9 @@
       "Paths": [
         "Audio/Sfx/sfx_burst_50_v01"
       ],
-      "Gain": 0.87,
+      "Gain": 1.0,
       "Cooldown": 0.12,
-      "Priority": 50,
+      "Priority": 56,
       "Loop": false
     },
     {
@@ -416,7 +595,7 @@
       "Paths": [
         "Audio/Sfx/sfx_field_huangjin_v01"
       ],
-      "Gain": 0.2,
+      "Gain": 0.22,
       "Cooldown": 0.12,
       "Priority": 10,
       "Loop": false
@@ -426,7 +605,7 @@
       "Paths": [
         "Audio/Sfx/sfx_field_hulao_v01"
       ],
-      "Gain": 0.19,
+      "Gain": 0.22,
       "Cooldown": 0.12,
       "Priority": 10,
       "Loop": false
@@ -436,7 +615,7 @@
       "Paths": [
         "Audio/Sfx/sfx_field_guandu_v01"
       ],
-      "Gain": 0.18,
+      "Gain": 0.22,
       "Cooldown": 0.12,
       "Priority": 10,
       "Loop": false
@@ -446,7 +625,7 @@
       "Paths": [
         "Audio/Sfx/sfx_field_chibi_v01"
       ],
-      "Gain": 0.21,
+      "Gain": 0.22,
       "Cooldown": 0.12,
       "Priority": 10,
       "Loop": false
@@ -456,9 +635,159 @@
       "Paths": [
         "Audio/Sfx/sfx_field_finale_v01"
       ],
-      "Gain": 0.18,
+      "Gain": 0.22,
       "Cooldown": 0.12,
       "Priority": 10,
+      "Loop": false
+    },
+    {
+      "Id": "voice.stratagem.rolling_stone",
+      "Paths": [
+        "Audio/Voice/vo_stratagem_rolling_stone"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.stratagem.arrow_volley",
+      "Paths": [
+        "Audio/Voice/vo_stratagem_arrow_volley"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.stratagem.wuchao_fire",
+      "Paths": [
+        "Audio/Voice/vo_stratagem_wuchao_fire"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.stratagem.east_wind",
+      "Paths": [
+        "Audio/Voice/vo_stratagem_east_wind"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.stratagem.eight_trigrams",
+      "Paths": [
+        "Audio/Voice/vo_stratagem_eight_trigrams"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.guan_yu",
+      "Paths": [
+        "Audio/Voice/vo_hero_guan_yu"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.zhang_fei",
+      "Paths": [
+        "Audio/Voice/vo_hero_zhang_fei"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.zhuge_liang",
+      "Paths": [
+        "Audio/Voice/vo_hero_zhuge_liang"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.lv_bu",
+      "Paths": [
+        "Audio/Voice/vo_hero_lv_bu"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.zhou_yu",
+      "Paths": [
+        "Audio/Voice/vo_hero_zhou_yu"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.cao_cao",
+      "Paths": [
+        "Audio/Voice/vo_hero_cao_cao"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.liu_bei",
+      "Paths": [
+        "Audio/Voice/vo_hero_liu_bei"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.sun_quan",
+      "Paths": [
+        "Audio/Voice/vo_hero_sun_quan"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.gao_shun",
+      "Paths": [
+        "Audio/Voice/vo_hero_gao_shun"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
+      "Loop": false
+    },
+    {
+      "Id": "voice.hero.jia_xu",
+      "Paths": [
+        "Audio/Voice/vo_hero_jia_xu"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.35,
+      "Priority": 88,
       "Loop": false
     }
   ]

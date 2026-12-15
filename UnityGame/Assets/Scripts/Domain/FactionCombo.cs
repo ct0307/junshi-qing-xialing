@@ -28,7 +28,7 @@ namespace YanyiSandpan.Domain
         {
             var result = new List<HeroUnit>();
             if (!FactionComboEnabled || !FactionRules.IsKnown(faction)) return result;
-            float maxDist = level.FactionCombo.ProximityDistance;
+            float maxDist = level.FactionCombo.ProximityDistance * (1f + modifiers.FactionComboDistanceAdd);
             if (faction == "qun")
             {
                 foreach (HeroUnit h in Heroes)
@@ -55,7 +55,7 @@ namespace YanyiSandpan.Domain
         {
             partnerPositions = new List<Point2>();
             if (!FactionComboEnabled || candidate == null || !FactionRules.IsKnown(candidate.Faction)) return 0;
-            float maxDist = level.FactionCombo.ProximityDistance;
+            float maxDist = level.FactionCombo.ProximityDistance * (1f + modifiers.FactionComboDistanceAdd);
             var simulated = new List<HeroUnit>();
             foreach (HeroUnit h in Heroes)
                 if (h.SlotId != ignoreSlotId) simulated.Add(h);
@@ -112,7 +112,7 @@ namespace YanyiSandpan.Domain
                     nextComboAt.Remove(faction);
                     continue;
                 }
-                float cd = tier >= 4 ? cfg.FourHeroCooldown : cfg.TwoHeroCooldown;
+                float cd = (tier >= 4 ? cfg.FourHeroCooldown : cfg.TwoHeroCooldown) * modifiers.GetFactionComboCooldownMultiplier();
                 float due;
                 if (!nextComboAt.TryGetValue(faction, out due))
                 {
@@ -152,7 +152,7 @@ namespace YanyiSandpan.Domain
                         strongest = Enemies[i];
                 if (strongest == null) return false;
                 strikeTarget = strongest.Position;
-                Damage(leader, strongest, baseSum * 1.4f * tierScale, false);
+                Damage(leader, strongest, baseSum * 1.4f * tierScale * modifiers.GetFactionComboDamageMultiplier("shu"), false);
             }
             else if (faction == "wei")
             {
@@ -163,8 +163,9 @@ namespace YanyiSandpan.Domain
                 Point2 lineA = new Point2(target.Position.X - dir.X * halfLen, target.Position.Y - dir.Y * halfLen);
                 Point2 lineB = new Point2(target.Position.X + dir.X * halfLen, target.Position.Y + dir.Y * halfLen);
                 float hitDmg = baseSum * 0.9f * tierScale;
+                float weiWidth = (tier >= 4 ? 75f : 58f) * (1f + modifiers.FactionComboWeiRadiusAdd);
                 foreach (EnemyUnit e in Enemies.ToArray())
-                    if (e.Health > 0 && SegmentDistance2D(e.Position, lineA, lineB) <= (tier >= 4 ? 75f : 58f))
+                    if (e.Health > 0 && SegmentDistance2D(e.Position, lineA, lineB) <= weiWidth)
                         Damage(leader, e, hitDmg, false);
             }
             else if (faction == "wu")
@@ -172,22 +173,23 @@ namespace YanyiSandpan.Domain
                 strikeTarget = FindDensestEnemyPosition();
                 int fireId = ++nextEffectId;
                 float dps = baseSum * 0.45f * tierScale;
+                float wuFireDur = (tier >= 4 ? 4.0f : 3.0f) * (1f + modifiers.BurnDurationAdd);
                 fires.Add(new FireArea
                 {
                     Id = fireId,
                     Position = strikeTarget,
                     Owner = leader,
                     Damage = dps,
-                    Until = Time + (tier >= 4 ? 4.0f : 3.0f),
+                    Until = Time + wuFireDur,
                     Route = null,
                     Embers = tier >= 4
                 });
-                Emit("fire", leader.Definition.Id, strikeTarget, strikeTarget, tier >= 4 ? 4f : 3f, "吴军火船", 0);
+                Emit("fire", leader.Definition.Id, strikeTarget, strikeTarget, wuFireDur, "吴军火船", 0);
             }
             else if (faction == "qun")
             {
                 strikeTarget = members[members.Count - 1].Position;
-                float hitDmg = baseSum * 0.85f * tierScale;
+                float hitDmg = baseSum * 0.85f * tierScale * modifiers.GetFactionComboDamageMultiplier("qun");
                 var hitIds = new HashSet<int>();
                 for (int a = 0; a < members.Count; a++)
                 {
@@ -208,6 +210,7 @@ namespace YanyiSandpan.Domain
             BattleEvent evt = Emit("faction_combo", faction, leader.Position, strikeTarget, tier, GetFactionComboTitle(faction));
             evt.FactionTier = tier;
             evt.RelatedPositions = memberPositions;
+            OnTacticFactionComboTriggered();
             return true;
         }
 

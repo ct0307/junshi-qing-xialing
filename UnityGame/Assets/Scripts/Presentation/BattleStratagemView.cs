@@ -19,6 +19,9 @@ namespace YanyiSandpan.Presentation
         private StratagemAimGraphic stratagemAimGraphic;
         private Text stratagemAimText;
         private Image commandSeal;
+        private Image commandSealGlow;
+        private Sprite commandSealNormalSprite;
+        private Sprite commandSealChargedSprite;
         private bool stratagemHintShownThisRun;
 
         // P2 首玩三步闭环引导：部署(0) -> 升阶(1) -> 下令(2) -> 完成(3)
@@ -41,16 +44,39 @@ namespace YanyiSandpan.Presentation
             stratagemButton = ui.Button(stratagemBarRoot, "", 0, 0, 298, 90, OnClickStratagemButton, Color.clear, 22, false);
             stratagemButton.Rect.name = "军师下令";
             UiFactory.ExpandHitArea(stratagemButton.Background, 6, 0, 6, 6);
-            ui.Circle(stratagemButton.Rect, "令印外沿", 206, 0, 90, 90, UiFactory.Hex("58645B"));
+            commandSealNormalSprite = ui.LoadSprite(UiSkin.CommandSealOrbPath);
+            commandSealChargedSprite = ui.LoadSprite(UiSkin.CommandSealChargedPath);
+            Sprite glowSprite = ui.LoadSprite(UiSkin.CommandSealGlowPath);
+            if (glowSprite != null)
+            {
+                // 保持在 HUD_右下 安全边界内，满令时散发暖金辉光。
+                commandSealGlow = ui.Box(stratagemButton.Rect, "军印满令辉光", 205, 0, 92, 92, new Color(1f, 1f, 1f, .92f), false);
+                commandSealGlow.sprite = glowSprite;
+                commandSealGlow.preserveAspect = true;
+                commandSealGlow.gameObject.SetActive(false);
+            }
+            ui.Circle(stratagemButton.Rect, "令印外沿", 206, 0, 90, 90, new Color(.33f, .39f, .36f, .92f));
             stratagemFill = ui.Circle(stratagemButton.Rect, "军令充能", 206, 0, 90, 90, InkWash.Gold);
             stratagemFill.type = Image.Type.Filled;
             stratagemFill.fillMethod = Image.FillMethod.Radial360;
             stratagemFill.fillOrigin = (int)Image.Origin360.Top;
-            commandSeal = ui.Circle(stratagemButton.Rect, "朱砂军印", 211, 5, 80, 80, BattlePalette.Danger);
-            ui.Circle(stratagemButton.Rect, "军印金线", 214, 8, 74, 74, InkWash.Gold, true);
-            AppTheme.Title(ui, stratagemButton.Rect, "令", 210, 0, 82, 87, 54, InkWash.Silk, TextAnchor.MiddleCenter);
+            if (commandSealNormalSprite != null)
+            {
+                commandSeal = ui.Box(stratagemButton.Rect, "朱砂军印", 210, 4, 82, 82, Color.white, false);
+                commandSeal.sprite = commandSealNormalSprite;
+                commandSeal.preserveAspect = true;
+            }
+            else
+            {
+                commandSeal = ui.Circle(stratagemButton.Rect, "朱砂军印", 211, 5, 80, 80, BattlePalette.Danger);
+                ui.Circle(stratagemButton.Rect, "军印金线", 214, 8, 74, 74, InkWash.Gold, true);
+            }
+            Text sealChar = AppTheme.Title(ui, stratagemButton.Rect, "令", 210, 0, 82, 87, 52, InkWash.Silk, TextAnchor.MiddleCenter);
+            sealChar.gameObject.AddComponent<Shadow>().effectColor = new Color(.22f, .05f, .02f, .88f);
             stratagemTitle = AppTheme.Title(ui, stratagemButton.Rect, "", 0, 4, 186, 42, 25, InkWash.Silk, TextAnchor.MiddleRight);
+            stratagemTitle.gameObject.AddComponent<Shadow>().effectColor = new Color(.03f, .08f, .08f, .85f);
             stratagemStatus = ui.Label(stratagemButton.Rect, "", 0, 46, 186, 36, 21, InkWash.Gold, TextAnchor.MiddleRight);
+            stratagemStatus.gameObject.AddComponent<Shadow>().effectColor = new Color(.03f, .08f, .08f, .85f);
 
             stratagemHintBubble = ui.Box(stratagemBarRoot, "军令首满提示", -24, -64, 292, 52, BattlePalette.Danger, false).gameObject;
             UiSkin.DoubleFrame(ui, stratagemHintBubble.GetComponent<RectTransform>(), BattlePalette.Copper, BattlePalette.CopperInner, false, 3);
@@ -72,20 +98,20 @@ namespace YanyiSandpan.Presentation
             }
             onboardingStep = 0;
             onboardingDismissed = false;
-            Image bar = ui.Box(root, "首玩引导条", 500, 92, 920, 46, InkWash.Glass, false);
+            Image bar = ui.Box(root, "首玩引导条", 500, 96, 920, 44, new Color(InkWash.Ink.r, InkWash.Ink.g, InkWash.Ink.b, .92f), false);
             UiSkin.DoubleFrame(ui, bar.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 3);
-            onboardingText = ui.Label(bar.rectTransform, "", 20, 5, 796, 36, 20, InkWash.Silk, TextAnchor.MiddleLeft);
+            onboardingText = ui.Label(bar.rectTransform, "", 20, 4, 796, 36, 20, InkWash.Silk, TextAnchor.MiddleLeft);
             onboardingText.gameObject.name = "首玩引导文案";
-            UiButton skip = ui.Button(bar.rectTransform, "跳过", 828, 6, 78, 34, () =>
+            UiButton skip = ui.Button(bar.rectTransform, "跳过", 828, 5, 78, 34, () =>
             {
                 GameAudio.Button();
                 CompleteOnboarding(false);
-            }, BattlePalette.Mist, 17, false);
+            }, InkWash.Glass, 17, false);
             skip.Rect.name = "首玩引导跳过";
             BattleTypography.Flat(skip.Background);
             UiSkin.ButtonRim(ui, skip, false);
             UiFactory.ExpandHitArea(skip.Background, 10);
-            skip.Label.color = BattlePalette.Muted;
+            skip.Label.color = InkWash.Gold;
             onboardingBanner = bar.gameObject;
         }
 
@@ -201,7 +227,24 @@ namespace YanyiSandpan.Presentation
                 : Session.IsFinalWaveChargeBoosted ? Session.StratagemCharge + "%↑"
                 : Session.StratagemCharge + "/" + Session.StratagemMaxCharge;
 
-            commandSeal.color = aiming ? BattlePalette.Jade : ready ? UiFactory.Hex("CE4927") : UiFactory.Hex("8D3327");
+            if (commandSealNormalSprite != null)
+            {
+                commandSeal.sprite = ready && commandSealChargedSprite != null ? commandSealChargedSprite : commandSealNormalSprite;
+                commandSeal.color = aiming ? new Color(.55f, .96f, .86f, 1f) : Color.white;
+            }
+            else
+            {
+                commandSeal.color = aiming ? BattlePalette.Jade : ready ? UiFactory.Hex("CE4927") : UiFactory.Hex("8D3327");
+            }
+            if (commandSealGlow != null)
+            {
+                commandSealGlow.gameObject.SetActive(ready && !aiming);
+                if (ready && !aiming)
+                {
+                    float pulse = .74f + .26f * Mathf.Sin(uiClock * 5f);
+                    commandSealGlow.color = new Color(1f, 1f, 1f, pulse);
+                }
+            }
             stratagemStatus.color = aiming ? InkWash.Jade : InkWash.Gold;
             stratagemFill.color = ready ? Color.Lerp(InkWash.Gold, Color.white, .5f + .5f * Mathf.Sin(uiClock * 6f)) : InkWash.Gold;
 

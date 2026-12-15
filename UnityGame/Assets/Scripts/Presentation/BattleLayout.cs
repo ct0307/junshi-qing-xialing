@@ -43,9 +43,22 @@ namespace YanyiSandpan.Presentation
                 if (wide != null)
                     BattleWideStage.Create(ui, parent, wide.texture, viewY, viewH, frame.gameObject);
             }
-            ui.Box(parent, "沙盘内侧", 32, viewY, 1856, viewH, UiFactory.Hex("94A47B"));
+            if (reliefCompact && map != null)
+            {
+                // 全高地图延展底图，使上下边缘延续原画山水并自然融入柔雾墨晕，消除上下黑带硬切。
+                RawImage fullBg = ui.Rect(parent, "画卷全高底", 32, 0, 1856, 1080).gameObject.AddComponent<RawImage>();
+                fullBg.texture = map.texture;
+                fullBg.uvRect = new Rect(32f / 1920f, 0f, 1856f / 1920f, 1f);
+                fullBg.raycastTarget = false;
+            }
+            else
+            {
+                ui.Box(parent, "沙盘内侧", 32, viewY, 1856, viewH, UiFactory.Hex("94A47B"));
+            }
             RectTransform viewport = ui.Rect(parent, "沙盘视口", 32, viewY, 1856, viewH);
-            viewport.gameObject.AddComponent<RectMask2D>();
+            RectMask2D viewportMask = viewport.gameObject.AddComponent<RectMask2D>();
+            // 顶部留出额外可见空间，避免北侧弯道的高大敌将头冠与血条被上沿一刀裁切。
+            if (reliefCompact) viewportMask.padding = new Vector4(0f, 0f, 0f, -64f);
             RectTransform ground = ui.Rect(viewport, "战场坐标层", -32, gOffset - viewY, 1920, 1080);
             ground.localScale = new Vector3(1, gScale, 1);
             if (map != null)
@@ -56,21 +69,23 @@ namespace YanyiSandpan.Presentation
                 image.texture = map.texture;
                 image.uvRect = gridMap ? new Rect(0, 0, 1, 1) : new Rect(38f / 1920, 238f / 1080, 1844f / 1920, 698f / 1080);
                 image.raycastTarget = false;
-                if (!gridMap) image.gameObject.AddComponent<GroundEdgeFade>();
+                if (!gridMap || reliefCompact) image.gameObject.AddComponent<GroundEdgeFade>().Soft = reliefCompact;
             }
             return ground;
         }
     }
 
-    // 上下边缘使用短距离过渡，避免裁剪后的地图与沙盘留白出现硬接缝。
+    // 上下边缘使用短距离过渡，避免裁剪后的地图与全高山水底图出现硬接缝。
     public sealed class GroundEdgeFade : BaseMeshEffect
     {
+        public bool Soft;
+
         public override void ModifyMesh(VertexHelper helper)
         {
             if (!IsActive()) return;
             Rect rect = graphic.rectTransform.rect;
             helper.Clear();
-            float[] rows = { 0, .1f, .96f, 1 };
+            float[] rows = Soft ? new[] { 0f, .035f, .965f, 1f } : new[] { 0f, .1f, .96f, 1f };
             byte[] alpha = { 0, 255, 255, 0 };
             var image = (RawImage)graphic;
             Rect uv = image.uvRect;

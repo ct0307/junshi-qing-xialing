@@ -72,6 +72,17 @@ namespace YanyiSandpan.Presentation
             return sounds.TryGetValue(id, out clips) && clips.Length > 0;
         }
 
+        public AudioClip SoundAt(string id, int index)
+        {
+            AudioClip[] variants;
+            if (sounds.TryGetValue(id, out variants) && variants.Length > 0)
+            {
+                int clamped = ((index % variants.Length) + variants.Length) % variants.Length;
+                return variants[clamped];
+            }
+            return Fallback(id);
+        }
+
         public AudioClip Sound(string id)
         {
             AudioClip[] variants;

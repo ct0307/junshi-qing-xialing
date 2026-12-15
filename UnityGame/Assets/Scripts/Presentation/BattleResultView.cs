@@ -23,15 +23,19 @@ namespace YanyiSandpan.Presentation
             Image panel = AppTheme.Box(ui, overlay, "结算弹窗", 480, 150, 960, 780, BattlePalette.Silk);
             UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
             RectTransform content = panel.rectTransform;
+            Image bTop = ui.Box(content, "结算墨顶", 2, 2, 956, 182, Color.white, false);
+            Sprite bWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
+            if (bWash != null) { bTop.sprite = bWash; bTop.preserveAspect = false; }
+            else bTop.color = InkWash.Ink;
+            ui.Box(content, "结算分隔", 48, 174, 864, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .60f), false);
 
             UiSkin.SealBadge(ui, content, "结算印章", won ? "捷" : "失", 48, 39, 62, 66,
                 won ? BattlePalette.FactionShu : BattlePalette.Danger, 36);
             NamedLabel(ui, content, "结算标题", won ? "守关大捷" : "此局失守", 135, 30, 690, 75,
-                48, won ? BattlePalette.Jade : BattlePalette.Ink, TextAnchor.MiddleCenter);
+                48, won ? InkWash.Silk : InkWash.Alert, TextAnchor.MiddleCenter);
             string result = won ? "全部波次结束，城防仍存。" : GetDefeatReason(session);
             NamedLabel(ui, content, "结算说明", level.Name + "  ·  " + result, 48, 111, 864, 47,
-                25, BattlePalette.Ink, TextAnchor.MiddleCenter);
-            AppTheme.Box(ui, content, "结算分隔", 48, 175, 864, 2, BattlePalette.Mist, false);
+                25, InkWash.Gold, TextAnchor.MiddleCenter);
 
             int seconds = Math.Max(0, (int)Math.Floor(session.ElapsedSeconds));
             Stat(ui, content, "城防", session.CastleHealth + " / " + level.CastleMaxHealth,
@@ -58,7 +62,10 @@ namespace YanyiSandpan.Presentation
                 record += "\n未刷新纪录" + (recordResult.IsEqualRecord ? "（与最佳相同）" : "") + " · 已保存为最近通关";
             else if (!won) record += "\n未刷新纪录 · 本局未通关";
             else record += "\n未刷新纪录 · " + (recordResult == null ? "未提供本次纪录结果" : "本次纪录无效");
-            NamedLabel(ui, content, "结算时间纪录", record, 66, 452, 646, 112, 22, BattlePalette.Jade);
+            string tacticSummary = BattleTacticModalView.BuildResultSummaryLine(session);
+            if (!string.IsNullOrEmpty(tacticSummary))
+                record += "\n" + tacticSummary;
+            NamedLabel(ui, content, "结算时间纪录", record, 66, 446, 646, 130, 21, BattlePalette.Jade);
 
             string hint = won ? (hasNext ? "守关成功，可以继续下一关。" : "守关成功，可以重新选将再试。") :
                 "调整阵位覆盖与招募时机，再来一局。";

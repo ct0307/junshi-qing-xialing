@@ -28,28 +28,46 @@ namespace YanyiSandpan.Presentation
             shade.raycastTarget = true; StageBleed.Attach(shade, true);
             RectTransform panel = AppTheme.Box(ui, overlay, "竞速结算纸面", 340, 80, 1240, 920, BattlePalette.Silk).rectTransform;
             UiSkin.DoubleFrame(ui, panel, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
+            Image rTop = ui.Box(panel, "军报墨顶", 2, 2, 1236, 192, Color.white, false);
+            Sprite rWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
+            if (rWash != null) { rTop.sprite = rWash; rTop.preserveAspect = false; }
+            else rTop.color = InkWash.Ink;
+            ui.Box(panel, "分隔", 40, 184, 1160, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .60f), false);
             UiSkin.SealBadge(ui, panel, "结算令印", won ? "捷" : "失", 40, 36, 70, 75,
                 won ? BattlePalette.FactionShu : BattlePalette.Danger, 38);
-            AppTheme.Title(ui, panel, won ? "守关成功" : "此局失守", 140, 30, 790, 75, 46, BattlePalette.Jade);
-            AppTheme.Label(ui, panel, level.Name + " · " + (won ? "全部波次完成，城防仍存。" : (session.DefeatReason ?? "城防归零。")), 42, 118, 1156, 52, 26);
-            AppTheme.Box(ui, panel, "分隔", 40, 185, 1160, 2, BattlePalette.Line, false);
+            AppTheme.Title(ui, panel, won ? "守关大捷" : "此局失守", 140, 28, 790, 75, 46, won ? InkWash.Silk : InkWash.Alert);
+            AppTheme.Label(ui, panel, level.Name + " · " + (won ? "全部波次完成，城防仍存。" : (session.DefeatReason ?? "城防归零。")), 42, 118, 1156, 52, 26, InkWash.Gold);
 
             RectTransform main = ui.Rect(panel, "竞速结果摘要", 40, 204, 1160, 590);
             Stat(ui, main, "本次用时", BattleResultView.FormatRecordTime(snapshot.ElapsedSeconds), 0);
-            Stat(ui, main, "此前竞速最快", result.PreviousRecord == null ? "—" : BattleResultView.FormatRecordTime(result.PreviousRecord.ElapsedMilliseconds / 1000.0), 394);
-            Stat(ui, main, "快慢差值", Difference(result), 788);
-            AppTheme.Box(ui, main, "资格底", 0, 135, 1160, 140, BattlePalette.Mist);
-            AppTheme.Label(ui, main, Feedback(won, snapshot, result), 24, 148, 1112, 112, 29, snapshot.IsEligible ? BattlePalette.Jade : BattlePalette.Ink);
+            bool compare = won && result.PreviousRecord != null && result.HasValidTime;
+            Stat(ui, main, compare ? "此前竞速最快" : "敌将击退", compare
+                ? BattleResultView.FormatRecordTime(result.PreviousRecord.ElapsedMilliseconds / 1000.0)
+                : snapshot.DefeatedBossCount + " / " + snapshot.ExpectedBossCount, 394);
+            Stat(ui, main, compare ? "快慢差值" : won ? "剩余城防" : "守至波次", compare
+                ? Difference(result) : won ? session.CastleHealth + " / " + level.CastleMaxHealth
+                : session.CurrentWave + " / " + level.Waves.Count, 788);
+            AppTheme.Box(ui, main, "战况底", 0, 135, 1160, 140, InkWash.Ink);
+            string verdict = won ? Feedback(true, snapshot, result) : FirstBreach(level, session.FirstBreach);
+            AppTheme.Label(ui, main, verdict, 24, 148, 1112, 112, 27, InkWash.Silk);
+            string tacticSummary = BattleTacticModalView.BuildResultSummaryLine(session);
             AppTheme.Label(ui, main, "城防 " + session.CastleHealth + " / " + level.CastleMaxHealth + "    漏兵 " + snapshot.LeakedCount +
-                "    敌将击退 " + snapshot.DefeatedBossCount + " / " + snapshot.ExpectedBossCount + "    敌将突破 " + snapshot.BossBreachCount,
-                0, 300, 1160, 68, 28);
-            AppTheme.Label(ui, main, "守关成功，且全部敌将击退；普通漏兵允许。\n1×、2×、3×动态切换同榜，只有更快的合格用时才刷新。", 0, 387, 1160, 108, 25, BattlePalette.Muted);
+                "    敌将突破 " + snapshot.BossBreachCount + "    剩余军饷 " + session.Gold,
+                0, 290, 1160, 52, 27);
+            if (!string.IsNullOrEmpty(tacticSummary))
+            {
+                Text tacticLabel = AppTheme.Label(ui, main, tacticSummary, 0, 344, 1160, 44, 24, BattlePalette.Copper);
+                tacticLabel.gameObject.name = "结算本局军策";
+            }
+            string tip = won ? "守关成功并击退全部敌将即可参与竞速。普通漏兵不影响资格。\n三档倍率共用榜单，只有更快的合格用时才刷新纪录。"
+                : RetryTip(session);
+            AppTheme.Label(ui, main, tip, 0, string.IsNullOrEmpty(tacticSummary) ? 380 : 394, 1160, 102, 24, BattlePalette.Jade);
             string old = historical == null ? "—" : BattleResultView.FormatRecordTime(historical.ElapsedMilliseconds / 1000.0) + " · " + historical.SpeedSummary;
             bool useSameFormation = !won && retrySameFormation != null;
             AppTheme.Label(ui, main, (string.IsNullOrEmpty(ordinaryRecordIssue) ? "普通通关历史参考 " + old : ordinaryRecordIssue) + "\n" +
                 (next == null && won ? "本战役已到末关；可调整阵容挑战自己的竞速最快。" :
                  useSameFormation ? "原阵再战沿用上局名单与可部署站位；调整阵容保留名单。" :
-                 "调整阵容沿用本局名单；新局从初始军饷重新招募。"),
+                 level.FreePrepDeployment ? "调整阵容保留本局名单，备战时可免费部署全部守将。" : "调整阵容保留本局名单，新局从初始军饷重新招募。"),
                 0, 505, 1160, 82, 23, BattlePalette.Muted);
 
             RectTransform details = ui.Rect(panel, "竞速复盘详情", 40, 204, 1160, 590);
@@ -81,14 +99,15 @@ namespace YanyiSandpan.Presentation
                 bool expanded = !details.gameObject.activeSelf;
                 details.gameObject.SetActive(expanded); main.gameObject.SetActive(!expanded);
                 toggle.Label.text = expanded ? "收起详情" : "查看详情";
-            }, BattlePalette.Mist, 26);
+            }, InkWash.Glass, 26);
+            toggle.Label.color = InkWash.Gold;
             toggle.Rect.name = "竞速详情开关";
             UiFactory.ExpandHitArea(toggle.Background, 10);
             bool hasNext = won && next != null;
-            UiButton primaryRetry = ResultButton(ui, panel, useSameFormation ? "原阵再战" : "重新推演", 40, useSameFormation ? retrySameFormation : retry, hasNext ? BattlePalette.Mist : BattlePalette.Jade);
+            UiButton primaryRetry = ResultButton(ui, panel, useSameFormation ? "原阵再战" : "重新推演", 40, useSameFormation ? retrySameFormation : retry, hasNext ? BattlePalette.Mist : BattlePalette.Danger);
             if (useSameFormation) primaryRetry.Rect.name = "结算原阵再战";
             ResultButton(ui, panel, "调整阵容", 338, adjust, BattlePalette.Mist);
-            ResultButton(ui, panel, !won ? "下一关需先通关" : next == null ? "战役已结束" : "下一关", 636, next, hasNext ? BattlePalette.Jade : BattlePalette.Mist);
+            ResultButton(ui, panel, !won ? "下一关需先通关" : next == null ? "战役已结束" : "下一关", 636, next, hasNext ? BattlePalette.Danger : BattlePalette.Mist);
             ResultButton(ui, panel, "返回关卡", 934, levels, BattlePalette.Mist);
             return overlay;
         }
@@ -107,6 +126,17 @@ namespace YanyiSandpan.Presentation
             AppTheme.Label(ui, parent, title, x + 20, 8, 332, 36, 21, BattlePalette.Muted);
             AppTheme.Label(ui, parent, value, x + 20, 44, 332, 62, 35, BattlePalette.Ink);
         }
+        private static string RetryTip(BattleSession session)
+        {
+            if (session.Heroes.Count == 0)
+                return "再战建议    先在备战时点「一键布阵」，再开战。";
+            if (session.Gold >= 200)
+                return "再战建议    还有 " + session.Gold + " 军饷未用。\n在首个漏兵波次前，优先升阶能覆盖这条路线的守将。";
+            if (session.LastBreach != null && session.LastBreach.IsBoss)
+                return "再战建议    " + session.LastBreach.EnemyName + " 突破了城防。\n把单体强攻守将放在弯道内侧，留军令拦截敌将。";
+            return "再战建议    把群攻守将放在首次漏兵路线的弯道内侧。\n敌军密集时切回 1×，留出更多攻击时间。";
+        }
+
         private static string Difference(RaceRecordResult result)
         {
             if (!result.HasValidTime || result.PreviousRecord == null) return "—";

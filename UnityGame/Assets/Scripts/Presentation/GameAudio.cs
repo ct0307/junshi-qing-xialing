@@ -13,7 +13,7 @@ namespace YanyiSandpan.Presentation
         private static AudioPreferences preferences;
         private AudioCatalog catalog;
         private AudioMusicPlayer music;
-        private AudioVoicePool ui, ordinary, critical;
+        private AudioVoicePool ui, ordinary, critical, voice;
         private Func<double> clock;
         private readonly Dictionary<string, double> cooldowns = new Dictionary<string, double>();
         private readonly HashSet<int> phases = new HashSet<int>();
@@ -25,10 +25,11 @@ namespace YanyiSandpan.Presentation
         private string levelId = "huangjin";
         private bool battleOpen, battlePaused, applicationPaused, applicationUnfocused, terminal, reliefAudio;
         private float musicIntensity = 1, currentIntensity = 1, duck = 1;
-        private double duckUntil, resultEndsAt = -1;
-        private long soundSequence;
-        private string lastSoundCue;
+        private double duckUntil, resultEndsAt = -1, lastGoldAt = -10;
+        private long soundSequence, voiceSequence;
+        private string lastSoundCue, lastVoiceCue;
         private float lastBurstAt = -1;
+        private int goldStepIndex;
 
         private static AudioPreferences Settings
         {
@@ -40,11 +41,14 @@ namespace YanyiSandpan.Presentation
         }
         public static bool MusicEnabled { get { return Settings.MusicEnabled; } set { Settings.MusicEnabled = value; } }
         public static bool SoundEnabled { get { return Settings.SoundEnabled; } set { Settings.SoundEnabled = value; } }
+        public static bool VoiceEnabled { get { return Settings.VoiceEnabled; } set { Settings.VoiceEnabled = value; } }
         public static float MusicVolume { get { return Settings.MusicVolume; } set { Settings.MusicVolume = value; } }
         public static float SoundVolume { get { return Settings.SoundVolume; } set { Settings.SoundVolume = value; } }
         public static string CurrentMusicCue { get { return instance == null ? null : instance.music.CueId; } }
         public static string LastSoundCue { get { return instance == null ? null : instance.lastSoundCue; } }
         public static long SoundSequence { get { return instance == null ? 0 : instance.soundSequence; } }
+        public static string LastVoiceCue { get { return instance == null ? null : instance.lastVoiceCue; } }
+        public static long VoiceSequence { get { return instance == null ? 0 : instance.voiceSequence; } }
         public static bool MusicPaused { get { return instance != null && instance.music.IsPaused; } }
         public static bool SystemSuspended { get { return instance != null && (instance.applicationPaused || instance.applicationUnfocused); } }
 
@@ -73,6 +77,7 @@ namespace YanyiSandpan.Presentation
             instance.ui = new AudioVoicePool(parent.transform, "界面音", 1, Group(mixer, "UI"));
             instance.ordinary = new AudioVoicePool(parent.transform, "战斗音", 6, Group(mixer, "Battle"));
             instance.critical = new AudioVoicePool(parent.transform, "关键提示", 2, Group(mixer, "Critical"));
+            instance.voice = new AudioVoicePool(parent.transform, "武将语音", 1, Group(mixer, "Voice") ?? Group(mixer, "Critical"));
             if (UnityEngine.Object.FindAnyObjectByType<AudioListener>() == null) parent.AddComponent<AudioListener>();
             preferences.Changed += instance.ApplyPreferences;
             instance.ApplyPreferences();
@@ -97,13 +102,15 @@ namespace YanyiSandpan.Presentation
         {
             if (instance == null) return;
             instance.ResetSession(true); instance.levelId = string.IsNullOrEmpty(id) ? "huangjin" : id;
-            instance.musicIntensity = .708f; instance.music.Request("music.menu", 1); instance.ApplyMusicGate();
+            instance.musicIntensity = .78f;
+            string prepCue = !string.IsNullOrEmpty(instance.catalog.MusicPath("music.prep")) ? "music.prep" : "music.menu";
+            instance.music.Request(prepCue, 1); instance.ApplyMusicGate();
         }
 
         private void ResetSession(bool open)
         {
             battleOpen = open; battlePaused = terminal = reliefAudio = false; session = null;
-            resultEndsAt = -1; duckUntil = 0; duck = 1;
+            resultEndsAt = -1; duckUntil = 0; duck = 1; lastGoldAt = -10; goldStepIndex = 0;
             lastBurstAt = -1;
             cooldowns.Clear(); phases.Clear(); waves.Clear(); ordinaryPlays.Clear(); representativeSequences.Clear();
             StopBattleSounds();
@@ -121,8 +128,9 @@ namespace YanyiSandpan.Presentation
             if (instance.terminal) return;
             bool preparing = current.State == BattleState.Preparation;
             bool boss = current.Enemies.Exists(enemy => enemy.Health > 0 && enemy.Definition != null && enemy.Definition.IsBoss);
-            instance.musicIntensity = preparing || (!current.IsWaveActive && !boss) ? .708f : 1;
-            instance.music.Request(preparing ? "music.menu" : boss ? "music.boss" : "music.battle." + instance.levelId, 1);
+            instance.musicIntensity = preparing ? .78f : (!current.IsWaveActive && !boss) ? .75f : 1;
+            string prepCue = !string.IsNullOrEmpty(instance.catalog.MusicPath("music.prep")) ? "music.prep" : "music.menu";
+            instance.music.Request(preparing ? prepCue : boss ? "music.boss" : "music.battle." + instance.levelId, 1);
         }
 
         public static void SetBattlePaused(bool paused)
@@ -152,10 +160,15 @@ namespace YanyiSandpan.Presentation
         { music.SetPaused(SystemSuspended || battlePaused || !MusicEnabled || MusicVolume <= 0, SystemSuspended || !MusicEnabled || MusicVolume <= 0); }
         private void ApplyPreferences()
         {
-            if (!SoundEnabled || SoundVolume <= 0) { ui.Stop(); StopBattleSounds(); }
+            if (SoundVolume <= 0) { ui.Stop(); StopBattleSounds(); }
+            else
+            {
+                if (!SoundEnabled) { ui.Stop(); ordinary.Stop(); critical.Stop(); }
+                if (!VoiceEnabled && voice != null) voice.Stop();
+            }
             ApplyMusicGate();
         }
-        private void StopBattleSounds() { ordinary.Stop(); critical.Stop(); }
+        private void StopBattleSounds() { ordinary.Stop(); critical.Stop(); if (voice != null) voice.Stop(); }
 
         public static void Button() { if (instance != null) instance.Play("ui.click", instance.ui, false, .04, false); }
         public static void Reject() { if (instance != null) instance.Play("ui.reject", instance.ui, false, .08, false); }
@@ -164,7 +177,7 @@ namespace YanyiSandpan.Presentation
         {
             if (instance == null || item == null || !instance.battleOpen) return;
             if (item.Kind == "victory" || item.Kind == "defeat") { instance.Finish(item.Kind == "victory"); return; }
-            if (instance.terminal || instance.battlePaused || SystemSuspended || !SoundEnabled || SoundVolume <= 0) return;
+            if (instance.terminal || instance.battlePaused || SystemSuspended || SoundVolume <= 0 || (!SoundEnabled && !VoiceEnabled)) return;
             instance.HandleEvent(item);
         }
 
@@ -205,7 +218,11 @@ namespace YanyiSandpan.Presentation
                 string cue = BurstCues[Math.Min(burst.Tier, BurstCues.Length) - 1];
                 if (!instance.catalog.HasSound(cue)) cue = "enemy.defeat";
                 if (instance.Play(cue, instance.critical, true, .2, false))
+                {
                     instance.lastBurstAt = now;
+                    if (burst.Tier >= 3)
+                        instance.duckUntil = Math.Max(instance.duckUntil, instance.clock() + .55);
+                }
             }
             else if (instance.Play("enemy.defeat", instance.ordinary, true, .2, false, burst.Tier == 3 ? 1 : burst.Tier == 2 ? .95f : .8f))
             {
@@ -219,14 +236,19 @@ namespace YanyiSandpan.Presentation
             switch (item.Kind)
             {
                 case "stratagem_cast":
-                    PlayAlert("stratagem.cast", now, .7);
+                    PlayAlert("stratagem.cast", now, .85);
+                    if (!string.IsNullOrEmpty(item.HeroId))
+                        PlayVoice("voice.stratagem." + item.HeroId, now, .6, true);
                     break;
                 case "faction_combo":
                     Play("faction.combo", critical, true, .35, false);
                     break;
                 case "recruit":
                     string identity = item.HeroId == "lv_bu" || item.HeroId == "zhang_fei" || item.HeroId == "zhuge_liang" ? "identity." + item.HeroId : "action.recruit";
-                    Play(identity, critical, true, .06, false); break;
+                    Play(identity, critical, true, .06, false);
+                    if (!string.IsNullOrEmpty(item.HeroId))
+                        PlayVoice("voice.hero." + item.HeroId, now, 1.8, false);
+                    break;
                 case "upgrade": Play("action.upgrade", critical, true, .06, false); break;
                 case "faction_hit":
                     if (Ready("faction.hero." + item.HeroId, .8, now)) Play("attack.tactic", ordinary, true, .8, false, .26f);
@@ -241,17 +263,44 @@ namespace YanyiSandpan.Presentation
                     representativeSequences[item.HeroId] = item.AttackSequenceId;
                     // 每个真实序列只尝试一次主声，多目标命中不再次重播。
                     string skillCue = "skill." + item.HeroId;
-                    if (!catalog.HasSound(skillCue)) skillCue = "attack." + AttackGroup(item.HeroId);
+                    if (!catalog.HasSound(skillCue))
+                    {
+                        string mapped = AttackGroup(item.HeroId);
+                        skillCue = catalog.HasSound("attack." + mapped) ? "attack." + mapped : "attack." + FallbackAttackGroup(mapped);
+                    }
                     Play(skillCue, ordinary, true, .18, true);
+                    string skillVoiceKey = "voice.skill." + item.HeroId;
+                    if (IsReady(skillVoiceKey, now) && PlayVoice("voice.hero." + item.HeroId, now, 2.5, false))
+                        CommitCooldown(skillVoiceKey, 10.0, now);
                     break;
-                case "attack": case "fire": case "stun": case "slow":
+                case "attack": case "fire": case "stun": case "slow": case "poison": case "poison_spread": case "barricade": case "shockwave": case "vendetta":
                     if (IsRepresentativeId(item.HeroId) && (item.AttackSequenceId > 0 || representativeSequences.ContainsKey(item.HeroId))) return;
-                    string group = item.Kind == "fire" ? "fire" : item.Kind == "stun" || item.Kind == "slow" ? "control" : AttackGroup(item.HeroId);
+                    string group = item.Kind == "fire" ? "fire"
+                        : item.Kind == "poison" || item.Kind == "poison_spread" ? "poison"
+                        : item.Kind == "barricade" ? "phalanx"
+                        : item.Kind == "shockwave" ? "heavy_axe"
+                        : item.Kind == "vendetta" ? "command"
+                        : item.Kind == "stun" || item.Kind == "slow" ? "control"
+                        : AttackGroup(item.HeroId);
                     string heroKey = "cast.hero." + (item.HeroId ?? "control");
                     if (!Ready(heroKey, .1, now) || !Ready("cast.group." + group, .08, now)) return;
-                    Play("attack." + group, ordinary, true, .08, true); break;
+                    string attackCue = "attack." + group;
+                    if (!catalog.HasSound(attackCue)) attackCue = "attack." + FallbackAttackGroup(group);
+                    Play(attackCue, ordinary, true, .08, true); break;
                 case "hit": Play("combat.hit", ordinary, true, .12, true); break;
-                case "kill": Play("enemy.defeat", ordinary, true, .25, false); break;
+                case "kill":
+                    Play("enemy.defeat", ordinary, true, .25, false);
+                    if (item.Amount > 0 && catalog.HasSound("reward.gold") && IsReady("reward.gold.step", now))
+                    {
+                        int nextStep = (now - lastGoldAt > 1.2) ? 0 : goldStepIndex;
+                        if (PlayAt("reward.gold", nextStep, ordinary, true, .08, false, .68f))
+                        {
+                            goldStepIndex = nextStep + 1;
+                            lastGoldAt = now;
+                            CommitCooldown("reward.gold.step", .14, now);
+                        }
+                    }
+                    break;
                 case "leak": PlayAlert("castle.leak", now, .26, .4); break;
                 case "wave":
                     if (!waves.Add((int)item.Amount)) break;
@@ -268,6 +317,49 @@ namespace YanyiSandpan.Presentation
             }
         }
 
+        private bool PlayVoice(string cueId, double now, double cooldown, bool bypassGlobalCooldown)
+        {
+            if (voice == null || !VoiceEnabled || SoundVolume <= 0 || SystemSuspended || battlePaused || terminal) return false;
+            if (!catalog.HasSound(cueId)) return false;
+            if (!bypassGlobalCooldown && !IsReady("voice.global", now)) return false;
+            AudioCue cue = catalog.Cue(cueId);
+            AudioClip clip = catalog.Sound(cueId);
+            if (!voice.Play(clip, cue.Gain, cue.Priority, false, now, SoundVolume, 0f)) return false;
+            CommitCooldown("voice.global", cooldown, now);
+            voiceSequence++;
+            lastVoiceCue = cueId;
+            duckUntil = Math.Max(duckUntil, now + .95);
+            return true;
+        }
+
+        private bool IsReady(string key, double now)
+        {
+            double next;
+            return !cooldowns.TryGetValue(key, out next) || now + .00001 >= next;
+        }
+
+        private void CommitCooldown(string key, double seconds, double now)
+        {
+            cooldowns[key] = now + seconds;
+        }
+
+        private bool PlayAt(string id, int variantIndex, AudioVoicePool pool, bool battle, double minimumCooldown, bool variedPitch, float gain = 1)
+        {
+            if (SystemSuspended || !SoundEnabled || SoundVolume <= 0 || (battle && (battlePaused || terminal))) return false;
+            double now = clock();
+            bool normal = pool == ordinary;
+            if (normal && !HasOrdinaryBudget(now)) return false;
+            string key = "cue." + id;
+            double next;
+            if (cooldowns.TryGetValue(key, out next) && now + .00001 < next) return false;
+            AudioCue cue = catalog.Cue(id);
+            AudioClip clip = catalog.SoundAt(id, variantIndex);
+            if (!pool.Play(clip, cue.Gain * gain, cue.Priority, variedPitch, now, SoundVolume * (normal ? duck : 1), 0f)) return false;
+            cooldowns[key] = now + Math.Max(minimumCooldown, cue.Cooldown);
+            if (normal) ordinaryPlays.Enqueue(now);
+            soundSequence++; lastSoundCue = id; return true;
+        }
+
         private void PlayAlert(string id, double now, double duration, double cooldown = 0)
         {
             // 较短的城防提示不能截断先前军令或预警的让位时间。
@@ -275,7 +367,10 @@ namespace YanyiSandpan.Presentation
         }
 
         private static bool IsRepresentativeId(string id)
-        { return id == "lv_bu" || id == "zhou_yu" || id == "zhuge_liang" || id == "zhang_fei" || id == "huang_zhong"; }
+        {
+            return id == "lv_bu" || id == "zhou_yu" || id == "zhuge_liang" || id == "zhang_fei" || id == "huang_zhong"
+                || id == "gao_shun" || id == "jia_xu" || id == "dian_wei" || id == "sun_ce" || id == "ju_yi" || id == "liu_bei" || id == "sun_quan";
+        }
 
         private bool Ready(string key, double seconds, double now)
         {
@@ -330,7 +425,27 @@ namespace YanyiSandpan.Presentation
                 case "zhang_fei": case "zhuge_liang": case "zhang_jiao": case "sima_yi": return "control";
                 case "guo_jia": case "cao_cao": case "diao_chan": case "pang_tong": return "tactic";
                 case "hua_tuo": case "lu_su": return "support";
+                case "xu_huang": case "yan_liang": case "wei_yan": return "heavy_axe";
+                case "dian_wei": case "gan_ning": case "zhou_tai": case "sun_ce": case "xiahou_dun": return "twin_blade";
+                case "ju_yi": case "zhang_he": case "gongsun_zan": return "heavy_crossbow";
+                case "jia_xu": return "poison";
+                case "gao_shun": case "yu_jin": return "phalanx";
+                case "liu_bei": case "sun_quan": case "fa_zheng": case "lu_kang": case "chen_gong": return "command";
                 default: return "melee";
+            }
+        }
+
+        private static string FallbackAttackGroup(string group)
+        {
+            switch (group)
+            {
+                case "heavy_axe":
+                case "twin_blade": return "melee";
+                case "heavy_crossbow": return "bow";
+                case "poison": return "fire";
+                case "phalanx": return "control";
+                case "command": return "tactic";
+                default: return group;
             }
         }
 
@@ -346,6 +461,7 @@ namespace YanyiSandpan.Presentation
             ui.Advance(now, SoundEnabled && !SystemSuspended ? SoundVolume : 0);
             ordinary.Advance(now, SoundEnabled && !SystemSuspended && !battlePaused ? SoundVolume * duck : 0);
             critical.Advance(now, SoundEnabled && !SystemSuspended && !battlePaused ? SoundVolume : 0);
+            if (voice != null) voice.Advance(now, VoiceEnabled && !SystemSuspended && !battlePaused ? SoundVolume : 0);
             if (terminal && !SystemSuspended && (music.CueId == "music.victory" || music.CueId == "music.defeat"))
             {
                 if (resultEndsAt < 0) resultEndsAt = now + music.ClipLength;

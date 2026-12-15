@@ -16,6 +16,7 @@ namespace YanyiSandpan.Presentation
                 (consumed.TryGetValue(id, out last) && last == sequence)) return false;
             pending.Remove(id); consumed[id] = sequence; return true;
         }
+        public void Remove(string id) { if (!string.IsNullOrEmpty(id)) { pending.Remove(id); consumed.Remove(id); } }
         public void Clear() { pending.Clear(); consumed.Clear(); }
     }
 }

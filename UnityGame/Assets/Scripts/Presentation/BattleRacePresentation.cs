@@ -63,10 +63,12 @@ namespace YanyiSandpan.Presentation
                 button.Button.interactable = interactable;
                 if (dark)
                 {
-                    button.Background.color = selected ? InkWash.Glass : Color.clear;
-                    button.Label.color = selected ? InkWash.Gold : InkWash.Silk;
+                    button.Background.color = Color.clear;
+                    button.Label.color = selected ? InkWash.Gold : new Color(InkWash.Silk.r, InkWash.Silk.g, InkWash.Silk.b, .78f);
                 }
                 else ui.Border(button.Background, selected ? BattlePalette.Ink : BattlePalette.Line, selected ? 1.5f : 1);
+                Image markerImg = markers[index].GetComponent<Image>();
+                if (dark && markerImg != null) markerImg.color = InkWash.Gold;
                 markers[index].SetActive(selected);
             }
         }

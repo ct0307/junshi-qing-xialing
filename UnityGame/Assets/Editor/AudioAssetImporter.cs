@@ -15,8 +15,8 @@ public sealed class AudioAssetImporter : AssetPostprocessor
     {
         AudioImporterSampleSettings settings = importer.defaultSampleSettings;
         settings.loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
-        settings.compressionFormat = music ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.PCM;
-        settings.quality = .7f;
+        settings.compressionFormat = AudioCompressionFormat.Vorbis;
+        settings.quality = music ? .68f : .65f;
         settings.preloadAudioData = !music;
         settings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
         importer.defaultSampleSettings = settings;
@@ -32,11 +32,13 @@ public sealed class AudioAssetImporter : AssetPostprocessor
             var importer = AssetImporter.GetAtPath(path) as AudioImporter;
             if (importer == null) continue;
             bool music = path.Contains("/Music/");
+            float expectedQuality = music ? .68f : .65f;
             AudioImporterSampleSettings current = importer.defaultSampleSettings;
             if (current.loadType == (music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad) &&
-                current.compressionFormat == (music ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.PCM) && importer.forceToMono == !music &&
+                current.compressionFormat == AudioCompressionFormat.Vorbis && importer.forceToMono == !music &&
                 importer.loadInBackground == music && current.preloadAudioData == !music &&
-                Math.Abs(current.quality - .7f) < .001f) continue;
+                current.sampleRateSetting == AudioSampleRateSetting.PreserveSampleRate &&
+                Math.Abs(current.quality - expectedQuality) < .001f) continue;
             Apply(importer, music); importer.SaveAndReimport();
         }
     }

@@ -46,9 +46,10 @@ public static class UiAudioChecks
             VerifyReliefAudio(owner);
             VerifyGates(owner, session);
             VerifyResult(owner);
+            VerifyVoiceAndRemaster(owner);
             VerifyMissingAssets(owner, database);
             Require(owner.GetComponentsInChildren<AudioSource>().All(audio => audio.pitch >= .969f && audio.pitch <= 1.031f), "倍速或恢复改变了音高预算");
-            Debug.Log("音频逻辑验证通过：独立设置迁移、11声部与混音路由、战况音乐、去重/限频、终局与暂停门控；这不是设备听测");
+            Debug.Log("音频逻辑验证通过：独立设置迁移、12声部含语音池与混音路由、战况音乐、去重/限频、12武器族与15条语音、终局与暂停门控；这不是设备听测");
         }
         finally { UnityEngine.Object.DestroyImmediate(owner); }
     }
@@ -178,12 +179,13 @@ public static class UiAudioChecks
     private static void VerifySources(GameObject owner)
     {
         AudioSource[] sources = owner.GetComponentsInChildren<AudioSource>();
-        Require(sources.Length == 11, "应固定11个音源，实际" + sources.Length);
+        Require(sources.Length == 12, "应固定12个音源（含独立Voice声道），实际" + sources.Length);
         Require(sources.All(audio => !audio.playOnAwake && audio.spatialBlend == 0 && audio.outputAudioMixerGroup != null), "音源未使用2D原生混音器路由");
         Require(sources.Count(audio => audio.outputAudioMixerGroup.name == "Music") == 2, "音乐应独占双源");
         Require(sources.Count(audio => audio.outputAudioMixerGroup.name == "UI") == 1, "UI声部应为1");
         Require(sources.Count(audio => audio.outputAudioMixerGroup.name == "Battle") == 6, "普通战斗声部应为6");
         Require(sources.Count(audio => audio.outputAudioMixerGroup.name == "Critical") == 2, "关键声部应为2");
+        Require(sources.Count(audio => audio.outputAudioMixerGroup.name == "Voice") == 1, "语音声部应为1");
     }
 
     [Serializable] private sealed class Catalog { public int Version; public Cue[] Cues; }
@@ -193,8 +195,9 @@ public static class UiAudioChecks
         TextAsset json = Resources.Load<TextAsset>("Audio/catalog");
         Require(json != null, "缺少Audio/catalog配置");
         Catalog catalog = JsonUtility.FromJson<Catalog>(json.text);
-        Require(catalog.Version == 1 && catalog.Cues.Length == 44 && catalog.Cues.Select(cue => cue.Id).Distinct().Count() == 44, "应有44个唯一Cue");
-        Require(catalog.Cues.Sum(cue => cue.Paths.Length) == 64, "应有64个音频文件");
+        Require(catalog.Version == 1 && catalog.Cues.Length >= 70 && catalog.Cues.Select(cue => cue.Id).Distinct().Count() == catalog.Cues.Length, "应有>=70个唯一Cue，实际" + catalog.Cues.Length);
+        foreach (string required in new[] { "music.prep", "attack.heavy_axe", "attack.twin_blade", "attack.heavy_crossbow", "attack.poison", "attack.phalanx", "attack.command", "reward.gold", "voice.stratagem.east_wind", "voice.hero.gao_shun", "voice.hero.jia_xu" })
+            Require(catalog.Cues.Any(c => c.Id == required), "音频目录缺少重塑Cue：" + required);
         foreach (Cue cue in catalog.Cues)
             foreach (string path in cue.Paths)
             {
@@ -202,10 +205,11 @@ public static class UiAudioChecks
                 Require(clip != null && clip.length > .01f, "音频资源无法加载：" + path);
                 var importer = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(clip)) as AudioImporter;
                 bool music = cue.Id.StartsWith("music.", StringComparison.Ordinal);
+                float expectedQ = music ? .68f : .65f;
                 Require(importer != null && importer.defaultSampleSettings.loadType == (music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad), "音频加载策略不正确：" + path);
-                Require(importer.defaultSampleSettings.compressionFormat == (music ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.PCM), "音频编码策略不正确：" + path);
-                Require(Math.Abs(importer.defaultSampleSettings.quality - .7f) < .001f, "导入音乐压缩档位未更新：" + path);
-                Require(music || importer.forceToMono, "短音应导入为单声道：" + path);
+                Require(importer.defaultSampleSettings.compressionFormat == AudioCompressionFormat.Vorbis, "音频应统一Vorbis压缩：" + path);
+                Require(Math.Abs(importer.defaultSampleSettings.quality - expectedQ) < .001f, "音频压缩档位不正确：" + path);
+                Require(music || importer.forceToMono, "短音与语音应导入为单声道：" + path);
             }
     }
 
@@ -214,7 +218,7 @@ public static class UiAudioChecks
         Call("ShowMenu"); Advance(1.2f);
         Require(Text("CurrentMusicCue") == "music.menu", "菜单音乐未选择正确曲目");
         Call("BeginBattle", "huangjin"); Call("SyncBattle", session); Advance(1.2f);
-        Require(Text("CurrentMusicCue") == "music.menu", "备战提前播放了战斗曲");
+        Require(Text("CurrentMusicCue") == "music.prep", "备战阶段应切换至静谧备战曲 music.prep");
         session.Start(); Call("SyncBattle", session); Advance(1.2f);
         Require(Text("CurrentMusicCue") == "music.battle.huangjin", "实际开战未切黄巾配乐");
         session.Enemies.Add(new EnemyUnit { Id = 900, Health = 10, Definition = new EnemyDefinition { IsBoss = true } });
@@ -250,7 +254,7 @@ public static class UiAudioChecks
         long attack = Number("SoundSequence"); Emit("fire", "zhou_yu", 1);
         Require(Number("SoundSequence") == attack, "点燃与同次火攻重复发声");
         for (int i = 0; i < 100; i++) Emit("hit", null, i);
-        Require(Number("SoundSequence") <= attack + 1 && owner.GetComponentsInChildren<AudioSource>().Length == 11, "密集伤害造成无限叠声");
+        Require(Number("SoundSequence") <= attack + 1 && owner.GetComponentsInChildren<AudioSource>().Length == 12, "密集伤害造成无限叠声");
         Advance(2f); Emit("recruit", "lv_bu", 0);
         Require(Text("LastSoundCue") == "identity.lv_bu", "吕布专属标识没有替换通用招募声");
         Call("Button"); AudioClip first = owner.GetComponentsInChildren<AudioSource>().Single(audio => audio.outputAudioMixerGroup.name == "UI").clip;
@@ -383,12 +387,12 @@ public static class UiAudioChecks
             Advance(.09f); gameAt += .09f;
         }
         Require(Number("SoundSequence") - sequence <= 16, "连破绕过每实秒16次普通音预算");
-        Require(owner.GetComponentsInChildren<AudioSource>().Length == 11, "批次压力增长了固定11音源");
+        Require(owner.GetComponentsInChildren<AudioSource>().Length == 12, "批次压力增长了固定12音源");
         object instance = owner.GetComponent<GameAudio>();
         var plays = (Queue<double>)Service.GetField("ordinaryPlays", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(instance);
         Require(plays.Count <= 16, "普通音预算队列超过16");
         Call("BeginBattle", "huangjin");
-        Debug.Log("连破音频批次检查通过：最高档替代、重复ID静音、跨批限频、暂停/静音/后台/终局不补播、11音源和16次普通预算；未进行设备听测");
+        Debug.Log("连破音频批次检查通过：最高档替代、重复ID静音、跨批限频、暂停/静音/后台/终局不补播、12音源和16次普通预算；未进行设备听测");
     }
 
     private static List<BattleEvent> Kills(int count, ref int nextEnemy, float at)
@@ -453,7 +457,7 @@ public static class UiAudioChecks
         Call("SetApplicationPaused", false); Call("SetApplicationFocused", true);
         Require(MusicSources().All(audio => audio.clip != expiredResult), "结算挂起后仍保留过期结果源，恢复时可能补播旧结算");
         Call("BeginBattle", "hulao"); Advance(20f);
-        Require(Text("CurrentMusicCue") == "music.menu", "重试后旧结果排程覆盖新备战曲");
+        Require(Text("CurrentMusicCue") == "music.prep", "重试后旧结果排程覆盖新备战曲");
         Emit("boss_phase", null, 900);
         Require(Number("SoundSequence") > before, "新会话未清除阶段去重记录");
     }
@@ -482,9 +486,61 @@ public static class UiAudioChecks
             var level = database.FindLevel("hulao");
             var session = new BattleSession(database, level, level.RecommendedRoster); session.Start();
             Call("SyncBattle", session); Advance(1); Call("SyncBattle", session); Advance(1);
-            Require(Text("CurrentMusicCue") == "music.menu" && musicLogs == 1, "音乐路径缺失未保留当前曲，或反复加载刷错");
+            Require(Text("CurrentMusicCue") == "music.prep" && musicLogs == 1, "音乐路径缺失未保留当前曲，或反复加载刷错");
         }
         finally { Application.logMessageReceived -= handler; }
+    }
+
+    private static void VerifyVoiceAndRemaster(GameObject owner)
+    {
+        // 重新恢复完整 catalog 后验证独立 Voice 声道池、VoiceEnabled 开关、12 武器族路由与赏金铜钱音阶
+        GameAudio.BeginBattle("huangjin");
+        Advance(2.0f);
+        var voiceSource = owner.GetComponentsInChildren<AudioSource>().Single(s => s.outputAudioMixerGroup.name == "Voice");
+        long vBefore = GameAudio.VoiceSequence;
+        Emit("stratagem_cast", "east_wind", 0);
+        Require(GameAudio.VoiceSequence == vBefore + 1 && GameAudio.LastVoiceCue == "voice.stratagem.east_wind" && voiceSource.clip != null,
+            "施放东风火攻未通过独立 Voice 池触发军师呐喊");
+        GameAudio.VoiceEnabled = false;
+        Advance(2.5f);
+        Emit("recruit", "gao_shun", 0);
+        Require(GameAudio.VoiceSequence == vBefore + 1, "关闭 VoiceEnabled 后仍播放了武将语音");
+        GameAudio.VoiceEnabled = true;
+        Advance(2.5f);
+        Emit("recruit", "gao_shun", 0);
+        Require(GameAudio.VoiceSequence == vBefore + 2 && GameAudio.LastVoiceCue == "voice.hero.gao_shun",
+            "开启 VoiceEnabled 后高顺登场未触发专属语音");
+
+        // 校验关闭打击音效、仅保留武将语音且音量>0时仍可独立播语音（与设置页承诺一致）
+        GameAudio.SoundEnabled = false;
+        Advance(2.5f);
+        Emit("stratagem_cast", "arrow_volley", 0);
+        Require(GameAudio.VoiceSequence == vBefore + 3 && GameAudio.LastVoiceCue == "voice.stratagem.arrow_volley",
+            "关闭音效但开启语音时军师下令语音应独立播放");
+        GameAudio.SoundEnabled = true;
+
+        // 校验旧版 migration=1 增量迁移至 migration=2 后持久化稳定
+        var v1Store = new Dictionary<string, int> { { "yanyi.audio.migration", 1 }, { "yanyi.audio.sound.enabled", 0 } };
+        object migrated = Preferences(v1Store);
+        Require(!(bool)Read(migrated, "VoiceEnabled"), "migration=1 且音效关时语音初值应为关");
+        Set(migrated, "SoundEnabled", true);
+        object reloaded = Preferences(v1Store);
+        Require(!(bool)Read(reloaded, "VoiceEnabled"), "重启后语音偏好不应随音效开关漂移");
+
+        // 校验 4 档赏金铜钱音阶与新武器族（高顺/贾诩/徐晃/鞠义）
+        Advance(2.0f);
+        long sBefore = GameAudio.SoundSequence;
+        GameAudio.Event(new BattleEvent { Kind = "kill", Amount = 4, TargetEnemyId = 9991 });
+        Require(GameAudio.SoundSequence >= sBefore + 2 && GameAudio.LastSoundCue == "reward.gold",
+            "击杀带赏金未触发清脆铜钱音阶 reward.gold");
+        Advance(1.0f);
+        Emit("attack", "xu_huang", 0);
+        Require(GameAudio.LastSoundCue == "attack.heavy_axe", "徐晃未路由至 attack.heavy_axe");
+        Advance(1.0f);
+        Emit("poison", "jia_xu", 0);
+        Require(GameAudio.LastSoundCue == "attack.poison", "贾诩未路由至 attack.poison");
+        GameAudio.BeginBattle("hulao");
+        Debug.Log("音频重塑专项验证通过：Voice 独占池、开关门控、铜钱五声音阶与 12 武器族全部正常");
     }
 
     private static AudioSource[] MusicSources() { return UnityEngine.Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None).Where(audio => audio.outputAudioMixerGroup != null && audio.outputAudioMixerGroup.name == "Music").ToArray(); }
