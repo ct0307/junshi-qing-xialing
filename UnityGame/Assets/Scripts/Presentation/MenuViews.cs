@@ -77,9 +77,35 @@ namespace YanyiSandpan.Presentation
             float heroBadgeW = heroBadge.Length >= 5 ? 160f : 138f;
             DrawAttributePill(left, heroBadge, 256, 584, heroBadgeW, 44, InkWash.Glass, InkWash.Jade);
             DrawAttributePill(left, "离线单机", 256 + heroBadgeW + 16, 584, 138, 44, InkWash.Glass, InkWash.Jade);
-            UiButton start = Primary(left, "开始推演  ›", 102, 686, 466, 106, game.ShowLevels, 40);
+            bool hasMeta = database.Meta != null && database.Meta.Enabled && game.Meta != null;
+            UiButton start = Primary(left, "开始推演  ›", 102, hasMeta ? 654 : 686, 466, hasMeta ? 96 : 106, game.ShowLevels, hasMeta ? 38 : 40);
             UiFactory.ExpandHitArea(start.Background, 12);
-            AppTheme.Label(ui, left, "每局最多十将 · 同关敌将不可选 · 纪录本机保存", 102, 820, 670, 46, 22, InkWash.Gold);
+            if (hasMeta)
+            {
+                float entryY = 766f;
+                float entryW = 148f;
+                float entryH = 74f;
+                float entryGap = 11f;
+
+                UiButton rosterBtn = MetaMenuTile(left, "名将录", database.Heroes.Count + "将图鉴", 102, entryY, entryW, entryH, game.ShowMetaRoster);
+                rosterBtn.Rect.name = "主菜单名将录";
+
+                int claimable = game.Meta.ClaimableAchievementCount;
+                UiButton achBtn = MetaMenuTile(left, "军功簿", claimable > 0 ? "可领 " + claimable + " 项" : "成就进度",
+                    102 + entryW + entryGap, entryY, entryW, entryH, game.ShowMetaAchievements);
+                achBtn.Rect.name = "主菜单军功簿";
+                if (claimable > 0)
+                {
+                    Image dot = ui.Circle(achBtn.Rect, "军功红点", entryW - 26, -8, 30, 30, BattlePalette.Danger);
+                    AppTheme.Label(ui, dot.rectTransform, claimable > 9 ? "9+" : claimable.ToString(), 0, 0, 30, 30, 17, InkWash.Silk, TextAnchor.MiddleCenter);
+                }
+
+                string docSub = !game.Meta.DoctrineEnabled ? "净阵模式" : ("军功 " + game.Meta.MeritBalance);
+                UiButton docBtn = MetaMenuTile(left, "军略养成", docSub,
+                    102 + (entryW + entryGap) * 2f, entryY, entryW, entryH, game.ShowMetaDoctrine);
+                docBtn.Rect.name = "主菜单军略";
+            }
+            AppTheme.Label(ui, left, "每局最多十将 · 同关敌将不可选 · 纪录本机保存", 102, hasMeta ? 856 : 820, 670, 46, 22, InkWash.Gold);
 
             string[] ids = { "guan_yu", "zhao_yun", "zhuge_liang" };
             for (int i = 0; i < ids.Length; i++)
@@ -147,11 +173,19 @@ namespace YanyiSandpan.Presentation
                 sub.text = level.Subtitle;
                 bosses.text = "敌将   " + BossNames(level);
                 bool cleared = game.Progress.IsCleared(level.Id);
-                RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
+                bool metaActive = game.IsMetaBonusActiveForBattle();
+                RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true, metaActive));
                 values[0].text = race == null ? "—" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0);
-                values[1].text = cleared ? game.Progress.GetBestCastle(level.Id) + " / " + level.CastleMaxHealth : "尚未通关";
+                int bestCastle = game.Progress.GetBestCastle(level.Id);
+                values[1].text = !cleared ? "尚未通关" : (bestCastle > level.CastleMaxHealth ? bestCastle + "（基础 " + level.CastleMaxHealth + "）" : bestCastle + " / " + level.CastleMaxHealth);
                 values[2].text = level.Waves.Count + " 波敌军";
-                values[3].text = DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + " 处玉石阵台";
+                string terrainStr = DeploymentRules.Active(level) ? "区域自由布阵" : level.Slots.Count + " 处玉石阵台";
+                if (database.Meta != null && database.Meta.Enabled && game.Meta != null)
+                {
+                    if (!game.Meta.DoctrineEnabled) terrainStr += " · 净阵";
+                    else terrainStr += metaActive ? (" · 军略Lv." + game.Meta.TotalDoctrineLevel) : " · 净阵(0级)";
+                }
+                values[3].text = terrainStr;
                 go.Label.text = cleared ? "再战推演  ›" : "查看敌情  ›";
             };
 
@@ -205,7 +239,7 @@ namespace YanyiSandpan.Presentation
                 ? "军令 · " + level.Stratagem.Name + "    " + level.Stratagem.Description
                 : level.Story;
             AppTheme.Label(ui, root, tactic, 48, 866, 1076, 86, 25, InkWash.Silk);
-            RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true));
+            RaceRecord race = game.Progress.GetRaceRecord(level.Id, BattleSession.ResolveRuleVersion(level, true, game.IsMetaBonusActiveForBattle()));
             AppTheme.Label(ui, root, "竞速最快   " + (race == null ? "—  守城成功并击退全部敌将后建立" :
                 BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0)), 48, 976, 1076, 52, 23, InkWash.Jade);
 
@@ -237,12 +271,15 @@ namespace YanyiSandpan.Presentation
                     AppTheme.Label(ui, card.transform, BossSkill(enemy.Skill), x, y + 112, 700 - x, 76, 21, InkWash.Silk, TextAnchor.UpperLeft);
                 }
             }
+            MetaBattleBonus intelBonus = game.Meta != null ? game.Meta.BuildBattleBonus() : null;
+            int effInitGold = level.InitialGold + (intelBonus != null && intelBonus.IsActive ? intelBonus.BonusInitialGold : 0);
+            int effCastleMax = level.CastleMaxHealth + (intelBonus != null && intelBonus.IsActive ? intelBonus.BonusCastleHealth : 0);
             Image supply = AppTheme.Box(ui, root, "本关军备卡", 1160, 798, 716, 126, InkWash.Ink);
             UiSkin.Icon(ui, supply.transform, UiSkin.IconGoldPath, 22, 22, 32, InkWash.Gold, "军备军饷图");
-            AppTheme.Label(ui, supply.transform, "初始军饷 " + level.InitialGold + "  ·  每进军秒 +" + level.IncomePerSecond,
+            AppTheme.Label(ui, supply.transform, "初始军饷 " + effInitGold + "  ·  每进军秒 +" + level.IncomePerSecond,
                 64, 14, 406, 48, 24, InkWash.Gold);
             UiSkin.Icon(ui, supply.transform, UiSkin.IconCastlePath, 464, 22, 32, InkWash.Jade, "军备城防图");
-            AppTheme.Label(ui, supply.transform, "城防上限 " + level.CastleMaxHealth, 506, 14, 200, 48, 24, InkWash.Silk);
+            AppTheme.Label(ui, supply.transform, "城防上限 " + effCastleMax, 506, 14, 200, 48, 24, InkWash.Silk);
             AppTheme.Label(ui, supply.transform, "本关敌将不可入阵，守完 " + level.Waves.Count + " 波且城防仍存即通关。", 24, 68, 668, 40, 22, InkWash.Silk);
             UiButton go = Primary(root, "前往选将  ›", 1160, 950, 716, 90, () => game.ShowRoster(level), 34);
             UiFactory.ExpandHitArea(go.Background, 10);
@@ -744,6 +781,16 @@ namespace YanyiSandpan.Presentation
             if (maxActualHp <= 0) return "生命 " + Mathf.CeilToInt(enemy.MaxHealth);
             string waveTag = waves.Count == 1 ? "第" + waves[0] + "波" : "第" + string.Join("/", waves.ConvertAll(x => x.ToString()).ToArray()) + "波";
             return waveTag + " · 生命 " + maxActualHp;
+        }
+
+        private UiButton MetaMenuTile(Transform parent, string title, string subtitle, float x, float y, float w, float h, System.Action action)
+        {
+            UiButton btn = AppTheme.Button(ui, parent, "", x, y, w, h, action, InkWash.Glass, 22);
+            UiSkin.DrawRectBorder(ui, btn.Rect, "玉简描金", 3, 3, w - 6, h - 6, 1.2f, BattlePalette.Copper);
+            AppTheme.Title(ui, btn.Rect, title, 8, 8, w - 16, 34, 24, InkWash.Silk, TextAnchor.MiddleCenter);
+            AppTheme.Label(ui, btn.Rect, subtitle, 8, 42, w - 16, 24, 17, InkWash.Gold, TextAnchor.MiddleCenter);
+            UiFactory.ExpandHitArea(btn.Background, 6, 8, 6, 8);
+            return btn;
         }
 
         private string BossNames(LevelDefinition level)

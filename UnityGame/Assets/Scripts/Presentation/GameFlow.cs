@@ -10,6 +10,7 @@ namespace YanyiSandpan.Presentation
     public sealed class GameFlow : IDisposable
     {
         public GameProgress Progress { get; private set; }
+        public MetaProfileService Meta { get; private set; }
         public IList<LevelDefinition> CampaignLevels { get; private set; }
         public string PageKind { get; private set; }
         public event Action<string> PageChanged;
@@ -42,10 +43,16 @@ namespace YanyiSandpan.Presentation
         private bool AcceptsApplicationInput { get { return !applicationPaused && applicationFocused; } }
 
         public GameFlow(UiFactory ui, RectTransform root, GameDatabase database, GameProgress progress)
+            : this(ui, root, database, progress, null)
+        {
+        }
+
+        public GameFlow(UiFactory ui, RectTransform root, GameDatabase database, GameProgress progress, MetaProfileService meta)
         {
             if (ui == null || root == null || database == null || progress == null)
                 throw new ArgumentNullException("界面、内容与记录不能为空");
             this.ui = ui; this.root = root; this.database = database; Progress = progress;
+            Meta = meta ?? new MetaProfileService(new InMemoryMetaStorage(), database, progress);
             var orderedLevels = new List<LevelDefinition>();
             LevelDefinition firstBattle = database.FindLevel("huangjin");
             if (firstBattle != null) orderedLevels.Add(firstBattle);
@@ -70,6 +77,10 @@ namespace YanyiSandpan.Presentation
 
         public void ShowMainMenu() { menus.Main(NewPage("Main")); }
         public void ShowLevels() { menus.Levels(NewPage("Levels")); }
+        public void ShowMetaRoster() { MetaRosterView.Build(NewPage("MetaRoster"), this, ui, database, Meta); }
+        public void ShowMetaAchievements() { MetaAchievementsView.Build(NewPage("MetaAchievements"), this, ui, database, Meta); }
+        public void ShowMetaDoctrine() { MetaDoctrineView.Build(NewPage("MetaDoctrine"), this, ui, database, Meta); }
+        public bool IsMetaBonusActiveForBattle() { return Meta != null && Meta.IsMetaBonusActiveForBattle(); }
         public void ShowIntel(LevelDefinition level) { currentLevel = level; menus.Intel(NewPage("Intel"), level); }
         public void ShowRoster(LevelDefinition level) { currentLevel = level; menus.Roster(NewPage("Roster"), level); }
         public void AdjustRoster()
@@ -128,7 +139,7 @@ namespace YanyiSandpan.Presentation
             }
             if (PageKind == "Roster") ShowIntel(currentLevel);
             else if (PageKind == "Intel") ShowLevels();
-            else if (PageKind == "Levels") ShowMainMenu();
+            else if (PageKind == "Levels" || PageKind == "MetaRoster" || PageKind == "MetaAchievements" || PageKind == "MetaDoctrine") ShowMainMenu();
         }
 
         private void ShowPreparationExit()
@@ -250,6 +261,12 @@ namespace YanyiSandpan.Presentation
                 catch (Exception) { ordinaryRecordIssue = "普通通关结果保存失败，请重试。"; }
             }
             RaceRecordResult raceResult = Progress.RecordRaceVictory(session.GetRaceSnapshot());
+            BattleMetaSummary metaSummary = null;
+            if (Meta != null)
+            {
+                try { metaSummary = Meta.SettleBattle(session, currentLevel); }
+                catch (Exception ex) { Debug.LogWarning("局外军功结算异常：" + ex.Message); }
+            }
             FastestRecord historicalBest = null;
             try { historicalBest = Progress.GetFastestRecord(currentLevel.Id, session.RuleVersion); }
             catch (Exception) { if (ordinaryRecordIssue.Length == 0) ordinaryRecordIssue = "普通通关历史读取失败。"; }
@@ -260,7 +277,7 @@ namespace YanyiSandpan.Presentation
             modalKind = "Result";
             Action sameFormation = !won && lastBattlePlacements.Count > 0 ? (Action)RetrySameFormation : null;
             modal = RaceResultView.Create(ui, root, database, currentLevel, session, RetryBattle,
-                AdjustRoster, continueBattle, ShowLevels, raceResult, historicalBest, ordinaryRecordIssue, sameFormation);
+                AdjustRoster, continueBattle, ShowLevels, raceResult, historicalBest, ordinaryRecordIssue, sameFormation, metaSummary);
         }
 
         public void ChangeMarchSpeed(int targetSpeed)

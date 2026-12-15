@@ -19,7 +19,7 @@ namespace YanyiSandpan.Presentation
         public static RectTransform Create(UiFactory ui, RectTransform parent, GameDatabase database,
             LevelDefinition level, BattleSession session, Action retry, Action adjust, Action next,
             Action levels, RaceRecordResult result, FastestRecord historical, string ordinaryRecordIssue = "",
-            Action retrySameFormation = null)
+            Action retrySameFormation = null, BattleMetaSummary metaSummary = null)
         {
             RaceSnapshot snapshot = result.Snapshot;
             bool won = session.State == BattleState.Victory;
@@ -44,31 +44,42 @@ namespace YanyiSandpan.Presentation
             Stat(ui, main, compare ? "此前竞速最快" : "敌将击退", compare
                 ? BattleResultView.FormatRecordTime(result.PreviousRecord.ElapsedMilliseconds / 1000.0)
                 : snapshot.DefeatedBossCount + " / " + snapshot.ExpectedBossCount, 394);
+            int maxCastle = session.EffectiveCastleMaxHealth > 0 ? session.EffectiveCastleMaxHealth : level.CastleMaxHealth;
             Stat(ui, main, compare ? "快慢差值" : won ? "剩余城防" : "守至波次", compare
-                ? Difference(result) : won ? session.CastleHealth + " / " + level.CastleMaxHealth
+                ? Difference(result) : won ? session.CastleHealth + " / " + maxCastle
                 : session.CurrentWave + " / " + level.Waves.Count, 788);
             AppTheme.Box(ui, main, "战况底", 0, 135, 1160, 140, InkWash.Ink);
             string verdict = won ? Feedback(true, snapshot, result) : FirstBreach(level, session.FirstBreach);
             AppTheme.Label(ui, main, verdict, 24, 148, 1112, 112, 27, InkWash.Silk);
             string tacticSummary = BattleTacticModalView.BuildResultSummaryLine(session);
-            AppTheme.Label(ui, main, "城防 " + session.CastleHealth + " / " + level.CastleMaxHealth + "    漏兵 " + snapshot.LeakedCount +
+            AppTheme.Label(ui, main, "城防 " + session.CastleHealth + " / " + maxCastle + "    漏兵 " + snapshot.LeakedCount +
                 "    敌将突破 " + snapshot.BossBreachCount + "    剩余军饷 " + session.Gold,
-                0, 290, 1160, 52, 27);
+                0, 290, 1160, 48, 27);
+            float nextY = 340f;
             if (!string.IsNullOrEmpty(tacticSummary))
             {
-                Text tacticLabel = AppTheme.Label(ui, main, tacticSummary, 0, 344, 1160, 44, 24, BattlePalette.Copper);
+                Text tacticLabel = AppTheme.Label(ui, main, tacticSummary, 0, nextY, 1160, 40, 23, BattlePalette.Copper);
                 tacticLabel.gameObject.name = "结算本局军策";
+                nextY += 42f;
+            }
+            if (metaSummary != null && metaSummary.TotalMeritEarned > 0)
+            {
+                Image meritBar = AppTheme.Box(ui, main, "结算军功底", 0, nextY, 1160, 44, InkWash.Ink);
+                UiSkin.DrawRectBorder(ui, meritBar.rectTransform, "结算军功边", 0, 0, 1160, 44, 1.2f, BattlePalette.Copper);
+                Text meritLabel = AppTheme.Label(ui, main, FormatMeritSummary(metaSummary), 18, nextY + 1, 1124, 42, 22, InkWash.Gold);
+                meritLabel.gameObject.name = "结算本局军功";
+                nextY += 48f;
             }
             string tip = won ? "守关成功并击退全部敌将即可参与竞速。普通漏兵不影响资格。\n三档倍率共用榜单，只有更快的合格用时才刷新纪录。"
                 : RetryTip(session);
-            AppTheme.Label(ui, main, tip, 0, string.IsNullOrEmpty(tacticSummary) ? 380 : 394, 1160, 102, 24, BattlePalette.Jade);
+            AppTheme.Label(ui, main, tip, 0, nextY, 1160, 82, 22, BattlePalette.Jade);
             string old = historical == null ? "—" : BattleResultView.FormatRecordTime(historical.ElapsedMilliseconds / 1000.0) + " · " + historical.SpeedSummary;
             bool useSameFormation = !won && retrySameFormation != null;
             AppTheme.Label(ui, main, (string.IsNullOrEmpty(ordinaryRecordIssue) ? "普通通关历史参考 " + old : ordinaryRecordIssue) + "\n" +
                 (next == null && won ? "本战役已到末关；可调整阵容挑战自己的竞速最快。" :
                  useSameFormation ? "原阵再战沿用上局名单与可部署站位；调整阵容保留名单。" :
                  level.FreePrepDeployment ? "调整阵容保留本局名单，备战时可免费部署全部守将。" : "调整阵容保留本局名单，新局从初始军饷重新招募。"),
-                0, 505, 1160, 82, 23, BattlePalette.Muted);
+                0, 514, 1160, 74, 22, BattlePalette.Muted);
 
             RectTransform details = ui.Rect(panel, "竞速复盘详情", 40, 204, 1160, 590);
             AppTheme.Label(ui, details, "倍率时长（有效运行实秒）  1× " + Seconds(snapshot.GetSpeedSeconds(1)) +
@@ -186,6 +197,19 @@ namespace YanyiSandpan.Presentation
             if (lines.Count == 0) lines.Add(new SummaryLine { Time = 0, Text = "本局未记录部署、升级或有效倍率切换。" });
             return lines;
         }
+        private static string FormatMeritSummary(BattleMetaSummary s)
+        {
+            var parts = new List<string>();
+            parts.Add((s.Victory ? "守关" : "保底") + " +" + s.BaseMerit);
+            if (s.FirstClearBonus > 0) parts.Add("首通 +" + s.FirstClearBonus);
+            if (s.PerfectClearBonus > 0) parts.Add("完美 +" + s.PerfectClearBonus);
+            if (s.AllBossBonus > 0) parts.Add("斩将 +" + s.AllBossBonus);
+            string line = "本局军功  +" + s.TotalMeritEarned + "（" + string.Join(" · ", parts.ToArray()) + "）  ·  余额 " + s.NewMeritBalance;
+            if (s.NewlyClaimableAchievements > 0)
+                line += "  ·  新达 " + s.NewlyClaimableAchievements + " 项军功可领！";
+            return line;
+        }
+
         private static string PlacementName(LevelDefinition level, int id)
         {
             if (!DeploymentRules.Active(level)) return "阵位" + id;

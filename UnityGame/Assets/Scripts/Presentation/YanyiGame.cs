@@ -70,7 +70,8 @@ namespace YanyiSandpan.Presentation
             }
             try
             {
-                TextAsset json = Resources.Load<TextAsset>("Game/database-roguelite")
+                TextAsset json = Resources.Load<TextAsset>("Game/database-meta")
+                    ?? Resources.Load<TextAsset>("Game/database-roguelite")
                     ?? Resources.Load<TextAsset>("Game/database-expansion")
                     ?? Resources.Load<TextAsset>("Game/database-relief")
                     ?? Resources.Load<TextAsset>("Game/database-topology");
@@ -82,7 +83,8 @@ namespace YanyiSandpan.Presentation
                 GameProgress progress = new GameProgress(
                     (key, fallback) => PlayerPrefs.GetInt(key, fallback),
                     (key, value) => PlayerPrefs.SetInt(key, value), PlayerPrefs.Save);
-                flow = new GameFlow(ui, logicalRoot, database, progress);
+                MetaProfileService metaService = new MetaProfileService(new PlayerPrefsMetaStorage(), database, progress);
+                flow = new GameFlow(ui, logicalRoot, database, progress, metaService);
                 flow.PageChanged += SyncBleedBackdrop;
                 SyncBleedBackdrop(flow.PageKind);
             }

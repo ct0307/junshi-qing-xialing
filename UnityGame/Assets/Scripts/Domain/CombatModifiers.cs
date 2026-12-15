@@ -24,6 +24,7 @@ namespace YanyiSandpan.Domain
         public float FactionComboCooldownReduce { get; private set; }
         public float FactionComboDistanceAdd { get; private set; }
         public float FactionComboWeiRadiusAdd { get; private set; }
+        public float GlobalFactionComboDamageAdd { get; private set; }
         public float BurnDurationAdd { get; private set; }
         public float StatusTargetDamageAdd { get; private set; }
         public float LowHpThreshold { get; private set; }
@@ -70,6 +71,7 @@ namespace YanyiSandpan.Domain
             FactionComboCooldownReduce = 0f;
             FactionComboDistanceAdd = 0f;
             FactionComboWeiRadiusAdd = 0f;
+            GlobalFactionComboDamageAdd = 0f;
             BurnDurationAdd = 0f;
             StatusTargetDamageAdd = 0f;
             LowHpThreshold = 0f;
@@ -101,10 +103,22 @@ namespace YanyiSandpan.Domain
             roleRangeAdd.Clear();
         }
 
-        internal void Rebuild(IList<TacticCardDefinition> catalog, IList<PickedTacticEntry> picked, float extraFallbackDamageAdd)
+        internal void Rebuild(IList<TacticCardDefinition> catalog, IList<PickedTacticEntry> picked, float extraFallbackDamageAdd, MetaBattleBonus metaBonus = null)
         {
             Reset();
             FallbackDamageAdd = Math.Max(0f, extraFallbackDamageAdd);
+            if (metaBonus != null && metaBonus.IsActive)
+            {
+                GlobalDamageAdd += Math.Max(0f, metaBonus.GlobalDamageAdd);
+                ArmorPierceAdd += Math.Max(0f, metaBonus.ArmorPierceAdd);
+                GlobalRangeAdd += Math.Max(0f, metaBonus.GlobalRangeAdd);
+                UpgradeCostDiscount += Math.Max(0f, metaBonus.UpgradeCostDiscount);
+                StratagemChargeAdd += Math.Max(0f, metaBonus.StratagemChargeAdd);
+                StratagemRadiusAdd += Math.Max(0f, metaBonus.StratagemRadiusAdd);
+                FactionComboCooldownReduce += Math.Max(0f, metaBonus.FactionComboCooldownReduce);
+                GlobalFactionComboDamageAdd += Math.Max(0f, metaBonus.GlobalFactionComboDamageAdd);
+                StatusTargetDamageAdd += Math.Max(0f, metaBonus.StatusTargetDamageAdd);
+            }
             if (catalog == null || picked == null) return;
 
             for (int i = 0; i < picked.Count; i++)
@@ -274,7 +288,7 @@ namespace YanyiSandpan.Domain
 
         public float GetFactionComboDamageMultiplier(string faction)
         {
-            return 1f + GetDict(factionComboDamageAdd, faction);
+            return 1f + Math.Max(0f, GlobalFactionComboDamageAdd) + GetDict(factionComboDamageAdd, faction);
         }
 
         public float GetStratagemRefundRatio()

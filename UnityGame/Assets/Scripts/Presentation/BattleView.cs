@@ -110,7 +110,8 @@ namespace YanyiSandpan.Presentation
             showHuangjinTutorial = level.Id == "huangjin" && (game == null || !game.Progress.IsCleared(level.Id));
             uint liveSeed = unchecked((uint)Environment.TickCount ^ TacticDraftEngine.DeriveDeterministicSeed(level.Id, roster));
             if (liveSeed == 0u) liveSeed = 0x9E3779B9u;
-            Session = new BattleSession(database, level, roster, true, liveSeed);
+            MetaBattleBonus metaBonus = game != null && game.Meta != null ? game.Meta.BuildBattleBonus() : null;
+            Session = new BattleSession(database, level, roster, true, liveSeed, metaBonus);
             UiSkin.PageBackdrop(ui, root, false);
             RectTransform ground = BattleLayout.CreateGround(ui, root, level.MapResource, reliefMode);
             battleViewport = (RectTransform)ground.parent;
@@ -872,13 +873,14 @@ namespace YanyiSandpan.Presentation
             lastGold = Session.Gold;
             goldText.text = Session.Gold.ToString();
             incomeText.text = "+" + (level.IncomePerSecond * Session.Speed).ToString("0.##") + "/实秒";
-            bool lowCastle = Session.CastleHealth > 0 && Session.CastleHealth <= level.CastleMaxHealth / 2;
-            castleText.text = Session.CastleHealth + " / " + level.CastleMaxHealth;
+            int maxCastle = Math.Max(1, Session.EffectiveCastleMaxHealth);
+            bool lowCastle = Session.CastleHealth > 0 && Session.CastleHealth <= maxCastle / 2;
+            castleText.text = Session.CastleHealth + " / " + maxCastle;
             castleStateText.text = lowCastle ? "低城防" : "";
             castleText.color = lowCastle || Session.CastleHealth == 0 ? BattlePalette.Danger : BattlePalette.Ink;
             castleFill.color = lowCastle ? BattlePalette.Danger : BattlePalette.Jade;
             if (castleIcon != null) castleIcon.color = lowCastle || Session.CastleHealth == 0 ? BattlePalette.Danger : BattlePalette.Jade;
-            UiFactory.FillWidth(castleFill.rectTransform, (reliefMode ? 94 : 128) * Mathf.Clamp01((float)Session.CastleHealth / Mathf.Max(1, level.CastleMaxHealth)));
+            UiFactory.FillWidth(castleFill.rectTransform, (reliefMode ? 94 : 128) * Mathf.Clamp01((float)Session.CastleHealth / maxCastle));
             if (reliefMode)
             {
                 castleText.color = lowCastle || Session.CastleHealth == 0 ? InkWash.Alert : InkWash.Silk;
@@ -1267,7 +1269,7 @@ namespace YanyiSandpan.Presentation
                         // 抵城当帧更新城防，避免节流刷新让提示和顶栏数值短暂不一致。
                         RefreshHud();
                         SetNotice("敌军突破 · 城防 -" + Mathf.RoundToInt(battleEvent.Amount) +
-                            " · 剩余 " + Session.CastleHealth + "/" + level.CastleMaxHealth +
+                            " · 剩余 " + Session.CastleHealth + "/" + Session.EffectiveCastleMaxHealth +
                             (Session.CastleHealth > 0 ? "，继续守关；城防归零才失败。" : "，城防归零。"), true);
                         break;
                     case "boss_warning": case "boss_phase": case "defeat": case "victory":

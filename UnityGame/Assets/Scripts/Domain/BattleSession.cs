@@ -9,6 +9,8 @@ namespace YanyiSandpan.Domain
         public BattleState State { get; private set; }
         public int Gold { get; private set; }
         public int CastleHealth { get; private set; }
+        public int EffectiveCastleMaxHealth { get; private set; }
+        public bool MetaDoctrineActive { get; private set; }
         public int CurrentWave { get; private set; }
         public int TotalWaves { get { return level.Waves.Count; } }
         public float Time { get; private set; }
@@ -67,6 +69,7 @@ namespace YanyiSandpan.Domain
         private int nextEnemyId;
         private int nextEffectId;
         private string defeatReason = "";
+        private MetaBattleBonus activeMetaBonus;
         private const double Step = 1.0 / 30.0;
 
         private sealed class PendingSpawn
@@ -79,11 +82,21 @@ namespace YanyiSandpan.Domain
         private sealed class ClockSlice { public double Remaining; public int Speed; }
 
         public BattleSession(GameDatabase database, LevelDefinition level, IEnumerable<string> roster, bool factionEnabled = false, uint tacticSeed = 0)
+            : this(database, level, roster, factionEnabled, tacticSeed, null)
+        {
+        }
+
+        public BattleSession(GameDatabase database, LevelDefinition level, IEnumerable<string> roster, bool factionEnabled, uint tacticSeed, MetaBattleBonus metaBonus)
         {
             if (database == null || level == null || roster == null) throw new ArgumentNullException("战斗配置与阵容不能为空");
             this.database = database; this.level = level;
             FactionEnabled = factionEnabled;
-            State = BattleState.Preparation; Gold = level.InitialGold; CastleHealth = level.CastleMaxHealth; Speed = 1;
+            MetaDoctrineActive = metaBonus != null && metaBonus.IsActive;
+            activeMetaBonus = MetaDoctrineActive ? metaBonus : null;
+            int bonusGold = activeMetaBonus != null ? Math.Max(0, activeMetaBonus.BonusInitialGold) : 0;
+            int bonusCastle = activeMetaBonus != null ? Math.Max(0, activeMetaBonus.BonusCastleHealth) : 0;
+            EffectiveCastleMaxHealth = level.CastleMaxHealth + bonusCastle;
+            State = BattleState.Preparation; Gold = level.InitialGold + bonusGold; CastleHealth = EffectiveCastleMaxHealth; Speed = 1;
             Heroes = new List<HeroUnit>(); Enemies = new List<EnemyUnit>();
             foreach (string id in roster)
             {
@@ -610,7 +623,7 @@ namespace YanyiSandpan.Domain
         private void HealCastle(HeroUnit hero)
         {
             if (CastleHealth <= 0) return;
-            int amount = Math.Max(0, Math.Min(Math.Min(2 - hero.WaveBenefitUsed, 8 - hero.BenefitUsed), level.CastleMaxHealth - CastleHealth));
+            int amount = Math.Max(0, Math.Min(Math.Min(2 - hero.WaveBenefitUsed, 8 - hero.BenefitUsed), EffectiveCastleMaxHealth - CastleHealth));
             CastleHealth += amount; hero.BenefitUsed += amount; hero.WaveBenefitUsed += amount;
             if (amount > 0) Emit("notice", hero.Definition.Id, hero.Position, hero.Position, amount, "华佗整顿医护，恢复城防" + amount);
         }

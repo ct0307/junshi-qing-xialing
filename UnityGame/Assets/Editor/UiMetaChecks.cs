@@ -1,0 +1,273 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using YanyiSandpan.Domain;
+using YanyiSandpan.Presentation;
+
+// 子项目 B1（主菜单外循环骨架）独立 Unity 自动化验收与 1920/2400 全面屏截图留档。
+public static class UiMetaChecks
+{
+    public static void Run()
+    {
+        string output = Path.GetFullPath("../docs/ui/runtime-meta-b1-20261215");
+        Directory.CreateDirectory(output);
+
+        TextAsset json = Resources.Load<TextAsset>("Game/database-meta");
+        if (json == null) throw new InvalidOperationException("缺少 Game/database-meta.json");
+        GameDatabase db = JsonUtility.FromJson<GameDatabase>(json.text);
+        List<string> errors = CatalogValidator.Validate(db);
+        if (errors.Count > 0) throw new InvalidOperationException("Meta 配置校验失败：" + string.Join("; ", errors.ToArray()));
+        Require(db.Heroes.Count == 44 && db.Meta != null && db.Meta.Enabled && db.Meta.Doctrines.Count == 12 && db.Meta.Achievements.Count == 20,
+            "预期 44 将 + 12 军略 + 20 成就");
+
+        VerifyStorageFaultTolerance(db);
+
+        BattleView.SuppressStratagemHintPersistence = true;
+        BattleView.SuppressOnboardingPersistence = true;
+        try
+        {
+            using (var scene = new UiRefinementChecks.Scene(db))
+            {
+                // 1. 主菜单 3 枚国风玉简入口与双分辨率留档
+                Button rosterEntry = FindButton(scene.Root, "主菜单名将录");
+                Button achEntry = FindButton(scene.Root, "主菜单军功簿");
+                Button docEntry = FindButton(scene.Root, "主菜单军略");
+                Require(rosterEntry != null && achEntry != null && docEntry != null, "主菜单缺少外循环 3 枚入口按钮");
+                VerifyHorizontalNonOverlap(rosterEntry.GetComponent<RectTransform>(), achEntry.GetComponent<RectTransform>(), docEntry.GetComponent<RectTransform>());
+                Capture(scene, 1920, 1080, Path.Combine(output, "01-main-menu-1920x1080.png"));
+                Capture(scene, 2400, 1080, Path.Combine(output, "02-main-menu-2400x1080.png"));
+
+                // 2. 进入名将录，校验 44 将、滚动区射线命中与阵营/阶位切换
+                rosterEntry.onClick.Invoke();
+                Require(scene.Flow.PageKind == "MetaRoster", "点击名将录应跳转 MetaRoster");
+                Image rosterListBg = FindImage(scene.Root, "名将列表底");
+                Require(rosterListBg != null && rosterListBg.raycastTarget, "名将录列表底必须启用 raycastTarget 以支持拖拽与滚轮滚动");
+                int allCards = CountActiveCards(scene.Root, "名将卡_");
+                Require(allCards == 44, "名将录初始应显示 44 名武将，实际=" + allCards);
+                FindButton(scene.Root, "名将录阵营_shu").onClick.Invoke();
+                int shuCards = CountActiveCards(scene.Root, "名将卡_");
+                Require(shuCards == 11, "名将录筛选蜀阵营应为 11 将，实际=" + shuCards);
+                FindButton(scene.Root, "名将录阶位_3").onClick.Invoke();
+                FindButton(scene.Root, "名将录阵营_all").onClick.Invoke();
+                Capture(scene, 1920, 1080, Path.Combine(output, "03-meta-roster-1920x1080.png"));
+                scene.Flow.HandleBack();
+                Require(scene.Flow.PageKind == "Main", "名将录返回应回到 Main");
+
+                // 3. 实战通关黄巾，验证结算页军功收益、可领成就与名将生涯更新
+                LevelDefinition hj = db.FindLevel("huangjin");
+                var roster = new List<string>(hj.RecommendedRoster);
+                scene.Flow.BeginBattle(hj, roster);
+                BattleSession session = scene.Flow.CurrentSession;
+                DeployAndStart(scene);
+
+                for (int step = 0; step < 8000 && session.State != BattleState.Victory && session.State != BattleState.Defeat; step++)
+                {
+                    if (session.State == BattleState.TacticDraft)
+                    {
+                        scene.Flow.Tick(0.40f);
+                        Button pick1 = FindButton(scene.Root, "采用军策按钮_1");
+                        if (pick1 != null) pick1.onClick.Invoke();
+                        continue;
+                    }
+                    if (session.StratagemReady) session.TryCastStratagem(session.FindDensestEnemyPosition());
+                    for (int h = 0; h < session.Heroes.Count; h++)
+                    {
+                        int slotId = session.Heroes[h].SlotId;
+                        int cost = session.GetUpgradeCost(slotId);
+                        if (cost > 0 && session.CanAffordTransaction(cost)) session.TryUpgrade(slotId);
+                    }
+                    scene.Flow.Tick(0.10f);
+                }
+                Require(session.State == BattleState.Victory, "黄巾实战应胜利，实际=" + session.State);
+                Text resultMerit = FindText(scene.Root, "结算本局军功");
+                Require(resultMerit != null && resultMerit.text.Contains("本局军功") && resultMerit.text.Contains("+"),
+                    "结算页应展示本局军功明细");
+                Require(scene.Flow.Meta.MeritBalance > 0 && scene.Flow.Meta.ClaimableAchievementCount > 0,
+                    "通关后应获得军功并解锁可领成就");
+                Capture(scene, 1920, 1080, Path.Combine(output, "04-battle-result-merit-1920x1080.png"));
+
+                // 4. 返回主菜单校验红点 -> 进军功簿一键领取
+                scene.Flow.ShowMainMenu();
+                Require(FindRect(scene.Root, "军功红点") != null, "有可领成就时主菜单军功簿应显示红点");
+                FindButton(scene.Root, "主菜单军功簿").onClick.Invoke();
+                Require(scene.Flow.PageKind == "MetaAchievements", "应进入军功簿页面");
+                Image achListBg = FindImage(scene.Root, "军功列表底");
+                Require(achListBg != null && achListBg.raycastTarget, "军功簿列表底必须启用 raycastTarget 以支持拖拽与滚轮滚动");
+                Capture(scene, 1920, 1080, Path.Combine(output, "05-meta-achievements-claimable-1920x1080.png"));
+
+                int balBeforeClaim = scene.Flow.Meta.MeritBalance;
+                Button claimAll = FindButton(scene.Root, "军功一键领取全部");
+                Require(claimAll != null && claimAll.interactable, "一键领取全部按钮应可点击");
+                claimAll.onClick.Invoke();
+                Require(scene.Flow.Meta.ClaimableAchievementCount == 0 && scene.Flow.Meta.MeritBalance > balBeforeClaim,
+                    "一键领取后可领成就应清零且军功余额增加");
+
+                // 5. 返回主菜单 -> 进入军略养成 -> 升级、净阵切换与免费洗点守恒
+                scene.Flow.ShowMainMenu();
+                Require(FindRect(scene.Root, "军功红点") == null, "全部领取后主菜单红点应消失");
+                FindButton(scene.Root, "主菜单军略").onClick.Invoke();
+                Require(scene.Flow.PageKind == "MetaDoctrine", "应进入军略养成页面");
+
+                int balBeforeUpgrade = scene.Flow.Meta.MeritBalance;
+                Button upDmg = FindButton(scene.Root, "升级军略_doc_off_damage");
+                Button upGold = FindButton(scene.Root, "升级军略_doc_eco_gold");
+                Require(upDmg != null && upDmg.interactable && upGold != null && upGold.interactable, "军略首级升级按钮应可点");
+                upDmg.onClick.Invoke();
+                FindButton(scene.Root, "升级军略_doc_eco_gold").onClick.Invoke();
+                Require(scene.Flow.Meta.InvestedMerit == 60 && scene.Flow.Meta.MeritBalance == balBeforeUpgrade - 60,
+                    "连续研习两项首级军略扣费应准确为 60");
+                Text docSummary = FindText(scene.Root, "军略总览文本");
+                Require(docSummary != null && docSummary.text.Contains("全军伤害+3%") && docSummary.text.Contains("初始军饷+25"),
+                    "军略底部总览未实时反映加成：" + (docSummary == null ? "null" : docSummary.text));
+                Capture(scene, 1920, 1080, Path.Combine(output, "06-meta-doctrine-upgraded-1920x1080.png"));
+
+                // 切换净阵再切回
+                FindButton(scene.Root, "军略净阵开关").onClick.Invoke();
+                Require(!scene.Flow.Meta.DoctrineEnabled && !scene.Flow.IsMetaBonusActiveForBattle(), "切净阵后应关闭局外军略生效");
+                FindButton(scene.Root, "军略净阵开关").onClick.Invoke();
+                Require(scene.Flow.Meta.DoctrineEnabled && scene.Flow.IsMetaBonusActiveForBattle(), "切回后应恢复局外军略生效");
+
+                // 免费一键重置守恒
+                FindButton(scene.Root, "军略免费重置").onClick.Invoke();
+                Require(scene.Flow.Meta.InvestedMerit == 0 && scene.Flow.Meta.MeritBalance == balBeforeUpgrade,
+                    "免费重置应全额返还军功");
+
+                // 6. 验证名将录已写入本局出阵与胜场统计
+                scene.Flow.ShowMetaRoster();
+                Require(scene.Flow.Meta.CountDeployedUniqueHeroes() > 0, "通关后名将录应累计已出阵武将数");
+            }
+        }
+        finally
+        {
+            BattleView.SuppressStratagemHintPersistence = false;
+            BattleView.SuppressOnboardingPersistence = false;
+        }
+        Debug.Log("子项目 B1 主菜单外循环验收通过：双键热备容错、主菜单 3 入口、名将录 44 将筛选、军功簿一键领奖、军略升级/洗点/净阵及 1920/2400 留档截图全部通过");
+    }
+
+    private static void VerifyStorageFaultTolerance(GameDatabase db)
+    {
+        var store = new InMemoryMetaStorage();
+        var svc1 = new MetaProfileService(store, db);
+        svc1.Profile.MeritBalance = 260;
+        svc1.Profile.TotalMeritEarned = 260;
+        svc1.SaveProfile();
+        // 二次保存确保 bak 也保留合法快照
+        svc1.Profile.MeritBalance = 320;
+        svc1.Profile.TotalMeritEarned = 320;
+        svc1.SaveProfile();
+
+        // 破坏主键，应自动从热备键恢复至 260
+        store.CorruptRaw(MetaProfileService.MainKey, "{corrupted_json!!!");
+        var svc2 = new MetaProfileService(store, db);
+        Require(svc2.LoadedFromBackup && svc2.MeritBalance == 260, "主键损坏未回退至热备键快照");
+
+        // 构造未来高版本存档（SchemaVersion = 99），读取后应进入只读保护态且不覆写原存档
+        var futureProfile = MetaProgressionEngine.CreateDefaultProfile();
+        futureProfile.SchemaVersion = 99;
+        futureProfile.MeritBalance = 777;
+        string futurePayload = JsonUtility.ToJson(futureProfile);
+        var futureEnv = new MetaSaveEnvelope
+        {
+            EnvelopeVersion = 1,
+            Checksum = MetaProgressionEngine.ComputeChecksum(futurePayload),
+            PayloadJson = futurePayload
+        };
+        string rawFuture = JsonUtility.ToJson(futureEnv);
+        store.CorruptRaw(MetaProfileService.MainKey, rawFuture);
+        var svc3 = new MetaProfileService(store, db);
+        Require(svc3.ReadOnlyFutureVersion, "高版本存档应进入只读安全保护态");
+        string roErr;
+        Require(!svc3.TryUpgradeDoctrine("doc_off_damage", out roErr), "只读保护态必须拒绝军略写入");
+        svc3.SaveProfile();
+        Require(store.ReadString(MetaProfileService.MainKey) == rawFuture, "低版本客户端不应覆写高版本存档");
+
+        // 构造未来高版本信封（EnvelopeVersion = 2），应直接受保护而非被当损坏覆盖
+        string rawFutureEnv = "{\"EnvelopeVersion\":2,\"Checksum\":0,\"PayloadJson\":\"{}\"}";
+        store.CorruptRaw(MetaProfileService.MainKey, rawFutureEnv);
+        var svc4 = new MetaProfileService(store, db);
+        Require(svc4.ReadOnlyFutureVersion, "高版本信封应直接进入只读保护态");
+        svc4.SaveProfile();
+        Require(store.ReadString(MetaProfileService.MainKey) == rawFutureEnv, "低版本客户端不应覆写高版本信封");
+    }
+
+    private static void DeployAndStart(UiRefinementChecks.Scene scene)
+    {
+        Button autoDeploy = scene.Root.GetComponentsInChildren<Button>(true)
+            .FirstOrDefault(b => b.GetComponentInChildren<Text>(true) != null && b.GetComponentInChildren<Text>(true).text.Contains("一键布阵"));
+        if (autoDeploy != null && autoDeploy.interactable) autoDeploy.onClick.Invoke();
+        scene.Flow.Tick(0f);
+        Button mainOp = FindButton(scene.Root, "战场主操作");
+        Require(mainOp != null, "缺少开战主按钮");
+        mainOp.onClick.Invoke();
+    }
+
+    private static int CountActiveCards(RectTransform root, string prefix)
+    {
+        return root.GetComponentsInChildren<Button>(false).Count(b => b.name.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
+    private static void VerifyHorizontalNonOverlap(RectTransform a, RectTransform b, RectTransform c)
+    {
+        Require(a != null && b != null && c != null, "缺少主菜单入口 RectTransform");
+        Require(a.anchoredPosition.x + a.sizeDelta.x < b.anchoredPosition.x, "名将录与军功簿入口重叠");
+        Require(b.anchoredPosition.x + b.sizeDelta.x < c.anchoredPosition.x, "军功簿与军略入口重叠");
+    }
+
+    private static Button FindButton(RectTransform root, string name)
+    {
+        return root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == name);
+    }
+
+    private static Text FindText(RectTransform root, string name)
+    {
+        return root.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.gameObject.name == name);
+    }
+
+    private static Image FindImage(RectTransform root, string name)
+    {
+        return root.GetComponentsInChildren<Image>(true).FirstOrDefault(img => img.gameObject.name == name);
+    }
+
+    private static RectTransform FindRect(RectTransform root, string name)
+    {
+        return root.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == name);
+    }
+
+    private static void Capture(UiRefinementChecks.Scene scene, int width, int height, string file)
+    {
+        RenderTexture target = RenderTexture.GetTemporary(width, height, 24);
+        RenderTexture previous = RenderTexture.active;
+        RenderTexture previousCamera = scene.Camera.targetTexture;
+        float previousAspect = scene.Camera.aspect;
+        Texture2D pixels = null;
+        try
+        {
+            scene.Camera.targetTexture = target;
+            scene.Camera.aspect = (float)width / height;
+            Canvas.ForceUpdateCanvases();
+            scene.Camera.Render();
+            RenderTexture.active = target;
+            pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
+            pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            pixels.Apply();
+            File.WriteAllBytes(file, pixels.EncodeToPNG());
+        }
+        finally
+        {
+            scene.Camera.targetTexture = previousCamera;
+            scene.Camera.aspect = previousAspect;
+            RenderTexture.active = previous;
+            if (pixels != null) UnityEngine.Object.DestroyImmediate(pixels);
+            RenderTexture.ReleaseTemporary(target);
+        }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

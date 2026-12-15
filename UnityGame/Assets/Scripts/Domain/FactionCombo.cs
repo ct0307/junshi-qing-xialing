@@ -162,7 +162,7 @@ namespace YanyiSandpan.Domain
                 float halfLen = tier >= 4 ? 220f : 150f;
                 Point2 lineA = new Point2(target.Position.X - dir.X * halfLen, target.Position.Y - dir.Y * halfLen);
                 Point2 lineB = new Point2(target.Position.X + dir.X * halfLen, target.Position.Y + dir.Y * halfLen);
-                float hitDmg = baseSum * 0.9f * tierScale;
+                float hitDmg = baseSum * 0.9f * tierScale * modifiers.GetFactionComboDamageMultiplier("wei");
                 float weiWidth = (tier >= 4 ? 75f : 58f) * (1f + modifiers.FactionComboWeiRadiusAdd);
                 foreach (EnemyUnit e in Enemies.ToArray())
                     if (e.Health > 0 && SegmentDistance2D(e.Position, lineA, lineB) <= weiWidth)
@@ -172,7 +172,7 @@ namespace YanyiSandpan.Domain
             {
                 strikeTarget = FindDensestEnemyPosition();
                 int fireId = ++nextEffectId;
-                float dps = baseSum * 0.45f * tierScale;
+                float dps = baseSum * 0.45f * tierScale * modifiers.GetFactionComboDamageMultiplier("wu");
                 float wuFireDur = (tier >= 4 ? 4.0f : 3.0f) * (1f + modifiers.BurnDurationAdd);
                 fires.Add(new FireArea
                 {

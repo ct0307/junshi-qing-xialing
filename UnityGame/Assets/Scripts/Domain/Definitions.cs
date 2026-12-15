@@ -199,6 +199,7 @@ namespace YanyiSandpan.Domain
         public List<EnemyDefinition> Enemies = new List<EnemyDefinition>();
         public List<LevelDefinition> Levels = new List<LevelDefinition>();
         public List<TacticCardDefinition> TacticCards = new List<TacticCardDefinition>();
+        public MetaConfig Meta;
         public HeroDefinition FindHero(string id) { return Heroes.Find(x => x.Id == id); }
         public EnemyDefinition FindEnemy(string id) { return Enemies.Find(x => x.Id == id); }
         public LevelDefinition FindLevel(string id) { return Levels.Find(x => x.Id == id); }

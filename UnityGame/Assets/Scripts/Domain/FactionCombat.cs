@@ -13,10 +13,16 @@ namespace YanyiSandpan.Domain
     public sealed partial class BattleSession
     {
         public bool FactionEnabled { get; private set; }
-        public string RuleVersion { get { return ResolveRuleVersion(level, FactionEnabled); } }
+        public string RuleVersion { get { return ResolveRuleVersion(level, FactionEnabled, MetaDoctrineActive); } }
         public static string ResolveRuleVersion(LevelDefinition definition, bool factionEnabled)
         {
             return definition != null && !string.IsNullOrEmpty(definition.CombatRuleVersion) ? definition.CombatRuleVersion + (factionEnabled ? "-army" : "-solo") : factionEnabled ? "faction-army-v1" : "growth-tempo-v2";
+        }
+        public static string ResolveRuleVersion(LevelDefinition definition, bool factionEnabled, bool metaActive)
+        {
+            if (definition != null && definition.CombatRuleVersion == "meta-b1-20261215-v1" && !metaActive)
+                return "meta-b1-20261215-pure-v1" + (factionEnabled ? "-army" : "-solo");
+            return ResolveRuleVersion(definition, factionEnabled);
         }
         public int GetFactionCount(string faction) { return FactionRules.CountDeployed(Heroes, faction); }
         public int GetFactionTier(string faction) { return FactionRules.GetTier(GetFactionCount(faction)); }

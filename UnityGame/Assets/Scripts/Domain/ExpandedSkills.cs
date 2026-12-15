@@ -487,10 +487,10 @@ namespace YanyiSandpan.Domain
             for (int i = 0; i < Heroes.Count; i++)
             {
                 HeroUnit h = Heroes[i];
-                if (h.Definition.Skill == "benevolence" && h.BenefitUsed < 6 && CastleHealth < level.CastleMaxHealth)
+                if (h.Definition.Skill == "benevolence" && h.BenefitUsed < 6 && CastleHealth < EffectiveCastleMaxHealth)
                 {
                     h.BenefitUsed++;
-                    CastleHealth = Math.Min(level.CastleMaxHealth, CastleHealth + 1);
+                    CastleHealth = Math.Min(EffectiveCastleMaxHealth, CastleHealth + 1);
                     Emit("aura", h.Definition.Id, h.Position, h.Position, 1f, "仁德稳固城防 +1");
                 }
             }

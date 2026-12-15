@@ -335,6 +335,29 @@ public static class YanyiBuild
     public static void BuildWindowsMusicV3()
     { BuildWindowsRogueliteTo("Builds/MusicV3-20261215/Windows"); }
 
+    public static void BuildWindowsMetaB1()
+    {
+        VerifyProject();
+        var asset = Resources.Load<TextAsset>("Game/database-meta");
+        if (asset == null) throw new InvalidOperationException("未找到 Game/database-meta.json");
+        var database = JsonUtility.FromJson<GameDatabase>(asset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        Directory.CreateDirectory("Builds/MetaB1-20261215/Windows");
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck("Builds/MetaB1-20261215/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildAndroidMetaB1()
+    {
+        var asset = Resources.Load<TextAsset>("Game/database-meta");
+        if (asset == null) throw new InvalidOperationException("未找到 Game/database-meta.json");
+        var database = JsonUtility.FromJson<GameDatabase>(asset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        BuildAndroidTo("Builds/MetaB1-20261215/Android", true);
+    }
+
     private static void BuildWindowsRogueliteTo(string output)
     {
         VerifyProject();

@@ -21,6 +21,7 @@ namespace YanyiSandpan.Domain
         public int FreeRerollsRemaining { get { return freeRerollsRemaining; } }
         public int RewardTakeAllRemaining { get { return rewardTakeAllRemaining; } }
         public int TacticDraftTriggeredCount { get { return triggeredDraftWaves.Count; } }
+        public int HighestBurstTier { get; private set; }
 
         private readonly CombatModifiers modifiers = new CombatModifiers();
         private readonly List<PickedTacticEntry> pickedTactics = new List<PickedTacticEntry>();
@@ -70,11 +71,14 @@ namespace YanyiSandpan.Domain
             burstWindowUntil = -1f;
             burstWindowKills = 0;
             burstTierClaimedMask = 0;
+            HighestBurstTier = 0;
             if (level.TacticDraft != null)
             {
-                freeRerollsRemaining = Math.Max(0, level.TacticDraft.FreeRerollsPerBattle);
+                int bonusRerolls = activeMetaBonus != null ? Math.Max(0, activeMetaBonus.BonusFreeRerolls) : 0;
+                freeRerollsRemaining = Math.Max(0, level.TacticDraft.FreeRerollsPerBattle) + bonusRerolls;
                 rewardTakeAllRemaining = Math.Max(0, level.TacticDraft.MaxRewardTakeAllPerBattle);
             }
+            RebuildTacticModifiers();
         }
 
         private TacticDraftState BuildPendingDraftSnapshot()
@@ -141,7 +145,7 @@ namespace YanyiSandpan.Domain
 
         private void RebuildTacticModifiers()
         {
-            modifiers.Rebuild(database.TacticCards, pickedTactics, extraFallbackDamageAdd);
+            modifiers.Rebuild(database.TacticCards, pickedTactics, extraFallbackDamageAdd, activeMetaBonus);
         }
 
         private void RegisterWaveEnemySpawned(int waveNumber)
@@ -325,7 +329,7 @@ namespace YanyiSandpan.Domain
 
             if (card.InstantGold > 0) Gold += card.InstantGold;
             if (card.InstantCastleHeal > 0 && CastleHealth > 0)
-                CastleHealth = Math.Min(level.CastleMaxHealth, CastleHealth + card.InstantCastleHeal);
+                CastleHealth = Math.Min(EffectiveCastleMaxHealth, CastleHealth + card.InstantCastleHeal);
 
             if (card.InstantFreeUpgradeCount > 0)
             {
@@ -434,6 +438,10 @@ namespace YanyiSandpan.Domain
             }
             burstWindowKills++;
             burstWindowUntil = Time + 1.0f;
+            if (burstWindowKills >= 50 && HighestBurstTier < 50) HighestBurstTier = 50;
+            else if (burstWindowKills >= 30 && HighestBurstTier < 30) HighestBurstTier = 30;
+            else if (burstWindowKills >= 15 && HighestBurstTier < 15) HighestBurstTier = 15;
+            else if (burstWindowKills >= 5 && HighestBurstTier < 5) HighestBurstTier = 5;
 
             if (modifiers.HasBurstBonusCharge && StratagemEnabled)
             {
@@ -518,7 +526,7 @@ namespace YanyiSandpan.Domain
         {
             if (!cleanWave || modifiers.CleanWaveCastleHeal <= 0 || CastleHealth <= 0) return;
             int before = CastleHealth;
-            CastleHealth = Math.Min(level.CastleMaxHealth, CastleHealth + modifiers.CleanWaveCastleHeal);
+            CastleHealth = Math.Min(EffectiveCastleMaxHealth, CastleHealth + modifiers.CleanWaveCastleHeal);
             int healed = CastleHealth - before;
             if (healed > 0)
                 Emit("notice", null, new Point2(), new Point2(), healed, "固若金汤 · 零漏兵回城防 +" + healed);

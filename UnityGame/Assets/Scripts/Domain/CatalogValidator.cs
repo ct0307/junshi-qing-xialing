@@ -171,6 +171,78 @@ namespace YanyiSandpan.Domain
                         errors.Add("军策数值不能为负：" + card.Id);
                 }
             }
+            if (database.Meta != null && database.Meta.Enabled)
+            {
+                if (string.IsNullOrWhiteSpace(database.Meta.RuleVersion) || string.IsNullOrWhiteSpace(database.Meta.RuleVersionPure) ||
+                    database.Meta.RuleVersion == database.Meta.RuleVersionPure)
+                    errors.Add("局外系统规则版本与净阵版本配置无效");
+
+                var validBranches = new HashSet<string>(new[] { "offense", "economy", "stratagem", "synergy" });
+                var validEffects = new HashSet<string>(new[] {
+                    "global_damage", "armor_pierce", "global_range",
+                    "initial_gold", "upgrade_discount", "castle_health",
+                    "stratagem_charge", "stratagem_radius", "free_reroll",
+                    "combo_cooldown", "combo_damage", "status_damage"
+                });
+                var validMetrics = new HashSet<string>(new[] {
+                    "total_battles", "level_clear", "cleared_levels_count", "perfect_levels_count",
+                    "faction_win", "total_kills", "highest_burst", "total_tactics",
+                    "unique_heroes_deployed", "total_tier3", "doctrine_total_level"
+                });
+
+                if (database.Meta.LevelRewards == null || database.Meta.LevelRewards.Count == 0)
+                    errors.Add("启用局外系统但缺少关卡军功奖励表");
+                else
+                {
+                    HashSet<string> rewardLevels = new HashSet<string>();
+                    foreach (LevelMeritReward r in database.Meta.LevelRewards)
+                    {
+                        if (r == null) { errors.Add("关卡军功奖励条目为空"); continue; }
+                        Unique(rewardLevels, r.LevelId, "关卡军功奖励", errors);
+                        if (r.BaseVictoryMerit <= 0 || r.FirstClearBonus <= 0 || r.DefeatMinMerit <= 0 || !Nonnegative(r.DefeatWaveRatioScale))
+                            errors.Add("关卡军功奖励数值无效：" + r.LevelId);
+                    }
+                    foreach (LevelDefinition lv in database.Levels)
+                        if (lv != null && !rewardLevels.Contains(lv.Id))
+                            errors.Add("关卡缺少军功奖励配置：" + lv.Id);
+                }
+
+                if (database.Meta.Doctrines == null || database.Meta.Doctrines.Count == 0)
+                    errors.Add("启用局外军略但缺少军略节点配置");
+                else
+                {
+                    HashSet<string> docIds = new HashSet<string>();
+                    foreach (MetaDoctrineDefinition doc in database.Meta.Doctrines)
+                    {
+                        if (doc == null) { errors.Add("军略节点为空"); continue; }
+                        Unique(docIds, doc.Id, "军略", errors);
+                        if (string.IsNullOrWhiteSpace(doc.Name) || !validBranches.Contains(doc.Branch ?? "") || !validEffects.Contains(doc.EffectKey ?? ""))
+                            errors.Add("军略名称、分支或效果键无效：" + doc.Id);
+                        if (doc.MaxLevel <= 0 || doc.LevelCosts == null || doc.LevelCosts.Count != doc.MaxLevel || !Positive(doc.ValuePerLevel))
+                            errors.Add("军略等级或成本配置无效：" + doc.Id);
+                        else
+                        {
+                            for (int ci = 0; ci < doc.LevelCosts.Count; ci++)
+                                if (doc.LevelCosts[ci] <= 0) errors.Add("军略升级成本必须为正：" + doc.Id);
+                        }
+                    }
+                }
+                if (database.Meta.Achievements == null || database.Meta.Achievements.Count == 0)
+                    errors.Add("启用局外军功簿但缺少成就配置");
+                else
+                {
+                    HashSet<string> achIds = new HashSet<string>();
+                    foreach (MetaAchievementDefinition ach in database.Meta.Achievements)
+                    {
+                        if (ach == null) { errors.Add("军功成就为空"); continue; }
+                        Unique(achIds, ach.Id, "军功成就", errors);
+                        if (string.IsNullOrWhiteSpace(ach.Name) || !validMetrics.Contains(ach.Metric ?? ""))
+                            errors.Add("军功成就名称或指标无效：" + ach.Id);
+                        if (ach.Target <= 0 || ach.RewardMerit <= 0)
+                            errors.Add("军功成就目标或奖励必须为正：" + ach.Id);
+                    }
+                }
+            }
             if (database.Heroes.Count == 0 || database.Enemies.Count == 0 || database.Levels.Count == 0) errors.Add("目录内容不能为空");
             return errors;
         }
