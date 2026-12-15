@@ -104,8 +104,9 @@ public static class UiMetaChecks
                 claimAll.onClick.Invoke();
                 Require(scene.Flow.Meta.ClaimableAchievementCount == 0 && scene.Flow.Meta.MeritBalance > balBeforeClaim,
                     "一键领取后可领成就应清零且军功余额增加");
+                Capture(scene, 1920, 1080, Path.Combine(output, "07-meta-achievements-claimed-stamp-1920x1080.png"));
 
-                // 5. 返回主菜单 -> 进入军略养成 -> 升级、净阵切换与免费洗点守恒
+                // 5. 返回主菜单 -> 进入军略阵图 -> 星图选点升级、净阵切换与免费洗点守恒
                 scene.Flow.ShowMainMenu();
                 Require(FindRect(scene.Root, "军功红点") == null, "全部领取后主菜单红点应消失");
                 FindButton(scene.Root, "主菜单军略").onClick.Invoke();
@@ -113,10 +114,15 @@ public static class UiMetaChecks
 
                 int balBeforeUpgrade = scene.Flow.Meta.MeritBalance;
                 Button upDmg = FindButton(scene.Root, "升级军略_doc_off_damage");
-                Button upGold = FindButton(scene.Root, "升级军略_doc_eco_gold");
-                Require(upDmg != null && upDmg.interactable && upGold != null && upGold.interactable, "军略首级升级按钮应可点");
+                Require(upDmg != null && upDmg.interactable, "军略默认选中节点升级按钮应可点");
                 upDmg.onClick.Invoke();
-                FindButton(scene.Root, "升级军略_doc_eco_gold").onClick.Invoke();
+
+                Button selGold = FindButton(scene.Root, "选中军略_doc_eco_gold");
+                Require(selGold != null, "军略星图应存在粮草先行节点按钮");
+                selGold.onClick.Invoke();
+                Button upGold = FindButton(scene.Root, "升级军略_doc_eco_gold");
+                Require(upGold != null && upGold.interactable, "选中粮草先行后右侧详卡升级按钮应可点");
+                upGold.onClick.Invoke();
                 Require(scene.Flow.Meta.InvestedMerit == 60 && scene.Flow.Meta.MeritBalance == balBeforeUpgrade - 60,
                     "连续研习两项首级军略扣费应准确为 60");
                 Text docSummary = FindText(scene.Root, "军略总览文本");

@@ -78,34 +78,46 @@ namespace YanyiSandpan.Presentation
             DrawAttributePill(left, heroBadge, 256, 584, heroBadgeW, 44, InkWash.Glass, InkWash.Jade);
             DrawAttributePill(left, "离线单机", 256 + heroBadgeW + 16, 584, 138, 44, InkWash.Glass, InkWash.Jade);
             bool hasMeta = database.Meta != null && database.Meta.Enabled && game.Meta != null;
-            UiButton start = Primary(left, "开始推演  ›", 102, hasMeta ? 654 : 686, 466, hasMeta ? 96 : 106, game.ShowLevels, hasMeta ? 38 : 40);
+            UiButton start = Primary(left, "开始推演  ›", 102, hasMeta ? 648 : 686, 466, hasMeta ? 98 : 106, game.ShowLevels, hasMeta ? 38 : 40);
             UiFactory.ExpandHitArea(start.Background, 12);
+            UiPulseEffect.Attach(start.Rect.gameObject, 0.992f, 1.012f, 2.2f);
+            AppTheme.Label(ui, left, "每局最多十将 · 同关敌将不可选 · 纪录本机保存", 102, hasMeta ? 762 : 820, 670, 40, 21, InkWash.Gold);
+
             if (hasMeta)
             {
-                float entryY = 766f;
-                float entryW = 148f;
-                float entryH = 74f;
-                float entryGap = 11f;
+                // 底部独立器物感 Dock 入口栏（图徽优先 + 描金底座，留白舒展不拥挤）
+                float dockY = 824f;
+                float tileW = 152f;
+                float tileH = 148f;
+                float gap = 16f;
 
-                UiButton rosterBtn = MetaMenuTile(left, "名将录", database.Heroes.Count + "将图鉴", 102, entryY, entryW, entryH, game.ShowMetaRoster);
+                UiButton rosterBtn = MetaMenuTile(left, "名将录", database.Heroes.Count + "将图鉴", UiSkin.EmblemDockRoster,
+                    102, dockY, tileW, tileH, game.ShowMetaRoster);
                 rosterBtn.Rect.name = "主菜单名将录";
 
                 int claimable = game.Meta.ClaimableAchievementCount;
-                UiButton achBtn = MetaMenuTile(left, "军功簿", claimable > 0 ? "可领 " + claimable + " 项" : "成就进度",
-                    102 + entryW + entryGap, entryY, entryW, entryH, game.ShowMetaAchievements);
+                UiButton achBtn = MetaMenuTile(left, "军功簿", claimable > 0 ? "可领 " + claimable + " 项" : "功勋成就", UiSkin.EmblemDockAchievements,
+                    102 + tileW + gap, dockY, tileW, tileH, game.ShowMetaAchievements);
                 achBtn.Rect.name = "主菜单军功簿";
                 if (claimable > 0)
                 {
-                    Image dot = ui.Circle(achBtn.Rect, "军功红点", entryW - 26, -8, 30, 30, BattlePalette.Danger);
-                    AppTheme.Label(ui, dot.rectTransform, claimable > 9 ? "9+" : claimable.ToString(), 0, 0, 30, 30, 17, InkWash.Silk, TextAnchor.MiddleCenter);
+                    Image dot = ui.Circle(achBtn.Rect, "军功红点", tileW - 34, 4, 34, 34, BattlePalette.Danger);
+                    AppTheme.Label(ui, dot.rectTransform, claimable > 9 ? "9+" : claimable.ToString(), 0, 0, 34, 34, 18, InkWash.Silk, TextAnchor.MiddleCenter);
+                    UiPulseEffect.Attach(dot.gameObject, 0.94f, 1.08f, 3.2f);
                 }
 
-                string docSub = !game.Meta.DoctrineEnabled ? "净阵模式" : ("军功 " + game.Meta.MeritBalance);
-                UiButton docBtn = MetaMenuTile(left, "军略养成", docSub,
-                    102 + (entryW + entryGap) * 2f, entryY, entryW, entryH, game.ShowMetaDoctrine);
+                string docSub = !game.Meta.DoctrineEnabled ? "净阵挑战" : (game.Meta.TotalDoctrineLevel > 0 ? "军略 Lv." + game.Meta.TotalDoctrineLevel : "兵书研习");
+                UiButton docBtn = MetaMenuTile(left, "军略阵图", docSub, UiSkin.EmblemDockDoctrine,
+                    102 + (tileW + gap) * 2f, dockY, tileW, tileH, game.ShowMetaDoctrine);
                 docBtn.Rect.name = "主菜单军略";
+
+                // 右上角常驻玉璧军功资源胶囊（点击直达军略阵图）
+                UiButton meritBtn = ui.Button(right, "", 1468, 48, 290, 64, game.ShowMetaDoctrine, Color.clear);
+                meritBtn.Rect.name = "主菜单军功胶囊";
+                BattleTypography.Flat(meritBtn.Background);
+                meritBtn.Rect.gameObject.AddComponent<UiButtonJuice>();
+                UiSkin.MeritCapsule(ui, meritBtn.Rect, "主菜单军功底", 0, 0, 290, 64, "军功  " + game.Meta.MeritBalance, "主菜单军功数");
             }
-            AppTheme.Label(ui, left, "每局最多十将 · 同关敌将不可选 · 纪录本机保存", 102, hasMeta ? 856 : 820, 670, 46, 22, InkWash.Gold);
 
             string[] ids = { "guan_yu", "zhao_yun", "zhuge_liang" };
             for (int i = 0; i < ids.Length; i++)
@@ -783,12 +795,16 @@ namespace YanyiSandpan.Presentation
             return waveTag + " · 生命 " + maxActualHp;
         }
 
-        private UiButton MetaMenuTile(Transform parent, string title, string subtitle, float x, float y, float w, float h, System.Action action)
+        private UiButton MetaMenuTile(Transform parent, string title, string subtitle, string iconPath, float x, float y, float w, float h, System.Action action)
         {
             UiButton btn = AppTheme.Button(ui, parent, "", x, y, w, h, action, InkWash.Glass, 22);
-            UiSkin.DrawRectBorder(ui, btn.Rect, "玉简描金", 3, 3, w - 6, h - 6, 1.2f, BattlePalette.Copper);
-            AppTheme.Title(ui, btn.Rect, title, 8, 8, w - 16, 34, 24, InkWash.Silk, TextAnchor.MiddleCenter);
-            AppTheme.Label(ui, btn.Rect, subtitle, 8, 42, w - 16, 24, 17, InkWash.Gold, TextAnchor.MiddleCenter);
+            UiSkin.ApplyButtonSkin(ui, btn, UiSkin.BtnInk9Slice, 1.0f);
+            btn.Background.color = new Color(1f, 1f, 1f, 0.01f);
+            float iconSize = 84f;
+            UiSkin.Icon(ui, btn.Rect, iconPath, (w - iconSize) * 0.5f, 8f, iconSize, Color.white, title + "_纹章");
+            Text tLabel = AppTheme.Title(ui, btn.Rect, title, 6, 92, w - 12, 30, 22, InkWash.Silk, TextAnchor.MiddleCenter);
+            tLabel.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, .72f);
+            AppTheme.Label(ui, btn.Rect, subtitle, 6, 119, w - 12, 22, 15, InkWash.Gold, TextAnchor.MiddleCenter);
             UiFactory.ExpandHitArea(btn.Background, 6, 8, 6, 8);
             return btn;
         }

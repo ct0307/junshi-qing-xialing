@@ -153,8 +153,11 @@ namespace YanyiSandpan.Presentation
             Texture2D texture = Resources.Load<Texture2D>(path);
             if (texture != null)
             {
-                Vector4 border = path != null && path.IndexOf("9slice", StringComparison.OrdinalIgnoreCase) >= 0
-                    ? new Vector4(24, 24, 24, 24) : Vector4.zero;
+                Vector4 border = Vector4.zero;
+                if (path != null && path.IndexOf("9slice_128", StringComparison.OrdinalIgnoreCase) >= 0)
+                    border = new Vector4(178, 178, 178, 178);
+                else if (path != null && path.IndexOf("9slice", StringComparison.OrdinalIgnoreCase) >= 0)
+                    border = new Vector4(22, 22, 22, 22);
                 return Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
                     new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect, border);
             }

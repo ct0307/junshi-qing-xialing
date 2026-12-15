@@ -27,6 +27,7 @@ namespace YanyiSandpan.Presentation
             Image shade = AppTheme.Box(ui, overlay, "结算背景遮罩", 0, 0, 1920, 1080, new Color(.025f, .085f, .065f, .72f), false);
             shade.raycastTarget = true; StageBleed.Attach(shade, true);
             RectTransform panel = AppTheme.Box(ui, overlay, "竞速结算纸面", 340, 80, 1240, 920, BattlePalette.Silk).rectTransform;
+            UiPanelReveal.Attach(panel.gameObject, 0.94f, 0.20f);
             UiSkin.DoubleFrame(ui, panel, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
             Image rTop = ui.Box(panel, "军报墨顶", 2, 2, 1236, 192, Color.white, false);
             Sprite rWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
@@ -64,11 +65,14 @@ namespace YanyiSandpan.Presentation
             }
             if (metaSummary != null && metaSummary.TotalMeritEarned > 0)
             {
-                Image meritBar = AppTheme.Box(ui, main, "结算军功底", 0, nextY, 1160, 44, InkWash.Ink);
-                UiSkin.DrawRectBorder(ui, meritBar.rectTransform, "结算军功边", 0, 0, 1160, 44, 1.2f, BattlePalette.Copper);
-                Text meritLabel = AppTheme.Label(ui, main, FormatMeritSummary(metaSummary), 18, nextY + 1, 1124, 42, 22, InkWash.Gold);
+                Image meritBar = AppTheme.Box(ui, main, "结算军功底", 0, nextY, 1160, 48, InkWash.Ink);
+                Sprite cap = ui.LoadSprite(UiSkin.PillCapsule9Slice);
+                if (cap != null) { meritBar.sprite = cap; meritBar.type = Image.Type.Sliced; meritBar.pixelsPerUnitMultiplier = 1.15f; meritBar.color = Color.white; }
+                else UiSkin.DrawRectBorder(ui, meritBar.rectTransform, "结算军功边", 0, 0, 1160, 48, 1.2f, BattlePalette.Copper);
+                UiSkin.Icon(ui, meritBar.transform, UiSkin.EmblemMeritToken, 10, 4, 40, Color.white, "结算玉璧");
+                Text meritLabel = AppTheme.Label(ui, main, FormatMeritSummary(metaSummary), 58, nextY + 3, 1086, 42, 22, InkWash.Gold);
                 meritLabel.gameObject.name = "结算本局军功";
-                nextY += 48f;
+                nextY += 52f;
             }
             string tip = won ? "守关成功并击退全部敌将即可参与竞速。普通漏兵不影响资格。\n三档倍率共用榜单，只有更快的合格用时才刷新纪录。"
                 : RetryTip(session);

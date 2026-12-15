@@ -36,6 +36,8 @@ namespace YanyiSandpan.Presentation
             BattleTypography.Flat(button.Background);
             bool primary = background == BattlePalette.Jade || background == BattlePalette.Danger;
             UiSkin.ButtonRim(ui, button, primary);
+            if (button.Rect.gameObject.GetComponent<UiButtonJuice>() == null)
+                button.Rect.gameObject.AddComponent<UiButtonJuice>();
             button.Label.color = primary ? BattlePalette.Silk : BattlePalette.Ink;
             return button;
         }
