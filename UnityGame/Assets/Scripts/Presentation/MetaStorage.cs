@@ -48,6 +48,7 @@ namespace YanyiSandpan.Presentation
         public bool ReadOnlyFutureVersion { get { return readOnlyFutureVersion; } }
         public bool LoadedFromBackup { get; private set; }
         public bool DoctrineEnabled { get { return profile != null && profile.DoctrineEnabled; } }
+        public string AssistantHeroId { get { return profile == null || string.IsNullOrEmpty(profile.AssistantHeroId) ? "zhuge_liang" : profile.AssistantHeroId; } }
         public int MeritBalance { get { return profile == null ? 0 : profile.MeritBalance; } }
         public int TotalDoctrineLevel { get { return MetaEnabled ? MetaProgressionEngine.GetTotalDoctrineLevel(profile, database.Meta) : 0; } }
         public int InvestedMerit { get { return MetaEnabled ? MetaProgressionEngine.GetInvestedMerit(profile, database.Meta) : 0; } }
@@ -253,6 +254,15 @@ namespace YanyiSandpan.Presentation
         public int CountDeployedUniqueHeroes()
         {
             return MetaProgressionEngine.CountDeployedUniqueHeroes(profile);
+        }
+
+        public void SetAssistantHero(string heroId)
+        {
+            if (profile == null || readOnlyFutureVersion || string.IsNullOrEmpty(heroId)) return;
+            if (database != null && database.FindHero(heroId) == null) return;
+            if (profile.AssistantHeroId == heroId) return;
+            profile.AssistantHeroId = heroId;
+            SaveProfile();
         }
     }
 }

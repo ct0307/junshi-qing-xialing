@@ -15,6 +15,7 @@ namespace YanyiSandpan.Presentation
         private RectTransform errorPage;
         private Image bleedPaper;
         private Image bleedMountains;
+        private Image bleedHubTent;
         private GameFlow flow;
         private Rect lastSafeArea;
         private int lastWidth;
@@ -52,6 +53,8 @@ namespace YanyiSandpan.Presentation
             bleedMountains = CreateEnvelopeBleed(background.transform, "出血远山淡墨", UiSkin.MainCoverArtPath, Color.white)
                 ?? CreateEnvelopeBleed(background.transform, "出血远山淡墨", "Game/UiSkin/cover_mountain_wash", new Color(1, 1, 1, .92f));
             if (bleedMountains != null) bleedMountains.gameObject.SetActive(false);
+            bleedHubTent = CreateEnvelopeBleed(background.transform, "出血帅帐全景", UiSkin.HubCommandTentBg, Color.white);
+            if (bleedHubTent != null) bleedHubTent.gameObject.SetActive(false);
             logicalRoot = ui.Rect(canvas.transform, "1920逻辑画布", 0, 0, 1920, 1080);
             if (UnityEngine.Object.FindAnyObjectByType<EventSystem>() == null)
                 new GameObject("触控事件", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform);
@@ -116,7 +119,9 @@ namespace YanyiSandpan.Presentation
         private void SyncBleedBackdrop(string pageKind)
         {
             if (bleedPaper != null) bleedPaper.gameObject.SetActive(true);
-            if (bleedMountains != null) bleedMountains.gameObject.SetActive(pageKind == "Main");
+            bool metaHubActive = pageKind == "Main" && flow != null && flow.Meta != null && flow.Meta.MetaEnabled && bleedHubTent != null;
+            if (bleedHubTent != null) bleedHubTent.gameObject.SetActive(metaHubActive);
+            if (bleedMountains != null) bleedMountains.gameObject.SetActive(pageKind == "Title" || (pageKind == "Main" && !metaHubActive));
         }
 
         private void FitSafeArea()

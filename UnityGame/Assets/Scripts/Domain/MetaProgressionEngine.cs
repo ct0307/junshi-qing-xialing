@@ -24,7 +24,8 @@ namespace YanyiSandpan.Domain
             {
                 SchemaVersion = MetaProfileData.CurrentSchemaVersion,
                 LegacyMigrated = false,
-                DoctrineEnabled = true
+                DoctrineEnabled = true,
+                AssistantHeroId = "zhuge_liang"
             };
         }
 
@@ -37,6 +38,7 @@ namespace YanyiSandpan.Domain
             if (profile.DoctrineLevels == null) profile.DoctrineLevels = new List<KeyIntPair>();
             if (profile.HeroStats == null) profile.HeroStats = new List<HeroCareerStat>();
             if (profile.ClaimedAchievementIds == null) profile.ClaimedAchievementIds = new List<string>();
+            if (string.IsNullOrEmpty(profile.AssistantHeroId)) profile.AssistantHeroId = "zhuge_liang";
 
             if (profile.MeritBalance < 0) profile.MeritBalance = 0;
             if (profile.TotalBattles < 0) profile.TotalBattles = 0;

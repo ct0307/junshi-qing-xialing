@@ -172,6 +172,15 @@ namespace YanyiSandpan.Presentation
 
         public static void Button() { if (instance != null) instance.Play("ui.click", instance.ui, false, .04, false); }
         public static void Reject() { if (instance != null) instance.Play("ui.reject", instance.ui, false, .08, false); }
+        public static bool HasHeroVoice(string heroId)
+        {
+            return instance != null && !string.IsNullOrEmpty(heroId) && instance.catalog != null && instance.catalog.HasSound("voice.hero." + heroId);
+        }
+        public static bool PlayHeroVoicePreview(string heroId)
+        {
+            if (instance == null || string.IsNullOrEmpty(heroId)) return false;
+            return instance.PlayVoice("voice.hero." + heroId, instance.clock(), .35, true);
+        }
 
         public static void Event(BattleEvent item)
         {

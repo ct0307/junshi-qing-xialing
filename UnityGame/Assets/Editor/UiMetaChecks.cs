@@ -31,14 +31,59 @@ public static class UiMetaChecks
         {
             using (var scene = new UiRefinementChecks.Scene(db))
             {
-                // 1. 主菜单 3 枚国风玉简入口与双分辨率留档
+                // 0. 独立启动封面页（纯净仪式感，零 HUD/红点/外循环 Dock 干扰）与双分辨率留档
+                Require(scene.Flow.PageKind == "Title", "Meta 启用时冷启动应先进入独立启动封面 Title，实际=" + scene.Flow.PageKind);
+                Button enterHub = FindButton(scene.Root, "启动进入大厅");
+                Require(enterHub != null && FindButton(scene.Root, "声音设置") != null, "启动封面缺少踏入沙盘主按钮或音量按钮");
+                Require(FindButton(scene.Root, "主菜单军功胶囊") == null && FindButton(scene.Root, "主菜单名将录") == null
+                    && FindButton(scene.Root, "主菜单军功簿") == null && FindButton(scene.Root, "主菜单军略") == null
+                    && FindRect(scene.Root, "军功红点") == null, "启动封面不应混入主大厅军功胶囊/Dock/红点");
+                Capture(scene, 1920, 1080, Path.Combine(output, "00-title-screen-1920x1080.png"));
+                Capture(scene, 2400, 1080, Path.Combine(output, "00b-title-screen-2400x1080.png"));
+
+                // 1. 踏入沙盘 -> 进入「军师帅帐」主大厅，校验看板交互、换将持久化、返回封面与 4 联器物 Dock
+                enterHub.onClick.Invoke();
+                Require(scene.Flow.PageKind == "Main", "点击踏入沙盘应进入主大厅 Main，实际=" + scene.Flow.PageKind);
+                Button campaignBtn = FindButton(scene.Root, "大厅出征按钮");
+                Button quickBtn = FindButton(scene.Root, "大厅直入推荐关");
+                Button coverBtn = FindButton(scene.Root, "大厅返回封面");
+                Button mapEntry = FindButton(scene.Root, "大厅山河舆图");
                 Button rosterEntry = FindButton(scene.Root, "主菜单名将录");
                 Button achEntry = FindButton(scene.Root, "主菜单军功簿");
                 Button docEntry = FindButton(scene.Root, "主菜单军略");
-                Require(rosterEntry != null && achEntry != null && docEntry != null, "主菜单缺少外循环 3 枚入口按钮");
-                VerifyHorizontalNonOverlap(rosterEntry.GetComponent<RectTransform>(), achEntry.GetComponent<RectTransform>(), docEntry.GetComponent<RectTransform>());
+                Require(campaignBtn != null && quickBtn != null && coverBtn != null
+                    && mapEntry != null && rosterEntry != null && achEntry != null && docEntry != null,
+                    "帅帐主大厅缺少核心中枢或 4 联 Dock 入口按钮");
+                VerifyHorizontalNonOverlap(
+                    mapEntry.GetComponent<RectTransform>(),
+                    rosterEntry.GetComponent<RectTransform>(),
+                    achEntry.GetComponent<RectTransform>(),
+                    docEntry.GetComponent<RectTransform>());
                 Capture(scene, 1920, 1080, Path.Combine(output, "01-main-menu-1920x1080.png"));
                 Capture(scene, 2400, 1080, Path.Combine(output, "02-main-menu-2400x1080.png"));
+
+                // 验证看板名将点击互动气泡与左右换将持久化
+                Text bubbleText = FindText(scene.Root, "看板台词文本");
+                Text heroNameText = FindText(scene.Root, "看板名将名称");
+                Require(bubbleText != null && heroNameText != null && heroNameText.text == "诸葛亮",
+                    "默认看板名将应为诸葛亮，实际=" + (heroNameText == null ? "null" : heroNameText.text));
+                string quoteBefore = bubbleText.text;
+                FindButton(scene.Root, "看板名将点击").onClick.Invoke();
+                Require(!string.IsNullOrEmpty(bubbleText.text) && bubbleText.text != quoteBefore, "点击看板名将立绘应切换互动台词");
+                FindButton(scene.Root, "切换看板下将").onClick.Invoke();
+                Require(scene.Flow.Meta.AssistantHeroId == "guan_yu" && heroNameText.text == "关羽",
+                    "切换下一看板名将应切至关羽并持久化，实际=" + scene.Flow.Meta.AssistantHeroId);
+
+                // 验证顶栏返回封面与再进大厅保持看板选择
+                coverBtn.onClick.Invoke();
+                Require(scene.Flow.PageKind == "Title", "点击封面按钮应回到 Title");
+                FindButton(scene.Root, "启动进入大厅").onClick.Invoke();
+                Require(scene.Flow.PageKind == "Main", "从封面重进应回到 Main");
+                Text heroNameAfter = FindText(scene.Root, "看板名将名称");
+                Require(heroNameAfter != null && heroNameAfter.text == "关羽", "重进大厅应保留已选看板名将关羽");
+                FindButton(scene.Root, "切换看板上将").onClick.Invoke();
+                Require(scene.Flow.Meta.AssistantHeroId == "zhuge_liang", "切回上一名将应恢复诸葛亮");
+                rosterEntry = FindButton(scene.Root, "主菜单名将录");
 
                 // 2. 进入名将录，校验 44 将、滚动区射线命中与阵营/阶位切换
                 rosterEntry.onClick.Invoke();
@@ -160,16 +205,17 @@ public static class UiMetaChecks
         var svc1 = new MetaProfileService(store, db);
         svc1.Profile.MeritBalance = 260;
         svc1.Profile.TotalMeritEarned = 260;
+        svc1.SetAssistantHero("guan_yu");
         svc1.SaveProfile();
         // 二次保存确保 bak 也保留合法快照
         svc1.Profile.MeritBalance = 320;
         svc1.Profile.TotalMeritEarned = 320;
         svc1.SaveProfile();
 
-        // 破坏主键，应自动从热备键恢复至 260
+        // 破坏主键，应自动从热备键恢复至 260（并保留看板名将选择）
         store.CorruptRaw(MetaProfileService.MainKey, "{corrupted_json!!!");
         var svc2 = new MetaProfileService(store, db);
-        Require(svc2.LoadedFromBackup && svc2.MeritBalance == 260, "主键损坏未回退至热备键快照");
+        Require(svc2.LoadedFromBackup && svc2.MeritBalance == 260 && svc2.AssistantHeroId == "guan_yu", "主键损坏未回退至热备键快照或丢失看板选择");
 
         // 构造未来高版本存档（SchemaVersion = 99），读取后应进入只读保护态且不覆写原存档
         var futureProfile = MetaProgressionEngine.CreateDefaultProfile();
@@ -216,11 +262,12 @@ public static class UiMetaChecks
         return root.GetComponentsInChildren<Button>(false).Count(b => b.name.StartsWith(prefix, StringComparison.Ordinal));
     }
 
-    private static void VerifyHorizontalNonOverlap(RectTransform a, RectTransform b, RectTransform c)
+    private static void VerifyHorizontalNonOverlap(RectTransform a, RectTransform b, RectTransform c, RectTransform d)
     {
-        Require(a != null && b != null && c != null, "缺少主菜单入口 RectTransform");
-        Require(a.anchoredPosition.x + a.sizeDelta.x < b.anchoredPosition.x, "名将录与军功簿入口重叠");
-        Require(b.anchoredPosition.x + b.sizeDelta.x < c.anchoredPosition.x, "军功簿与军略入口重叠");
+        Require(a != null && b != null && c != null && d != null, "缺少主大厅 4 联入口 RectTransform");
+        Require(a.anchoredPosition.x + a.sizeDelta.x < b.anchoredPosition.x, "山河舆图与名将录入口重叠");
+        Require(b.anchoredPosition.x + b.sizeDelta.x < c.anchoredPosition.x, "名将录与军功簿入口重叠");
+        Require(c.anchoredPosition.x + c.sizeDelta.x < d.anchoredPosition.x, "军功簿与军略入口重叠");
     }
 
     private static Button FindButton(RectTransform root, string name)

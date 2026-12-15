@@ -44,6 +44,7 @@ namespace YanyiSandpan.Presentation
         public const string EmblemDockDoctrine = CommercialRoot + "emblem_dock_doctrine";
         public const string EmblemMeritToken = CommercialRoot + "emblem_merit_token";
         public const string SealMeritCrest = CommercialRoot + "seal_merit_crest";
+        public const string HubCommandTentBg = CommercialRoot + "hub_command_tent_bg";
 
         public static string BranchEmblemPath(string branch)
         {
@@ -165,6 +166,27 @@ namespace YanyiSandpan.Presentation
                 lbl.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, .75f);
             }
             return holder;
+        }
+
+        // 商业级「军师帅帐」全出血宽屏大厅底图（16:9 保持比例铺满，兼容 1920/2400 全面屏无拉伸）
+        public static void HubBackdrop(UiFactory ui, Transform parent)
+        {
+            Image baseFill = ui.Box(parent, "帅帐底板", 0, 0, 1920, 1080, UiFactory.Hex("071516"), false);
+            StageBleed.Attach(baseFill, true);
+            Sprite tent = ui.LoadSprite(HubCommandTentBg) ?? ui.LoadSprite(MainCoverArtPath);
+            if (tent != null)
+            {
+                Image bg = ui.Box(baseFill.transform, "帅帐全景图", 0, 0, 1920, 1080, Color.white, false);
+                bg.sprite = tent;
+                bg.preserveAspect = false;
+                bg.rectTransform.anchorMin = Vector2.zero;
+                bg.rectTransform.anchorMax = Vector2.one;
+                bg.rectTransform.offsetMin = Vector2.zero;
+                bg.rectTransform.offsetMax = Vector2.zero;
+                AspectRatioFitter fitter = bg.gameObject.AddComponent<AspectRatioFitter>();
+                fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                fitter.aspectRatio = tent.rect.height > 0 ? tent.rect.width / tent.rect.height : 16f / 9f;
+            }
         }
 
         public static void PageBackdrop(UiFactory ui, Transform parent, bool withMountains = false)

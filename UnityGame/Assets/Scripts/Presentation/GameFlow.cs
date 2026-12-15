@@ -60,7 +60,8 @@ namespace YanyiSandpan.Presentation
                 if (level != firstBattle) orderedLevels.Add(level);
             CampaignLevels = orderedLevels.AsReadOnly();
             menus = new MenuViews(this, ui, database);
-            ShowMainMenu();
+            if (database.Meta != null && database.Meta.Enabled && Meta != null) ShowTitle();
+            else ShowMainMenu();
         }
 
         private RectTransform NewPage(string kind)
@@ -75,7 +76,14 @@ namespace YanyiSandpan.Presentation
             return page;
         }
 
-        public void ShowMainMenu() { menus.Main(NewPage("Main")); }
+        public void ShowTitle() { menus.Title(NewPage("Title")); }
+        public void ShowMainMenu()
+        {
+            if (database.Meta != null && database.Meta.Enabled && Meta != null)
+                MetaHubView.Build(NewPage("Main"), this, ui, database, Meta);
+            else
+                menus.Main(NewPage("Main"));
+        }
         public void ShowLevels() { menus.Levels(NewPage("Levels")); }
         public void ShowMetaRoster() { MetaRosterView.Build(NewPage("MetaRoster"), this, ui, database, Meta); }
         public void ShowMetaAchievements() { MetaAchievementsView.Build(NewPage("MetaAchievements"), this, ui, database, Meta); }

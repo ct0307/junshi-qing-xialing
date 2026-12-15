@@ -102,6 +102,7 @@ namespace YanyiSandpan.Domain
         public int SchemaVersion = CurrentSchemaVersion;
         public bool LegacyMigrated;
         public bool DoctrineEnabled = true;
+        public string AssistantHeroId = "zhuge_liang";
         public int MeritBalance;
         public int TotalMeritEarned;
         public int TotalBattles;
