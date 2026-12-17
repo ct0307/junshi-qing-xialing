@@ -41,6 +41,30 @@ namespace YanyiSandpan.Presentation
         private UiButton heroPopupDetailBtn;
         private int lastPopupSelectedSlot = -1;
 
+        private UiButton rosterPage;
+        private int pageIndex;
+        private int displayedRosterSize;
+
+        private void UpdateRosterPage()
+        {
+            if (game == null || !game.Meta.MetaEnabled) return;
+            bool visible = Session.State == BattleState.Preparation || Session.Heroes.Count < roster.Count;
+            if (visible && rosterPage != null && Session.Heroes.Count == roster.Count - 1 && Session.State == BattleState.Preparation)
+            {
+                // 撤回瞬间定位到对应将牌，后续仍由玩家控制翻页。
+                if (displayedRosterSize == roster.Count)
+                    pageIndex = roster.FindIndex(id => !Session.Heroes.Exists(h => h.Definition.Id == id)) / 5;
+            }
+            displayedRosterSize = Session.Heroes.Count;
+            if (rosterPage != null)
+            {
+                rosterPage.Rect.gameObject.SetActive(visible);
+                rosterPage.Label.text = (pageIndex + 1) + " / 2　›";
+            }
+            for (int i = 0; i < quickBadges.Count; i++)
+                quickBadges[i].Button.Rect.gameObject.SetActive(visible && i / 5 == pageIndex);
+        }
+
         private void BuildReliefQuickRosterAndPopup()
         {
             if (!reliefMode) return;
@@ -51,14 +75,22 @@ namespace YanyiSandpan.Presentation
             heroTileActiveSprite = ui.LoadSprite(UiSkin.HeroTileActivePath);
             Sprite nameFadeSprite = ui.LoadSprite(UiSkin.HeroTileNameFadePath);
             int count = Mathf.Min(10, roster.Count);
-            const float cellW = 104f, cellH = 118f, step = 115f;
+            bool mobile = game != null && game.Meta.MetaEnabled;
+            float cellW = mobile ? 144f : 104f, cellH = mobile ? 126f : 118f, step = mobile ? 168f : 115f;
+            if (mobile && count > 5)
+            {
+                rosterPage = ui.Button(collapsedDockRoot, "", 426, 942, 148, 126,
+                    () => { pageIndex = 1 - pageIndex; UpdateRosterPage(); }, InkWash.Glass, 30);
+                rosterPage.Rect.name = "将牌翻页";
+                rosterPage.Label.color = InkWash.Gold;
+            }
             float startX = 960f - (count * step - (step - cellW)) * .5f;
             for (int i = 0; i < count; i++)
             {
                 HeroDefinition hero = database.FindHero(roster[i]);
                 if (hero == null) continue;
                 string heroId = hero.Id;
-                UiButton btn = ui.Button(collapsedDockRoot, "", startX + i * step, 950, cellW, cellH,
+                UiButton btn = ui.Button(collapsedDockRoot, "", mobile ? 600 + (i % 5) * step : startX + i * step, mobile ? 942 : 950, cellW, cellH,
                     () => OnClickQuickHeroBadge(heroId), Color.white, 18, false);
                 btn.Rect.name = "快捷将牌_" + heroId;
                 if (heroTileNormalSprite != null)

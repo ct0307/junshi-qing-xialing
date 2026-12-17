@@ -12,7 +12,7 @@ namespace YanyiSandpan.Domain
         public int EffectiveCastleMaxHealth { get; private set; }
         public bool MetaDoctrineActive { get; private set; }
         public int CurrentWave { get; private set; }
-        public int TotalWaves { get { return level.Waves.Count; } }
+        public int TotalWaves { get { return IsDrill ? int.MaxValue : level.Waves.Count; } }
         public float Time { get; private set; }
         public float MarchTime { get; private set; }
         public double ElapsedSeconds { get; private set; }
@@ -464,10 +464,12 @@ namespace YanyiSandpan.Domain
                     TryResolveCleanWaveReward(completedSpawnWave);
                 }
             }
+            if (IsDrill && Trio == null) AdvanceDrill();
             AdvanceStratagemZones(delta);
             AdvanceEnemies(delta);
             if (State != BattleState.Running) return;
-            AdvanceCombat(delta);
+            if (Trio != null) AdvanceTrio();
+            else AdvanceCombat(delta);
             AdvanceFactionCombos();
             AdvanceStratagemAim(delta);
             bool earlyPacing = level.WavePacing != null && level.WavePacing.Enabled && CurrentWave < TotalWaves;
@@ -484,14 +486,18 @@ namespace YanyiSandpan.Domain
                 {
                     float delay = earlyPacing ? level.WavePacing.CountdownSeconds : level.Waves[CurrentWave].StartDelay;
                     nextWaveAt = MarchTime + delay;
-                    CheckTriggerTacticDraft(CurrentWave);
+                    if (CheckTriggerTacticDraft(CurrentWave) && IsDrill) TryPickTactic(pendingOptionIds[0]);
+                    if (IsDrill && Trio == null) SaveDrillWave();
                 }
             }
             if (CurrentWave == TotalWaves && !waveActive && Enemies.Count == 0) Finish(BattleState.Victory);
         }
         private void BeginWave()
         {
-            WaveDefinition wave = level.Waves[CurrentWave++]; waveActive = true;
+            WaveDefinition wave = IsDrill ? DrillWave(CurrentWave + 1) : level.Waves[CurrentWave];
+            if (Trio != null) TuneTrioWave(wave);
+            CurrentWave++;
+            waveActive = true;
             foreach (HeroUnit hero in Heroes) { hero.WaveBenefitUsed = 0; hero.LeakedHealUsed = false; hero.WaveSupplyPaid = 0; hero.WaveSupplyBudget = 12 + 3 * hero.Level; }
             foreach (SpawnGroup group in wave.Groups) pending.Add(new PendingSpawn { Group = group, Remaining = group.Count, NextAt = MarchTime + group.Delay, WaveNumber = CurrentWave });
             Emit("wave", null, new Point2(), new Point2(), CurrentWave, wave.Name);
@@ -506,7 +512,7 @@ namespace YanyiSandpan.Domain
             EnemyUnit enemy = new EnemyUnit { Id = ++nextEnemyId, Definition = definition, Route = route, RouteLength = length, MaxHealth = definition.MaxHealth * healthScale, MoveSpeed = definition.Speed * speedScale, Travelled = travelled, NextAbilityAt = Time + 5 + (nextEnemyId % 3) * 1.5f, SpawnWave = assignedWave };
             enemy.Health = enemy.MaxHealth; Place(enemy); Enemies.Add(enemy);
             RegisterWaveEnemySpawned(assignedWave);
-            RegisterBossSpawn(enemy);
+            if (!IsDrill) RegisterBossSpawn(enemy);
             foreach (HeroUnit hero in Heroes) if (hero.Definition.Skill == "supply" && hero.Level >= 2 && hero.WaveSupplyPaid == 0) PaySupply(hero, hero.WaveSupplyBudget / 2);
             if (definition.IsBoss)
             {
@@ -547,6 +553,8 @@ namespace YanyiSandpan.Domain
                 if (Time < enemy.HasteUntil) factor *= 1.8f;
                 if (Time < enemy.WarningUntil) factor *= 0.35f;
                 if (IsRecovering(enemy)) factor *= 0.6f;
+                // 无尽兵群先冲出入口，再按兵种速度展开。
+                if (IsDrill && enemy.Travelled < 960) factor *= 1f + 2.6f * (1f - enemy.Travelled / 960);
                 enemy.Travelled += enemy.MoveSpeed * factor * stepMarchDelta; Place(enemy);
                 if (enemy.Progress < 1) continue;
                 // 在移除前复制抵城信息，复盘不依赖已消费事件或可变敌军对象。

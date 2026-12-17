@@ -10,9 +10,86 @@ using YanyiSandpan.Presentation;
 // 子项目 B1（主菜单外循环骨架）独立 Unity 自动化验收与 1920/2400 全面屏截图留档。
 public static class UiMetaChecks
 {
+    public static void RunRosterBio()
+    {
+        string output = Path.GetFullPath("../docs/ui/runtime-roster-career-20261217");
+        Directory.CreateDirectory(output);
+        var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
+        var entries = HeroBiographyCatalog.Load().Entries.ToDictionary(e => e.HeroId);
+        Require(entries.Count == 44 && entries.Count == db.Heroes.Count, "简介与名将数量不符");
+        Require(entries.Values.Select(e => e.CareerSummary).Distinct().Count() == entries.Count, "名将生涯正文重复");
+        using (var scene = new UiRefinementChecks.Scene(db))
+        {
+            RectTransform root = scene.Root;
+            FindButton(root, "启动进入大厅").onClick.Invoke();
+            FindButton(root, "主菜单名将录").onClick.Invoke();
+            Require(FindText(root, "小传生涯").isActiveAndEnabled, "默认应显示人物简介");
+            Require(FindButton(root, "名将录小传").GetComponentsInChildren<Text>().Any(t => t.text == "人物简介")
+                && FindRect(root, "相关人物").GetComponentsInChildren<Text>().Any(t => t.text == "点击查看简介"),
+                "人物简介页签或关联提示文案不正确");
+            UiMobileChecks.Capture(scene, 1920, 1080, Path.Combine(output, "guan-yu.png"));
+            foreach (var hero in db.Heroes)
+            {
+                var entry = entries[hero.Id];
+                FindButton(root, "名将卡_" + hero.Id).onClick.Invoke();
+                Canvas.ForceUpdateCanvases();
+                Require(FindText(root, "小传标题").text == "生涯概括" && FindText(root, "小传身份").text == entry.Identity
+                    && FindText(root, "小传生涯").text == entry.CareerSummary && FindText(root, "小传出处").text == entry.Source,
+                    "生涯概括错位 " + hero.Name);
+                foreach (var t in root.GetComponentsInChildren<Text>().Where(x => x.name.StartsWith("小传")))
+                {
+                    Require(!string.IsNullOrEmpty(t.text) && t.preferredHeight <= t.rectTransform.rect.height + 1,
+                        hero.Name + " " + t.name + " 缺失或溢出 " + t.preferredHeight + "/" + t.rectTransform.rect.height);
+                    foreach (var line in t.cachedTextGenerator.lines)
+                        Require(line.startCharIdx < t.text.Length && "，。、！？》".IndexOf(t.text[line.startCharIdx]) < 0,
+                            hero.Name + " " + t.name + " 行首出现标点");
+                }
+                Require(entry.Links.Length == 2 && entry.Links[0].HeroId != entry.Links[1].HeroId, "关联重复 " + hero.Name);
+                for (int i = 0; i < 2; i++)
+                {
+                    var link = entry.Links[i];
+                    Require(link.HeroId != hero.Id && !string.IsNullOrEmpty(link.Label), "关联无效 " + hero.Name);
+                    Button target = FindButton(root, "小传关联_" + i);
+                    Require(target.isActiveAndEnabled && target.GetComponentsInChildren<Text>().Any(t => t.text == db.FindHero(link.HeroId).Name),
+                        "缺少关联将牌 " + link.HeroId);
+                    target.onClick.Invoke();
+                    Require(FindText(root, "小传生涯").text == entries[link.HeroId].CareerSummary, "跳转错误 " + link.HeroId);
+                    var card = (RectTransform)FindButton(root, "名将卡_" + link.HeroId).transform;
+                    var scroll = card.GetComponentInParent<ScrollRect>();
+                    float y = -card.anchoredPosition.y - scroll.content.anchoredPosition.y;
+                    Require(y >= 0 && y + card.rect.height <= scroll.viewport.rect.height, "将牌未滚入视口 " + link.HeroId);
+                    FindButton(root, "名将卡_" + hero.Id).onClick.Invoke();
+                }
+            }
+            FindButton(root, "名将卡_guan_yu").onClick.Invoke();
+            FindButton(root, "名将录阵营_shu").onClick.Invoke();
+            FindButton(root, "名将录定位_定点破阵").onClick.Invoke();
+            FindButton(root, "小传关联_1").onClick.Invoke();
+            Require(FindText(root, "小传生涯").text == entries["yan_liang"].CareerSummary && CountActiveCards(root, "名将卡_") == 44,
+                "跨阵营、跨定位跳转未解除筛选");
+            UiMobileChecks.Capture(scene, 2400, 1080, Path.Combine(output, "yan-liang-wide.png"));
+            FindButton(root, "名将录阵营_qun").onClick.Invoke();
+            FindButton(root, "名将卡_diao_chan").onClick.Invoke();
+            Require(FindText(root, "小传名号").text.Contains("演义"), "貂蝉应标明演义出处");
+            UiMobileChecks.Capture(scene, 1920, 1200, Path.Combine(output, "diao-chan.png"));
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                FindButton(root, "名将录阶位_" + tier).onClick.Invoke();
+                Require(FindText(root, "名将生涯胜场").isActiveAndEnabled && !FindText(root, "小传生涯").isActiveAndEnabled
+                    && FindRect(root, "战法属性").gameObject.activeInHierarchy, "战法与简介显示异常");
+            }
+            UiMobileChecks.Capture(scene, 1920, 1080, Path.Combine(output, "tier-3.png"));
+            FindButton(root, "名将录小传").onClick.Invoke();
+            Require(FindText(root, "小传生涯").isActiveAndEnabled && CountActiveCards(root, "名将卡_") == 11, "切回简介异常");
+            scene.Flow.HandleBack();
+            Require(scene.Flow.PageKind == "Main", "名将录返回失败");
+        }
+        Debug.Log("人物简介验收通过 44 将 88 次关联跳转 筛选联动 三阶战法 生涯 切回 返回 4 张截图");
+    }
+
     public static void Run()
     {
-        string output = Path.GetFullPath("../docs/ui/runtime-meta-b1-20261215");
+        string output = Path.GetFullPath("../docs/ui/runtime-mobile-b3-20261217/meta");
         Directory.CreateDirectory(output);
 
         TextAsset json = Resources.Load<TextAsset>("Game/database-meta");
@@ -44,8 +121,8 @@ public static class UiMetaChecks
                 // 1. 踏入沙盘 -> 进入「军师帅帐」主大厅，校验看板交互、换将持久化、返回封面与 4 联器物 Dock
                 enterHub.onClick.Invoke();
                 Require(scene.Flow.PageKind == "Main", "点击踏入沙盘应进入主大厅 Main，实际=" + scene.Flow.PageKind);
-                Button campaignBtn = FindButton(scene.Root, "大厅出征按钮");
-                Button quickBtn = FindButton(scene.Root, "大厅直入推荐关");
+                Button campaignBtn = FindButton(scene.Root, "大厅出征");
+                Button quickBtn = FindButton(scene.Root, "无尽演武");
                 Button coverBtn = FindButton(scene.Root, "大厅返回封面");
                 Button mapEntry = FindButton(scene.Root, "大厅山河舆图");
                 Button rosterEntry = FindButton(scene.Root, "主菜单名将录");
@@ -299,6 +376,7 @@ public static class UiMetaChecks
         Texture2D pixels = null;
         try
         {
+            foreach (var layout in scene.Root.GetComponentsInChildren<HubLayout>()) layout.Refresh();
             scene.Camera.targetTexture = target;
             scene.Camera.aspect = (float)width / height;
             Canvas.ForceUpdateCanvases();

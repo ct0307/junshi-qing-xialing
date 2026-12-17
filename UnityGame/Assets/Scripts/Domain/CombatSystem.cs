@@ -466,6 +466,18 @@ namespace YanyiSandpan.Domain
         private List<EnemyUnit> Targets(HeroUnit hero, float range)
         {
             List<EnemyUnit> result = Enemies.FindAll(x => x.Health > 0 && Point2.Distance(hero.Position, x.Position) <= range);
+            if (IsDrill && FocusPoint.HasValue)
+            {
+                Point2 focus = FocusPoint.Value;
+                result.Sort(delegate(EnemyUnit a, EnemyUnit b)
+                {
+                    int priority = Math.Min(220f, Point2.Distance(a.Position, focus)).CompareTo(Math.Min(220f, Point2.Distance(b.Position, focus)));
+                    if (priority != 0) return priority;
+                    int progress = (a.RouteLength - a.Travelled).CompareTo(b.RouteLength - b.Travelled);
+                    return progress != 0 ? progress : a.Id.CompareTo(b.Id);
+                });
+                return result;
+            }
             result.Sort(delegate(EnemyUnit a, EnemyUnit b) { int order = (a.RouteLength - a.Travelled).CompareTo(b.RouteLength - b.Travelled); return order == 0 ? a.Id.CompareTo(b.Id) : order; }); return result;
         }
         private static void SortByHealth(List<EnemyUnit> targets) { targets.Sort(delegate(EnemyUnit a, EnemyUnit b) { return (a.Health / a.MaxHealth).CompareTo(b.Health / b.MaxHealth); }); }
@@ -565,6 +577,7 @@ namespace YanyiSandpan.Domain
             if (raw >= .8f) Emit("hit", owner == null ? null : owner.Definition.Id, enemy.Position, enemy.Position, amount, "命中", enemy.Id);
             if (enemy.Definition.IsBoss)
             {
+                if (IsDrill) ChiefDamage += healthBefore - enemy.Health;
                 ChargeStratagemOnBossDamage(enemy);
                 OnTacticBossDamaged(enemy);
             }
@@ -585,8 +598,9 @@ namespace YanyiSandpan.Domain
         private void Kill(EnemyUnit enemy, HeroUnit killer = null)
         {
             if (!Enemies.Remove(enemy)) return;
+            if (Trio != null) Trio.Earn(enemy.Definition.IsBoss ? 100 : enemy.Definition.Id == "elite" ? 5 : 2);
             OnWaveEnemyResolved(enemy.SpawnWave, false);
-            RegisterBossDefeat(enemy);
+            if (!IsDrill) RegisterBossDefeat(enemy);
             Gold += enemy.Definition.GoldReward; Emit("kill", null, enemy.Position, enemy.Position, enemy.Definition.GoldReward, enemy.Definition.Name + "被击退", enemy.Id);
             ChargeStratagemOnKill(enemy);
             OnExpandedKill(killer, enemy);

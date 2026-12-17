@@ -189,7 +189,7 @@ namespace YanyiSandpan.Domain
                 Emit("stratagem_ready", level.Stratagem.Id, new Point2(), new Point2(), StratagemCharge, "军令已满，点击下令");
         }
 
-        private int ExecuteRollingStone(StratagemDefinition cfg, Point2 target, out Point2 startPos, out Point2 endPos)
+        private RouteDefinition StoneSpan(StratagemDefinition cfg, Point2 target, out float minT, out float maxT, out float segWidth)
         {
             RouteDefinition bestRoute = level.Routes[0];
             float bestTravelled = 0f;
@@ -215,9 +215,33 @@ namespace YanyiSandpan.Domain
                 }
             }
             float halfLen = Math.Max(120f, cfg.SegmentLength * 0.5f) * (1f + modifiers.StratagemRadiusAdd);
-            float segWidth = cfg.SegmentWidth * (1f + modifiers.StratagemRadiusAdd);
-            float minT = Math.Max(0f, bestTravelled - halfLen);
-            float maxT = bestTravelled + halfLen;
+            segWidth = cfg.SegmentWidth * (1f + modifiers.StratagemRadiusAdd);
+            minT = Math.Max(0f, bestTravelled - halfLen);
+            maxT = bestTravelled + halfLen;
+            return bestRoute;
+        }
+
+        public float PreviewStone(Point2 target, List<Point2> path)
+        {
+            path.Clear();
+            if (!StratagemEnabled || level.Stratagem.Id != "rolling_stone") return GetStratagemRadius();
+            float start, end, width;
+            var route = StoneSpan(level.Stratagem, target, out start, out end, out width);
+            path.Add(SampleRoutePoint(route, start));
+            float distance = 0;
+            for (int i = 1; i < route.Points.Count; i++)
+            {
+                distance += Point2.Distance(route.Points[i - 1], route.Points[i]);
+                if (distance > start && distance < end) path.Add(route.Points[i]);
+            }
+            path.Add(SampleRoutePoint(route, end));
+            return width;
+        }
+
+        private int ExecuteRollingStone(StratagemDefinition cfg, Point2 target, out Point2 startPos, out Point2 endPos)
+        {
+            float minT, maxT, segWidth;
+            var bestRoute = StoneSpan(cfg, target, out minT, out maxT, out segWidth);
             startPos = SampleRoutePoint(bestRoute, minT);
             endPos = SampleRoutePoint(bestRoute, maxT);
 

@@ -340,7 +340,7 @@ namespace YanyiSandpan.Presentation
     }
 
     // 单输入层处理整片战场，避免为上百网格生成按钮、文字与EventTrigger。
-    public sealed class GridPlacementInput : MonoBehaviour, IPointerClickHandler, IPointerMoveHandler,
+    public sealed class GridPlacementInput : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler, IPointerMoveHandler,
         IPointerExitHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         private RectTransform ground;
@@ -357,11 +357,17 @@ namespace YanyiSandpan.Presentation
         }
         private bool Inside(Point2 point)
         { return point.X >= 20 && point.X <= 1900 && point.Y >= -20 && point.Y <= 1060; }
-        public void OnPointerClick(PointerEventData data) { if (!data.dragging) view.ClickGrid(Point(data, data.position)); }
+        private bool Focusing { get { return view.Session.IsDrill && !view.Session.StratagemAiming; } }
+        public void OnPointerDown(PointerEventData data)
+        {
+            if (Focusing) view.Session.FocusPoint = Point(data, data.position);
+        }
+        public void OnPointerUp(PointerEventData data) { view.Session.FocusPoint = null; }
+        public void OnPointerClick(PointerEventData data) { if (!Focusing && !data.dragging) view.ClickGrid(Point(data, data.position)); }
         public void OnPointerMove(PointerEventData data) { Point2 p = Point(data, data.position); view.HoverGrid(p, Inside(p)); }
         public void OnPointerExit(PointerEventData data) { view.HoverGrid(Point(data, data.position), false); }
-        public void OnBeginDrag(PointerEventData data) { data.eligibleForClick = false; dragging = view.BeginGridDrag(Point(data, data.pressPosition)); }
-        public void OnDrag(PointerEventData data) { if (dragging) { Point2 p = Point(data, data.position, true); view.HoverGrid(p, Inside(p)); } }
+        public void OnBeginDrag(PointerEventData data) { data.eligibleForClick = false; if (Focusing) return; dragging = view.BeginGridDrag(Point(data, data.pressPosition)); }
+        public void OnDrag(PointerEventData data) { if (Focusing) view.Session.FocusPoint = Point(data, data.position); else if (dragging) { Point2 p = Point(data, data.position, true); view.HoverGrid(p, Inside(p)); } }
         public void OnEndDrag(PointerEventData data) { if (dragging) { dragging = false; Point2 p = Point(data, data.position, true); view.EndGridDrag(p, Inside(p)); } }
     }
 

@@ -67,6 +67,51 @@ namespace YanyiSandpan.Presentation
         private readonly Image range;
         private readonly Image nextRange;
         private readonly Image selection;
+        private int displayedHeroCount = -1;
+        private bool drillFast;
+        private Text drillStats;
+        private readonly UiButton[] paths = new UiButton[3];
+        private readonly RectTransform[] progressBars = new RectTransform[3];
+        private int lastKills = -1, lastPath = -1, lastRank = -1;
+
+        private void BuildDrillHud()
+        {
+            drillStats = ui.Label(root, "", 36, 950, 368, 118, 27, InkWash.Gold, TextAnchor.MiddleLeft);
+            drillStats.gameObject.AddComponent<Shadow>();
+            for (int i = 0; i < paths.Length; i++)
+            {
+                int index = i;
+                UiButton b = ui.Button(root, "修习", 412 + i * 366, 949, 346, 113,
+                    () => Session.PreferDrillPath(index), InkWash.Ink, 26);
+                b.Rect.name = "修习" + i;
+                paths[i] = b;
+                UiSkin.ApplyButtonSkin(ui, b, UiSkin.BtnJade9Slice, 1f);
+                b.Label.color = InkWash.Silk;
+                progressBars[i] = ui.Box(b.Rect, "击破进度", 16, 101, 314, 4, InkWash.Gold, false).rectTransform;
+            }
+        }
+
+        private void RefreshDrillHud()
+        {
+            int kills = Session.DefeatedCount, rank = Session.DrillLevel, path = Session.DrillPath;
+            if (lastKills == kills && lastPath == path && lastRank == rank) return;
+            lastKills = kills;
+            lastPath = path;
+            lastRank = rank;
+            int goal = BattleSession.DrillGoal(rank), previous = rank == 0 ? 0 : BattleSession.DrillGoal(rank - 1);
+            drillStats.text = "击破 " + kills + "　最高连破 " + Session.PeakChain + "\n自动修习　·　轻点改选";
+            for (int i = 0; i < paths.Length; i++)
+            {
+                bool selected = path == i;
+                paths[i].Background.color = selected ? Color.white : new Color(.45f,.52f,.56f,.92f);
+                paths[i].Label.color = selected ? InkWash.Gold : InkWash.Silk;
+                paths[i].Label.text = BattleSession.DrillNames[i] + "　" + Session.DrillRank(i) + "阶\n" +
+                    (selected ? "再破 " + Math.Max(0, goal - kills) + " · " : "优先修习 · ") + Session.NextTrait(i);
+                progressBars[i].sizeDelta = new Vector2(selected ? 314 * Mathf.Clamp01((float)(kills - previous) / (goal - previous)) : 0, 4);
+            }
+        }
+        private Image focusRing;
+        private bool IsDrill { get { return game != null && game.InDrill; } }
         private readonly MarchSpeedControls speedControls;
         private readonly UiButton pauseButton;
         private readonly UiButton actionButton;
@@ -107,10 +152,10 @@ namespace YanyiSandpan.Presentation
             reliefMode = level.Stratagem != null && level.Stratagem.Enabled;
             groundScale = reliefMode ? BattleLayout.ReliefGroundScale : BattleLayout.GroundScale;
             feedback = reliefMode ? BattleFeedbackState.CreateRelief() : new BattleFeedbackState(.7f);
-            showHuangjinTutorial = level.Id == "huangjin" && (game == null || !game.Progress.IsCleared(level.Id));
+            showHuangjinTutorial = !IsDrill && level.Id == "huangjin" && (game == null || !game.Progress.IsCleared(level.Id));
             uint liveSeed = unchecked((uint)Environment.TickCount ^ TacticDraftEngine.DeriveDeterministicSeed(level.Id, roster));
             if (liveSeed == 0u) liveSeed = 0x9E3779B9u;
-            MetaBattleBonus metaBonus = game != null && game.Meta != null ? game.Meta.BuildBattleBonus() : null;
+            MetaBattleBonus metaBonus = !IsDrill && game != null && game.Meta != null ? game.Meta.BuildBattleBonus() : null;
             Session = new BattleSession(database, level, roster, true, liveSeed, metaBonus);
             UiSkin.PageBackdrop(ui, root, false);
             RectTransform ground = BattleLayout.CreateGround(ui, root, level.MapResource, reliefMode);
@@ -233,14 +278,22 @@ namespace YanyiSandpan.Presentation
                     tacticCapsuleButton.Rect.name = "已选军策胶囊";
                     ui.Box(hudR, "军策分隔", 1470, 22, 1, 36, softDivider, false);
                 }
-                UiButton rules = ui.Button(hudR, "规则", 1478, 10, 62, 62, ShowBattleRules, Color.clear, 21);
+                UiButton rules = ui.Button(hudR, "加压", 1478, 10, 62, 62, ShowBattleRules, Color.clear, 21);
                 BattleTypography.Flat(rules.Background);
                 UiFactory.ExpandHitArea(rules.Background, 8, 12, 8, 12);
                 rules.Label.color = new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .88f);
                 rules.Label.gameObject.AddComponent<Shadow>().effectColor = new Color(.03f, .08f, .08f, .82f);
                 rules.Rect.name = "战斗规则";
                 ui.Box(hudR, "规则分隔", 1546, 22, 1, 36, softDivider, false);
-                speedControls = new MarchSpeedControls(ui, hudR, 1556, 9, "进军倍率", ChangeMarchSpeed, true);
+                if (IsDrill)
+                {
+                    rules.Rect.gameObject.SetActive(false);
+                    UiButton fast = ui.Button(hudR, "同步 1×", 1500, 5, 240, 72, null, BattlePalette.Jade, 26);
+                    fast.Label.color = InkWash.Silk;
+                    fast.Rect.name = "演武同步";
+                    fast.Button.onClick.AddListener(() => { drillFast = !drillFast; fast.Label.text = drillFast ? "同步 2×" : "同步 1×"; });
+                }
+                else speedControls = new MarchSpeedControls(ui, hudR, 1556, 9, "进军倍率", ChangeMarchSpeed, true);
                 ui.Box(hudR, "暂停分隔", 1766, 22, 1, 36, softDivider, false);
                 pauseButton = ui.Button(hudR, "开战", 1778, 11, 118, 60, () =>
                 {
@@ -277,7 +330,11 @@ namespace YanyiSandpan.Presentation
                 detailInfo.resizeTextForBestFit = false;
                 expandedDockRoot = StageShift.Create(ui, root, "HUD_备战", false).GetComponent<RectTransform>();
                 actionButton = AppTheme.Button(ui, expandedDockRoot, "一键布阵", 1610, 994, 286, 72,
-                    AutoDeployRemainingRoster, BattlePalette.Jade, 25, false);
+                    () => {
+                        HideStoryPrep();
+                        if (Session.Heroes.Count == roster.Count && game != null) game.AdjustRoster();
+                        else AutoDeployRemainingRoster();
+                    }, BattlePalette.Jade, 25, false);
                 detailButton = AppTheme.Button(ui, expandedDockRoot, "详情", 1562, 994, 86, 72, ShowHeroDetails, InkWash.Glass, 21);
                 detailButton.Rect.name = "武将详情";
                 detailButton.Label.color = InkWash.Gold;
@@ -384,65 +441,36 @@ namespace YanyiSandpan.Presentation
                 ui.Box(root, "将册内线", 24, 847, 1872, 1, BattlePalette.CopperInner, false);
             }
             BuildCards();
+            if (IsDrill)
+            {
+                focusRing = ui.Circle(ground, "集火标记", 0, 0, 164, 164, new Color(1f, .54f, .08f, .23f));
+                focusRing.raycastTarget = false;
+                ui.Border(focusRing, InkWash.Gold, 4);
+                focusRing.gameObject.SetActive(false);
+            }
             BuildStratagemUi(ground);
             BuildReliefQuickRosterAndPopup();
+            if (IsDrill) BuildDrillHud();
             RefreshHud();
-            SetNotice(GetTutorialHint() ?? (reliefMode ? "点选或拖动下方武将到阵台，备战免费。" : "先选武将，再点空位部署；准备好后点击右上开战。"));
+            SetNotice(IsDrill ? "十将自动迎敌 · 按住战场集火" : GetTutorialHint() ?? (reliefMode ? "点选或拖动下方武将到阵台，备战免费。" : "先选武将，再点空位部署；准备好后点击右上开战。"));
         }
 
         private void RequestStartBattle()
         {
             if (Session.State != BattleState.Preparation) return;
+            HideStoryPrep();
             if (reliefMode && Session.Heroes.Count == 0 && level.FreePrepDeployment && roster.Count > 0)
             {
-                ShowEmptyStartConfirm();
+                AutoDeployRemainingRoster();
                 return;
             }
             StartBattle();
         }
 
-        private void ShowEmptyStartConfirm()
-        {
-            CloseDetails(false);
-            GameAudio.Button();
-            // 仅遮罩铺满异形屏，弹窗始终相对安全区居中。遮罩拦截战场与快捷条的点按。
-            detailOverlay = ui.Rect(root, "空阵开战确认", 0, 0, 1920, 1080);
-            Image shade = ui.Box(detailOverlay, "空阵确认遮罩", 0, 0, 1920, 1080, new Color(.03f, .09f, .09f, .68f), false);
-            shade.raycastTarget = true;
-            StageBleed.Attach(shade, true);
-            Image panel = ui.Box(detailOverlay, "空阵确认底", 560, 332, 800, 416, InkWash.Ink, false);
-            UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 5);
-            AppTheme.Title(ui, panel.rectTransform, "尚未布阵", 44, 34, 712, 54, 34, InkWash.Silk, TextAnchor.MiddleCenter);
-            ui.Label(panel.rectTransform,
-                "备战期可免费部署全部守将。\n现在空阵开战，之后招募武将需花费军饷。",
-                48, 106, 704, 88, 23, InkWash.Gold, TextAnchor.MiddleCenter);
-
-            UiButton autoStart = AppTheme.Button(ui, panel.rectTransform, "一键布阵并开战", 60, 224, 320, 68, () =>
-            {
-                CloseDetails(false);
-                AutoDeployRemainingRoster();
-                StartBattle();
-            }, BattlePalette.Jade, 24, false);
-            autoStart.Rect.name = "空阵一键布阵并开战";
-            UiFactory.ExpandHitArea(autoStart.Background, 8);
-
-            UiButton forceStart = AppTheme.Button(ui, panel.rectTransform, "仍然开战", 420, 224, 320, 68, () =>
-            {
-                CloseDetails(false);
-                StartBattle();
-            }, BattlePalette.Danger, 24, false);
-            forceStart.Rect.name = "空阵仍然开战";
-            UiFactory.ExpandHitArea(forceStart.Background, 8);
-
-            UiButton cancel = AppTheme.Button(ui, panel.rectTransform, "返回布阵", 266, 316, 268, 68, () => CloseDetails(true), InkWash.Glass, 24, false);
-            cancel.Rect.name = "空阵返回布阵";
-            cancel.Label.color = InkWash.Silk;
-            UiFactory.ExpandHitArea(cancel.Background, 8);
-        }
-
         private void StartBattle()
         {
             if (Session.State != BattleState.Preparation) return;
+            HideStoryPrep();
             Session.Start();
             if (reliefMode)
             {
@@ -501,6 +529,7 @@ namespace YanyiSandpan.Presentation
 
         private void ClickSlot(int slotId)
         {
+            HideStoryPrep();
             rangeUntil = reliefMode ? Session.Time + 9999f : Session.Time + 1.6f;
             HeroUnit unit = Session.Heroes.Find(h => h.SlotId == slotId);
             if (unit != null)
@@ -554,6 +583,7 @@ namespace YanyiSandpan.Presentation
 
         private void SelectHero(string id)
         {
+            HideStoryPrep();
             rangeUntil = Session.Time + 1.6f;
             selectedSlot = -1;
             if (Session.IsRecruited(id))
@@ -676,6 +706,7 @@ namespace YanyiSandpan.Presentation
 
         private void UsePrimaryAction()
         {
+            HideStoryPrep();
             HeroUnit selected = Session.Heroes.Find(h => h.SlotId == selectedSlot);
             if (selected != null)
             {
@@ -733,7 +764,9 @@ namespace YanyiSandpan.Presentation
 
         public void Tick(float realDeltaTime)
         {
+            AdvanceStoryPrep(realDeltaTime);
             if (ended) return;
+            if (tacticOverviewOverlay != null) return;
             float clampedDelta = Mathf.Max(0, realDeltaTime);
             if (Session.State == BattleState.Preparation || Session.State == BattleState.Running) uiClock += clampedDelta;
             if (shakeRemaining > 0 && battleViewport != null)
@@ -751,7 +784,7 @@ namespace YanyiSandpan.Presentation
             }
             else
             {
-                Session.Tick(realDeltaTime);
+                Session.Tick(drillFast ? 2 * realDeltaTime : realDeltaTime);
             }
             float gameDelta = Mathf.Max(0, Session.Time - lastTime);
             lastTime = Session.Time;
@@ -779,7 +812,7 @@ namespace YanyiSandpan.Presentation
                 enemyPool.Push(view);
                 retiringViews.RemoveAt(i);
             }
-            if (Session.Time >= refreshAt || Session.Gold != lastGold || Session.AvailableSupplyAdvance != lastSupplyAdvance || Session.StratagemAiming)
+            if (displayedHeroCount != Session.Heroes.Count || Session.Time >= refreshAt || Session.Gold != lastGold || Session.AvailableSupplyAdvance != lastSupplyAdvance || Session.StratagemAiming)
             {
                 if (Session.Gold != lastGold || Session.AvailableSupplyAdvance != lastSupplyAdvance) RefreshCards();
                 RefreshHud();
@@ -822,11 +855,13 @@ namespace YanyiSandpan.Presentation
                     view.SetDefinition(hero.Definition.SpriteId, hero.Definition.Name, BattleLayout.HeroSize, false);
                     heroViewsById.Add(hero.Definition.Id, view);
                 }
+                if (!view.Root.gameObject.activeSelf)
+                    view.SetDefinition(hero.Definition.SpriteId, hero.Definition.Name, BattleLayout.HeroSize, false);
                 heroViews.Add(hero.SlotId, view);
                 view.Place(hero.Position, hero.Level, 1, false, false, Session.Time);
                 bool canUpgrade = !ended && (Session.State == BattleState.Preparation || Session.State == BattleState.Running) &&
                     hero.Level < BattleSession.MaxHeroLevel && Session.CanAffordTransaction(Session.GetUpgradeCost(hero.SlotId));
-                view.SetUpgradeAvailable(canUpgrade);
+                view.SetUpgradeAvailable(!IsDrill && canUpgrade);
             }
             aliveIds.Clear();
             foreach (EnemyUnit enemy in Session.Enemies)
@@ -836,10 +871,13 @@ namespace YanyiSandpan.Presentation
                 if (!enemyViews.TryGetValue(enemy.Id, out view))
                 {
                     view = enemyPool.Count > 0 ? enemyPool.Pop() : new UnitView(ui, unitLayer, true, groundScale, labelLayer, reliefMode);
-                    view.SetDefinition(enemy.Definition.SpriteId, enemy.Definition.IsBoss ? enemy.Definition.Name : "", enemy.Definition.IsBoss ? 195 : 112, enemy.Definition.IsBoss);
+                    view.SetDefinition(enemy.Definition.SpriteId, enemy.Definition.IsBoss ? enemy.Definition.Name : "", enemy.Definition.IsBoss ? 195 : (IsDrill ? 91 : 112), enemy.Definition.IsBoss);
                     enemyViews.Add(enemy.Id, view);
                 }
-                view.Place(enemy.Position, 0, enemy.MaxHealth <= 0 ? 0 : enemy.Health / enemy.MaxHealth,
+                Point2 display = enemy.Position;
+                // 无尽小兵错开三列，避免密集波次重叠成一条线。
+                if (IsDrill && !enemy.Definition.IsBoss) display.Y += (enemy.Id % 3 - 1) * 21;
+                view.Place(display, 0, enemy.MaxHealth <= 0 ? 0 : enemy.Health / enemy.MaxHealth,
                     enemy.StunUntil > Session.Time, enemy.SlowUntil > Session.Time, Session.Time);
                 view.SetHealthLane(enemy.Id);
                 view.SetWarning(enemy.WarningUntil > Session.Time);
@@ -870,6 +908,7 @@ namespace YanyiSandpan.Presentation
 
         private void RefreshHud()
         {
+            displayedHeroCount = Session.Heroes.Count;
             lastGold = Session.Gold;
             goldText.text = Session.Gold.ToString();
             incomeText.text = "+" + (level.IncomePerSecond * Session.Speed).ToString("0.##") + "/实秒";
@@ -887,10 +926,17 @@ namespace YanyiSandpan.Presentation
                 castleFill.color = lowCastle ? InkWash.Alert : InkWash.Jade;
                 if (castleIcon != null) castleIcon.color = castleText.color;
             }
+            if (focusRing != null)
+            {
+                bool active = Session.FocusPoint.HasValue && Session.State == BattleState.Running;
+                focusRing.gameObject.SetActive(active);
+                if (active) UiFactory.Move(focusRing.rectTransform, Session.FocusPoint.Value.X - 82, Session.FocusPoint.Value.Y - 82);
+            }
+            if (drillStats != null) RefreshDrillHud();
             elapsedText.text = BattleResultView.FormatTime(Session.RaceElapsedSeconds);
             if (Session.Time >= lossUntil) lossText.text = "";
-            waveText.text = "第" + Session.CurrentWave + " / " + Session.TotalWaves + "波";
-            speedControls.Refresh((int)Session.Speed, !ended && (Session.State == BattleState.Preparation || Session.State == BattleState.Running || Session.State == BattleState.Paused));
+            waveText.text = IsDrill ? "第 " + Session.CurrentWave + " 波" : "第" + Session.CurrentWave + " / " + Session.TotalWaves + "波";
+            if (speedControls != null) speedControls.Refresh((int)Session.Speed, !ended && (Session.State == BattleState.Preparation || Session.State == BattleState.Running || Session.State == BattleState.Paused));
             switch (Session.State)
             {
                 case BattleState.Preparation: pauseButton.Label.text = "开战"; phaseText.text = reliefMode ? "布阵" : "布阵中"; break;
@@ -920,7 +966,7 @@ namespace YanyiSandpan.Presentation
                 bool prep = Session.State == BattleState.Preparation;
                 // 备战期“开战”使用朱砂红醒目按钮；开战后切换为极简无框暂停图标，还原示意图轻盈顶栏。
                 pauseButton.Background.color = prep ? BattlePalette.Danger : Color.clear;
-                pauseButton.Label.text = prep ? "开战" : "";
+                pauseButton.Label.text = prep ? (Session.Heroes.Count == 0 ? "布阵" : "开战") : "";
                 pauseButton.Label.color = BattlePalette.Silk;
                 if (pauseButtonIcon != null) pauseButtonIcon.gameObject.SetActive(!prep);
                 if (pauseButtonRims != null)
@@ -1009,16 +1055,17 @@ namespace YanyiSandpan.Presentation
                 bool prep = Session.State == BattleState.Preparation;
                 bool inspecting = prep && (selected != null || selectedHero != null);
                 expandedDockRoot.gameObject.SetActive(prep);
+                UpdateRosterPage();
                 prepInfo.gameObject.SetActive(inspecting);
-                compactFactions.gameObject.SetActive(!inspecting);
+                compactFactions.gameObject.SetActive(!IsDrill && !inspecting);
                 detailButton.Rect.gameObject.SetActive(inspecting);
                 if (inspecting) detailInfo.text = detailInfo.text.Split('\n')[0];
                 UiFactory.Move(actionButton.Rect, inspecting ? 1660 : 1590, 994);
                 UiFactory.FillWidth(actionButton.Rect, inspecting ? 236 : 306);
                 UiFactory.FillWidth(actionButton.Label.rectTransform, inspecting ? 220 : 290);
                 int remaining = roster.Count - Session.Heroes.Count;
-                actionButton.Label.text = remaining > 0 ? "一键布阵 · " + remaining + " 将" : "已满阵";
-                actionButton.Button.interactable = prep && remaining > 0;
+                actionButton.Label.text = remaining > 0 ? "一键布阵 · " + remaining + " 将" : "换将";
+                actionButton.Button.interactable = prep && (remaining > 0 || game != null);
                 actionButton.Background.color = remaining > 0 ? BattlePalette.Jade : InkWash.Glass;
                 actionButton.Label.color = remaining > 0 ? InkWash.Silk : InkWash.Gold;
             }
@@ -1030,6 +1077,7 @@ namespace YanyiSandpan.Presentation
 
         private void ShowHeroDetails()
         {
+            HideStoryPrep();
             HeroUnit selected = Session.Heroes.Find(h => h.SlotId == selectedSlot);
             HeroDefinition hero = selected == null ? database.FindHero(selectedHero) : selected.Definition;
             if (hero == null) return;
@@ -1066,6 +1114,7 @@ namespace YanyiSandpan.Presentation
 
         private void ShowBattleRules()
         {
+            HideStoryPrep();
             if (game != null) { game.ShowMarchSpeedRules(); return; }
             if (detailOverlay != null) return;
             resumeAfterDetails = Session.State == BattleState.Running;
@@ -1309,6 +1358,7 @@ namespace YanyiSandpan.Presentation
 
         private bool SetNotice(string message, bool priority = false)
         {
+            if (priority) HideStoryPrep();
             // 阶段教学和普通操作不能盖住尚未结束的预警或失败反馈。
             if (!priority && priorityNotice && noticeUntil > Session.Time && Session.State != BattleState.Preparation) return false;
             upgradeBannerUntilUi = 0;
@@ -1410,6 +1460,7 @@ namespace YanyiSandpan.Presentation
 
         public void ToggleTacticOverview()
         {
+            HideStoryPrep();
             if (Session.State == BattleState.TacticDraft || ended) return;
             GameAudio.Button();
             if (tacticOverviewOverlay != null) { CloseTacticOverview(); return; }
@@ -1424,7 +1475,7 @@ namespace YanyiSandpan.Presentation
             return true;
         }
 
-        public void Dispose() { CloseTacticModal(); CloseTacticOverview(); CloseDetails(false); feedback.Clear(); effects.Dispose(); }
+        public void Dispose() { HideStoryPrep(); CloseTacticModal(); CloseTacticOverview(); CloseDetails(false); feedback.Clear(); effects.Dispose(); }
 
         private sealed class CardView
         {

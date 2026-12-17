@@ -147,32 +147,37 @@ namespace YanyiSandpan.Presentation
             RectTransform rt = box.rectTransform;
             cardObjects.Add(box.gameObject);
 
-            // 顶彩条区分常策（青玉）/ 良策（鎏金）/ 奇谋（朱砂）
-            ui.Box(rt, "品质色条", 4, 4, width - 8, 12, borderColor, false);
-
-            // 品质徽章 + 流派标签 + 叠层提示
+            ui.Box(rt, "墨底", 5, 5, width - 10, height - 10, UiFactory.Hex("102B29"), false);
+            int art = card.Archetype == "single" ? 1 : (card.Archetype == "aoe" || card.Archetype == "stratagem" ? 2 : 0);
+            RawImage painting = ui.Rect(rt, "军策绘卷", 6, 6, width - 12, 224).gameObject.AddComponent<RawImage>();
+            painting.texture = Resources.Load<Texture2D>("Game/MobileB2/cards");
+            painting.uvRect = new Rect(art / 3f + .005f, .42f, .323f, .52f);
+            painting.raycastTarget = false;
+            ui.Box(rt, "流派底", 6, 180, width - 12, 50, new Color(.015f,.06f,.06f,.86f), false);
             Image badge = AppTheme.Box(ui, rt, "品质标", 24, 32, 102, 42, borderColor, false);
             AppTheme.Label(ui, badge.rectTransform, GetRarityLabel(card.Rarity), 0, 0, 102, 42, 22, BattlePalette.Silk, TextAnchor.MiddleCenter);
 
-            AppTheme.Label(ui, rt, GetArchetypeLabel(card.Archetype), 140, 32, 210, 42, 21, BattlePalette.Muted, TextAnchor.MiddleLeft);
+            AppTheme.Label(ui, rt, GetArchetypeLabel(card.Archetype), 24, 184, 210, 42, 21, InkWash.Silk, TextAnchor.MiddleLeft);
 
             int ownedStacks = GetOwnedStacks(card.Id);
             string stackLabel = card.MaxStacks > 1
                 ? (ownedStacks > 0 ? "叠层 " + ownedStacks + "/" + card.MaxStacks + " → " + (ownedStacks + 1) : "可叠 " + card.MaxStacks + " 层")
                 : "唯一奇效";
-            AppTheme.Label(ui, rt, stackLabel, width - 168, 32, 144, 42, 19, borderColor, TextAnchor.MiddleRight);
+            AppTheme.Label(ui, rt, stackLabel, width - 168, 184, 144, 42, 19, InkWash.Gold, TextAnchor.MiddleRight);
 
-            Text title = AppTheme.Label(ui, rt, card.Name, 24, 96, width - 48, 66, 36, BattlePalette.Ink, TextAnchor.MiddleCenter);
+            Text title = AppTheme.Label(ui, rt, card.Name, 24, 231, width - 48, 66, 36, InkWash.Gold, TextAnchor.MiddleCenter);
             title.gameObject.name = "军策名_" + (index + 1);
             BattleTypography.Display(title, 36);
 
-            ui.Box(rt, "卡内分隔", 36, 174, width - 72, 1.5f, new Color(borderColor.r, borderColor.g, borderColor.b, .45f), false);
+            ui.Box(rt, "卡内分隔", 36, 296, width - 72, 1.5f, new Color(borderColor.r, borderColor.g, borderColor.b, .45f), false);
 
-            Image descBg = AppTheme.Box(ui, rt, "军策效果底", 24, 196, width - 48, 228, new Color(BattlePalette.Mist.r, BattlePalette.Mist.g, BattlePalette.Mist.b, .65f), false);
-            Text summary = AppTheme.Label(ui, descBg.rectTransform, card.Summary, 22, 18, width - 92, 192, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
+            Image descBg = AppTheme.Box(ui, rt, "军策效果底", 24, 307, width - 48, 132, new Color(BattlePalette.Mist.r, BattlePalette.Mist.g, BattlePalette.Mist.b, .65f), false);
+            Text summary = AppTheme.Label(ui, descBg.rectTransform, card.Summary, 22, 4, width - 92, 124, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
             summary.gameObject.name = "军策效果_" + (index + 1);
 
             string cardId = card.Id;
+            box.raycastTarget = true;
+            box.gameObject.AddComponent<Button>().onClick.AddListener(() => HandlePickCard(cardId));
             UiButton pickBtn = AppTheme.Button(ui, rt, "采用此策", 36, height - 98, width - 72, 72, () => HandlePickCard(cardId), borderColor, 27);
             pickBtn.Rect.gameObject.name = "采用军策按钮_" + (index + 1);
             pickBtn.Label.color = BattlePalette.Silk;
@@ -351,10 +356,23 @@ namespace YanyiSandpan.Presentation
 
             // 汇总生效词条摘要
             CombatModifiers m = session.Modifiers;
-            string modSummary = "全局攻速 +" + Mathf.RoundToInt(m.GlobalAttackSpeedAdd * 100f) + "%  ·  全局射程 +" +
-                Mathf.RoundToInt(m.GlobalRangeAdd * 100f) + "%  ·  无视护甲 " + Mathf.RoundToInt(m.GetArmorPierce() * 100f) +
-                "%  ·  升阶减费 " + Mathf.RoundToInt((1f - m.GetUpgradeCostMultiplier()) * 100f) + "%  ·  军令充能 +" +
-                Mathf.RoundToInt(m.StratagemChargeAdd * 100f) + "%";
+            var terms = new List<string>();
+            Action<string, float> add = (label, amount) =>
+            {
+                int percent = Mathf.RoundToInt(amount * 100f);
+                if (percent != 0) terms.Add(label + " +" + percent + "%");
+            };
+            add("伤害", m.GlobalDamageAdd);
+            add("攻速", m.GlobalAttackSpeedAdd);
+            add("射程", m.GlobalRangeAdd);
+            add("破甲", m.GetArmorPierce());
+            add("减费", 1f - m.GetUpgradeCostMultiplier());
+            add("充能", m.StratagemChargeAdd);
+            add("军令范围", m.StratagemRadiusAdd);
+            add("合击伤害", m.GlobalFactionComboDamageAdd);
+            add("合击冷却缩减", m.FactionComboCooldownReduce);
+            add("对敌将", m.BossDamageAdd);
+            string modSummary = terms.Count == 0 ? "触发条件与受益武将见各策说明" : string.Join("　", terms.ToArray());
             Image modBar = AppTheme.Box(ui, content, "词条汇总底", 40, 108, 960, 56, BattlePalette.Mist, false);
             AppTheme.Label(ui, modBar.rectTransform, modSummary, 16, 4, 928, 48, 19, BattlePalette.Jade, TextAnchor.MiddleCenter);
 

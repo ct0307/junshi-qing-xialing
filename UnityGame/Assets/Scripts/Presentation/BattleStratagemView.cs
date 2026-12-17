@@ -84,7 +84,7 @@ namespace YanyiSandpan.Presentation
             BattleTypography.Display(hintLabel, 21);
             stratagemHintBubble.SetActive(false);
 
-            BuildOnboardingUi();
+            if (!IsDrill) BuildOnboardingUi();
             RefreshStratagemUi();
         }
 
@@ -223,7 +223,7 @@ namespace YanyiSandpan.Presentation
             stratagemTitle.text = aiming ? "点选落点" : name;
             stratagemStatus.text = aiming
                 ? Session.StratagemAimRemaining.ToString("0.0") + "s"
-                : ready ? "军令已满"
+                : ready ? (IsDrill ? "自动下令" : "军令已满")
                 : Session.IsFinalWaveChargeBoosted ? Session.StratagemCharge + "%↑"
                 : Session.StratagemCharge + "/" + Session.StratagemMaxCharge;
 
@@ -248,7 +248,7 @@ namespace YanyiSandpan.Presentation
             stratagemStatus.color = aiming ? InkWash.Jade : InkWash.Gold;
             stratagemFill.color = ready ? Color.Lerp(InkWash.Gold, Color.white, .5f + .5f * Mathf.Sin(uiClock * 6f)) : InkWash.Gold;
 
-            bool shouldShowHint = level.Id == "huangjin" && ready && Session.State == BattleState.Running &&
+            bool shouldShowHint = !IsDrill && level.Id == "huangjin" && ready && Session.State == BattleState.Running &&
                                   !aiming && !stratagemHintShownThisRun &&
                                   (SuppressStratagemHintPersistence || PlayerPrefs.GetInt("yanyi.relief.stratagem_hint_shown", 0) == 0);
             if (stratagemHintBubble != null) stratagemHintBubble.SetActive(shouldShowHint);
@@ -260,8 +260,8 @@ namespace YanyiSandpan.Presentation
                 if (aiming)
                 {
                     Point2 aimPoint = gridPointer ? gridPointerPosition : Session.FindDensestEnemyPosition();
-                    float radius = Session.GetStratagemRadius();
-                    stratagemAimGraphic.Configure(aimPoint, radius, Session.StratagemAimRemaining / Mathf.Max(0.1f, Session.GetStratagemAutoDelay()));
+
+                    stratagemAimGraphic.Configure(aimPoint, Session.PreviewStone(aimPoint, stratagemAimGraphic.Path), Session.StratagemAimRemaining / Mathf.Max(0.1f, Session.GetStratagemAutoDelay()));
                     UiFactory.Move(stratagemAimText.rectTransform, Mathf.Clamp(aimPoint.X - 160f, 40f, 1560f), Mathf.Clamp(aimPoint.Y - 110f, 40f, 920f));
                     stratagemAimText.text = name + " · " + Session.StratagemAimRemaining.ToString("0.0") + "秒";
                 }
@@ -273,6 +273,7 @@ namespace YanyiSandpan.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class StratagemAimGraphic : MaskableGraphic
     {
+        public readonly System.Collections.Generic.List<Point2> Path = new System.Collections.Generic.List<Point2>();
         private Point2 center;
         private float radius = 180f;
         private float progress = 1f;
@@ -292,6 +293,14 @@ namespace YanyiSandpan.Presentation
             Vector2 c = new Vector2(center.X, -center.Y);
             Color outer = new Color(0.86f, 0.24f, 0.18f, 0.85f);
             Color fill = new Color(0.86f, 0.24f, 0.18f, 0.16f);
+            for (int i = 1; i < Path.Count; i++)
+            {
+                Vector2 a = new Vector2(Path[i - 1].X, -Path[i - 1].Y);
+                Vector2 b = new Vector2(Path[i].X, -Path[i].Y);
+                Vector2 n = Vector2.Perpendicular(b - a).normalized * 14f;
+                Triangle(mesh, a + n, b + n, b - n, InkWash.Gold);
+                Triangle(mesh, a + n, b - n, a - n, InkWash.Gold);
+            }
             int segments = 40;
             for (int i = 0; i < segments; i++)
             {

@@ -178,13 +178,16 @@ public static class YanyiBuild
         BuildAndCheck("Builds/CombatExperience-20261112/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
     }
 
-    private static void BuildAndCheck(string output, BuildTarget target)
+    private static void BuildAndCheck(string output, BuildTarget target, bool trio = false, bool story = false)
     {
+        if (trio && story) throw new InvalidOperationException("三将与剧情编译标记不能同时启用");
         var options = new BuildPlayerOptions
         {
             scenes = new[] { ScenePath }, locationPathName = output,
             target = target, options = BuildOptions.None
         };
+        if (trio) options.extraScriptingDefines = new[] { "YANYI_TRIO" };
+        if (story) options.extraScriptingDefines = new[] { "YANYI_STORY_V1" };
         var report = BuildPipeline.BuildPlayer(options);
         if (report.summary.result != BuildResult.Succeeded)
             throw new InvalidOperationException("构建失败：" + report.summary.result + "，错误" + report.summary.totalErrors);
@@ -348,6 +351,79 @@ public static class YanyiBuild
         BuildAndCheck("Builds/MetaB1-20261215/Windows/YanyiSandpan.exe", BuildTarget.StandaloneWindows64);
     }
 
+    public static void BuildWindowsMobileB2() { BuildMobileWindows("Builds/MobileB2-20261217/Windows"); }
+    public static void BuildWindowsMobileB3() { BuildMobileWindows("Builds/MobileB3-20261217/Windows"); }
+    public static void BuildWindowsRosterBio() { BuildMobileWindows("Builds/RosterCareer-20261217/Windows"); }
+
+    public static void BuildWindowsTrio()
+    {
+        VerifyProject();
+        ValidateMobileContent();
+        const string folder = "Builds/TrioB7-20261217/Windows";
+        if (Directory.Exists(folder)) throw new IOException("请为新构建指定独立目录 " + folder);
+        Directory.CreateDirectory(folder);
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck(Path.Combine(folder, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64, true);
+    }
+
+    public static void BuildWindowsStoryV1()
+    {
+        VerifyProject();
+        GameDatabase database = ValidateMobileContent();
+        ValidateStoryContent();
+        StoryCatalog catalog = StoryCatalog.Load(database);
+        if (!catalog.Enabled || catalog.SchemaVersion != StoryCatalog.SupportedSchemaVersion ||
+            catalog.ChapterCount != StoryProgress.LevelIds.Count)
+            throw new InvalidOperationException("归津志未启用、版本不符或章节缺失，停止构建。");
+        string batch = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        string folder = Path.Combine("Builds/StoryV1", batch, catalog.PreviewOnly ? "preview" : "full", "Windows");
+        if (Directory.Exists(folder) || File.Exists(folder))
+            throw new IOException("构建目录已存在，请使用新的批次目录 " + folder);
+        Directory.CreateDirectory(folder);
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck(Path.Combine(folder, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64, false, true);
+    }
+
+    private static void ValidateStoryContent()
+    {
+        string resources = Path.Combine(Application.dataPath, "Resources/Game");
+        string checker = Environment.GetEnvironmentVariable("YANYI_STORY_CHECKER");
+        if (string.IsNullOrEmpty(checker))
+            checker = Path.Combine(Directory.GetParent(Application.dataPath).Parent.FullName, "tools/check_story_content.py");
+        if (!File.Exists(checker)) throw new FileNotFoundException("剧情校验器缺失", checker);
+        // 逐项检查目标工程的原始字段，拒绝可被运行时容错逻辑掩盖的坏数据。
+        var start = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "python",
+            Arguments = "\"" + Path.GetFullPath(checker) + "\" --game-dir \"" + resources + "\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+        start.StandardOutputEncoding = System.Text.Encoding.UTF8;
+        start.StandardErrorEncoding = System.Text.Encoding.UTF8;
+        using (var process = System.Diagnostics.Process.Start(start))
+        {
+            var errors = process.StandardError.ReadToEndAsync();
+            string output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException("剧情严格校验失败：\n" + output + "\n" + errors.Result);
+            Debug.Log(output.Trim());
+        }
+    }
+
+    private static void BuildMobileWindows(string output)
+    {
+        VerifyProject();
+        ValidateMobileContent();
+        Directory.CreateDirectory(output);
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck(Path.Combine(output, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64);
+    }
+
     public static void BuildAndroidMetaB1()
     {
         var asset = Resources.Load<TextAsset>("Game/database-meta");
@@ -356,6 +432,28 @@ public static class YanyiBuild
         var errors = CatalogValidator.Validate(database);
         if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
         BuildAndroidTo("Builds/MetaB1-20261215/Android", true);
+    }
+
+    public static void BuildAndroidMobileB3()
+    {
+        ValidateMobileContent();
+        BuildAndroidTo("Builds/MobileB3-20261217/Android", true);
+    }
+
+    public static void BuildAndroidMobileB2()
+    {
+        ValidateMobileContent();
+        BuildAndroidTo("Builds/MobileB2-20261217/Android", true);
+    }
+
+    private static GameDatabase ValidateMobileContent()
+    {
+        var asset = Resources.Load<TextAsset>("Game/database-meta");
+        if (asset == null) throw new InvalidOperationException("未找到 Game/database-meta.json");
+        var database = JsonUtility.FromJson<GameDatabase>(asset.text);
+        var errors = CatalogValidator.Validate(database);
+        if (errors.Count > 0) throw new InvalidOperationException(string.Join("\n", errors.ToArray()));
+        return database;
     }
 
     private static void BuildWindowsRogueliteTo(string output)

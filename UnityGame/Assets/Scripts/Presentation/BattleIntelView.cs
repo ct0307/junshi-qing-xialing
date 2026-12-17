@@ -89,7 +89,7 @@ namespace YanyiSandpan.Presentation
             bool active = session.IsWaveActive;
             int waveIndex = active ? session.CurrentWave - 1 : session.CurrentWave;
             bool waveChanged = cachedWaveIndex != waveIndex;
-            if (waveChanged) CacheBrief(waveIndex);
+            if (waveChanged) CacheBrief(waveIndex, session.IsDrill);
             if (waveChanged || active != lastActive || session.State != lastState)
             {
                 title.text = cachedWaveName.Length == 0 ? "暂无敌军" : (active ? "本波 · " : "下一波 · ") + cachedWaveName;
@@ -151,16 +151,16 @@ namespace YanyiSandpan.Presentation
             lastState = (BattleState)(-1);
         }
 
-        private void CacheBrief(int waveIndex)
+        private void CacheBrief(int waveIndex, bool endless)
         {
             cachedWaveIndex = waveIndex;
-            if (waveIndex < 0 || waveIndex >= level.Waves.Count)
+            if (waveIndex < 0 || (!endless && waveIndex >= level.Waves.Count))
             {
                 cachedWaveName = "";
                 cachedBrief = "等待战况更新";
                 return;
             }
-            WaveDefinition wave = level.Waves[waveIndex];
+            WaveDefinition wave = endless ? BattleSession.DrillWave(waveIndex + 1) : level.Waves[waveIndex];
             cachedWaveName = wave.Name;
             enemyNames.Clear();
             entrances.Clear();

@@ -244,7 +244,7 @@ public static class UiRefinementChecks
         private readonly GameObject canvasObject;
         private readonly GameDatabase database;
         private readonly RenderTexture rayTarget;
-        public Scene(GameDatabase database, GameProgress progress = null)
+        public Scene(GameDatabase database, GameProgress progress = null, MetaProfileService meta = null)
         {
             this.database = database;
             canvasObject = new GameObject("本轮精修验收", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
@@ -260,7 +260,7 @@ public static class UiRefinementChecks
             var values = new Dictionary<string, int>();
             if (progress == null) progress = new GameProgress((key, fallback) => { int value; return values.TryGetValue(key, out value) ? value : fallback; },
                 (key, value) => values[key] = value, () => { });
-            Flow = new GameFlow(ui, Root, database, progress);
+            Flow = new GameFlow(ui, Root, database, progress, meta);
         }
         public void Begin()
         { LevelDefinition level = database.FindLevel("huangjin"); Flow.BeginBattle(level, new List<string>(level.RecommendedRoster)); }

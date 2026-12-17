@@ -19,7 +19,8 @@ namespace YanyiSandpan.Presentation
         public static RectTransform Create(UiFactory ui, RectTransform parent, GameDatabase database,
             LevelDefinition level, BattleSession session, Action retry, Action adjust, Action next,
             Action levels, RaceRecordResult result, FastestRecord historical, string ordinaryRecordIssue = "",
-            Action retrySameFormation = null, BattleMetaSummary metaSummary = null)
+            Action retrySameFormation = null, BattleMetaSummary metaSummary = null, MetaProfileService meta = null,
+            StoryResultData story = null)
         {
             RaceSnapshot snapshot = result.Snapshot;
             bool won = session.State == BattleState.Victory;
@@ -36,8 +37,9 @@ namespace YanyiSandpan.Presentation
             ui.Box(panel, "分隔", 40, 184, 1160, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .60f), false);
             UiSkin.SealBadge(ui, panel, "结算令印", won ? "捷" : "失", 40, 36, 70, 75,
                 won ? BattlePalette.FactionShu : BattlePalette.Danger, 38);
-            AppTheme.Title(ui, panel, won ? "守关大捷" : "此局失守", 140, 28, 790, 75, 46, won ? InkWash.Silk : InkWash.Alert);
-            AppTheme.Label(ui, panel, level.Name + " · " + (won ? "全部波次完成，城防仍存。" : (session.DefeatReason ?? "城防归零。")), 42, 118, 1156, 52, 26, InkWash.Gold);
+            AppTheme.Title(ui, panel, won ? "守关大捷" : "此局失守", 140, 28, story == null ? 790f : 540f, 75, 46, won ? InkWash.Silk : InkWash.Alert);
+            Text summary = AppTheme.Label(ui, panel, level.Name + " · " + (won ? "全部波次完成，城防仍存。" : (session.DefeatReason ?? "城防归零。")), 42, 118, 1156, 52, 26, InkWash.Gold);
+            if (story != null) AddStoryResultButton(ui, panel, story, summary);
 
             RectTransform main = ui.Rect(panel, "竞速结果摘要", 40, 204, 1160, 590);
             Stat(ui, main, "本次用时", BattleResultView.FormatRecordTime(snapshot.ElapsedSeconds), 0);
@@ -72,6 +74,19 @@ namespace YanyiSandpan.Presentation
                 UiSkin.Icon(ui, meritBar.transform, UiSkin.EmblemMeritToken, 10, 4, 40, Color.white, "结算玉璧");
                 Text meritLabel = AppTheme.Label(ui, main, FormatMeritSummary(metaSummary), 58, nextY + 3, 1086, 42, 22, InkWash.Gold);
                 meritLabel.gameObject.name = "结算本局军功";
+                if (meta != null && !meta.ReadOnlyFutureVersion && meta.ClaimableAchievementCount > 0)
+                {
+                    UiFactory.FillWidth(meritLabel.rectTransform, 820);
+                    var claim = AppTheme.Button(ui, main, "全领 " + meta.ClaimableAchievementCount + " 项", 902, nextY - 4, 248, 56,
+                        null, BattlePalette.Danger, 23);
+                    claim.Rect.name = "结算全领";
+                    claim.Button.onClick.AddListener(() =>
+                    {
+                        int earned = meta.ClaimAllAchievements();
+                        claim.Label.text = "已领 +" + earned;
+                        claim.Button.interactable = false;
+                    });
+                }
                 nextY += 52f;
             }
             string tip = won ? "守关成功并击退全部敌将即可参与竞速。普通漏兵不影响资格。\n三档倍率共用榜单，只有更快的合格用时才刷新纪录。"
@@ -125,6 +140,32 @@ namespace YanyiSandpan.Presentation
             ResultButton(ui, panel, !won ? "下一关需先通关" : next == null ? "战役已结束" : "下一关", 636, next, hasNext ? BattlePalette.Danger : BattlePalette.Mist);
             ResultButton(ui, panel, "返回关卡", 934, levels, BattlePalette.Mist);
             return overlay;
+        }
+
+        // 战报阅读入口：纸面相对 (714,28,220,76)，不遮盖标题下方的关名、告警、失败原因与重试反馈。
+        private static void AddStoryResultButton(UiFactory ui, RectTransform panel, StoryResultData story, Text summary)
+        {
+            UiButton button = AppTheme.Button(ui, panel, story.ButtonText, 714, 28, 220, 76,
+                story.Open, InkWash.Glass, 23);
+            button.Rect.name = "StoryResultRead";
+            button.Label.color = InkWash.Gold;
+            // 热区向四周扩 8，仍与右侧从 970 开始的竞速详情开关（左扩 10 至 960）保持间隔。
+            UiFactory.ExpandHitArea(button.Background, 8);
+
+            // 关名和真实战况优先，剩余空间只放完整的一行剧情，保持手机横屏可读。
+            if (string.IsNullOrEmpty(story.Subline)) return;
+            float left = Mathf.Ceil(summary.preferredWidth) + 24f;
+            float available = 1156f - left;
+            if (available <= 0f) return;
+            Text sub = AppTheme.Label(ui, panel, story.Subline, 42f + left, 118, available, 52, 24,
+                InkWash.Silk, TextAnchor.MiddleLeft);
+            sub.name = "StoryResultSubline";
+            if (sub.preferredWidth > available || sub.preferredHeight > 52f)
+            {
+                sub.gameObject.SetActive(false);
+                return;
+            }
+            summary.rectTransform.sizeDelta = new Vector2(left - 12f, 52f);
         }
 
         private static UiButton ResultButton(UiFactory ui, RectTransform panel, string text, float x, Action callback, Color color)

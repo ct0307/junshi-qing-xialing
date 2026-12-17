@@ -169,14 +169,14 @@ namespace YanyiSandpan.Presentation
         }
 
         // 商业级「军师帅帐」全出血宽屏大厅底图（16:9 保持比例铺满，兼容 1920/2400 全面屏无拉伸）
-        public static void HubBackdrop(UiFactory ui, Transform parent)
+        public static void Panorama(UiFactory ui, Transform parent, string name, string path)
         {
-            Image baseFill = ui.Box(parent, "帅帐底板", 0, 0, 1920, 1080, UiFactory.Hex("071516"), false);
+            Image baseFill = ui.Box(parent, name + "底板", 0, 0, 1920, 1080, UiFactory.Hex("071516"), false);
             StageBleed.Attach(baseFill, true);
-            Sprite tent = ui.LoadSprite(HubCommandTentBg) ?? ui.LoadSprite(MainCoverArtPath);
+            Sprite tent = ui.LoadSprite(path) ?? ui.LoadSprite(MainCoverArtPath);
             if (tent != null)
             {
-                Image bg = ui.Box(baseFill.transform, "帅帐全景图", 0, 0, 1920, 1080, Color.white, false);
+                Image bg = ui.Box(baseFill.transform, name + "全景图", 0, 0, 1920, 1080, Color.white, false);
                 bg.sprite = tent;
                 bg.preserveAspect = false;
                 bg.rectTransform.anchorMin = Vector2.zero;

@@ -258,6 +258,43 @@ namespace YanyiSandpan.Presentation
                     if (!string.IsNullOrEmpty(item.HeroId))
                         PlayVoice("voice.hero." + item.HeroId, now, 1.8, false);
                     break;
+                case "drill_slash": Play("attack.twin_blade", ordinary, true, .4, false, .72f); break;
+                case "drill_arrow": Play("attack.bow", ordinary, true, .25, false, .68f); break;
+                case "drill_fire": Play("attack.fire", ordinary, true, .85, false, .52f); break;
+                case "trio_cut": case "trio_dragon":
+                    Play("attack.heavy_axe",ordinary,true,.24,true,.95f);break;
+                case "trio_cleave":
+                    Play("attack.heavy_axe",ordinary,true,.15,true,.82f);break;
+                case "trio_back":
+                    Play("attack.heavy_axe",ordinary,true,.2,true,.8f);break;
+                case "trio_spear": case "trio_return": case "trio_echo":
+                    Play("attack.twin_blade",ordinary,true,.12,true,.77f);break;
+                case "trio_dash":
+                    Play("attack.twin_blade",ordinary,true,.085,true,.85f);break;
+                case "trio_ember": Play("attack.fire",ordinary,true,.45,true,.76f);break;
+                case "trio_surge": Play("attack.fire",ordinary,true,.17,true,.74f);break;
+                case "trio_mark": Play("combat.hit",ordinary,true,.1,true,.9f);break;
+                case "trio_blast":
+                    if(item.HeroId=="zhou_yu") Play("skill.zhou_yu",ordinary,true,.7,true,.6f);
+                    else if(item.HeroId=="zhao_yun") Play("attack.twin_blade",ordinary,true,.28,true,.72f);
+                    else Play("attack.heavy_axe",ordinary,true,.3,true,.64f);
+                    break;
+                case "trio_finish":
+                    Play("faction.combo",ordinary,true,.55,true,.56f);break;
+                case "trio_crescent":
+                    Play("attack.heavy_axe",ordinary,true,.16,true,.86f);break;
+                case "trio_wanyue":
+                    Play("attack.heavy_axe",ordinary,true,.24,true,.74f);break;
+                case "trio_petal":
+                    Play("attack.twin_blade",ordinary,true,.08,true,.86f);break;
+                case "trio_cross":
+                    Play("attack.twin_blade",ordinary,true,.14,true,.74f);break;
+                case "trio_wave":
+                    Play("attack.twin_blade",ordinary,true,.1,true,.8f);break;
+                case "trio_spark":
+                    Play("attack.fire",ordinary,true,.28,true,.72f);break;
+                case "trio_chain":
+                    Play("attack.fire",ordinary,true,.2,true,.64f);break;
                 case "upgrade": Play("action.upgrade", critical, true, .06, false); break;
                 case "faction_hit":
                     if (Ready("faction.hero." + item.HeroId, .8, now)) Play("attack.tactic", ordinary, true, .8, false, .26f);

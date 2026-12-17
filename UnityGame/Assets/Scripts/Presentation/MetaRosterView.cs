@@ -9,9 +9,9 @@ namespace YanyiSandpan.Presentation
     // 商业级国风「名将录」：八角古铜将牌网格 + 雕花古铜详卡（破框立绘背光、定位专属纹章、可视化属性条、三阶质变与生涯战绩）。
     public static class MetaRosterView
     {
-        private static readonly Color DeepInk = UiFactory.Hex("0B2223");
-        private static readonly Color PaperCard = UiFactory.Hex("EFE6CF");
-        private static readonly Color PaperMuted = UiFactory.Hex("5A4A36");
+        internal static readonly Color DeepInk = UiFactory.Hex("0B2223");
+        internal static readonly Color PaperCard = UiFactory.Hex("EFE6CF");
+        internal static readonly Color PaperMuted = UiFactory.Hex("5A4A36");
 
         public static void Build(RectTransform root, GameFlow game, UiFactory ui, GameDatabase database, MetaProfileService meta)
         {
@@ -39,6 +39,7 @@ namespace YanyiSandpan.Presentation
             string activeRole = "all";
             HeroDefinition inspected = database.Heroes.Count > 0 ? database.Heroes[0] : null;
             int inspectedTier = 1;
+            bool preferBiography = true;
 
             var factionButtons = new Dictionary<string, UiButton>();
             var roleButtons = new Dictionary<string, UiButton>();
@@ -66,20 +67,29 @@ namespace YanyiSandpan.Presentation
 
             Image barDmgFill = null, barRangeFill = null, barCostFill = null;
             Text barDmgVal = null, barRangeVal = null, barCostVal = null;
-            CreateStatBar(ui, stageBg.transform, "攻击基准", 344, 106, 312, BattlePalette.Danger, out barDmgFill, out barDmgVal);
-            CreateStatBar(ui, stageBg.transform, "有效射程", 344, 152, 312, BattlePalette.Jade, out barRangeFill, out barRangeVal);
-            CreateStatBar(ui, stageBg.transform, "招募军饷", 344, 198, 312, BattlePalette.Copper, out barCostFill, out barCostVal);
+            RectTransform stats = ui.Rect(stageBg.transform, "战法属性", 0, 0, 674, 318);
+            CreateStatBar(ui, stats, "攻击基准", 344, 106, 312, BattlePalette.Danger, out barDmgFill, out barDmgVal);
+            CreateStatBar(ui, stats, "有效射程", 344, 152, 312, BattlePalette.Jade, out barRangeFill, out barRangeVal);
+            CreateStatBar(ui, stats, "招募军饷", 344, 198, 312, BattlePalette.Copper, out barCostFill, out barCostVal);
 
-            Text detailUseCase = AppTheme.Label(ui, stageBg.transform, "", 344, 248, 314, 62, 18, BattlePalette.CopperInner, TextAnchor.UpperLeft);
+            Text detailUseCase = AppTheme.Label(ui, stats, "", 344, 248, 314, 62, 18, BattlePalette.CopperInner, TextAnchor.UpperLeft);
 
-            // 1/2/3 阶切换器
+            // 人物简介独立于战法阶位，切换查看时不改变实际养成。
             var tierButtons = new UiButton[3];
             Action refreshDetail = null;
+            UiButton bioButton = AppTheme.Button(ui, detailPanel, "人物简介", 36, 366, 164, 56, () =>
+            {
+                preferBiography = true;
+                refreshDetail();
+            }, InkWash.Ink, 23);
+            bioButton.Rect.name = "名将录小传";
+            string[] tierLabels = { "一阶战法", "二阶战法", "三阶战法" };
             for (int t = 0; t < 3; t++)
             {
                 int tierValue = t + 1;
-                UiButton tb = AppTheme.Button(ui, detailPanel, tierValue + "阶质变", 36 + t * 228, 368, 216, 52, () =>
+                UiButton tb = AppTheme.Button(ui, detailPanel, tierLabels[t], 206 + t * 170, 366, 164, 56, () =>
                 {
+                    preferBiography = false;
                     inspectedTier = tierValue;
                     if (refreshDetail != null) refreshDetail();
                 }, InkWash.Ink, 22);
@@ -138,6 +148,21 @@ namespace YanyiSandpan.Presentation
             Sprite tileActive = ui.LoadSprite(UiSkin.HeroTileActivePath);
             Sprite nameFade = ui.LoadSprite(UiSkin.HeroTileNameFadePath);
 
+            Action layoutGrid = null;
+            var bio = new RosterBiographyView(ui, database, detailPanel, stageBg.transform, target =>
+            {
+                // 跳转时只解除遮住目标的筛选，并让对应将牌完整进入视口。
+                if (activeFaction != target.Faction) activeFaction = "all";
+                if (activeRole != target.Role) activeRole = "all";
+                inspected = target;
+                inspectedTier = 1;
+                preferBiography = true;
+                layoutGrid();
+                float top = -heroCards[target.Id].Rect.anchoredPosition.y;
+                scroll.StopMovement();
+                content.anchoredPosition = new Vector2(0, Mathf.Clamp(top - 8f, 0, content.sizeDelta.y - viewport.sizeDelta.y));
+            });
+
             refreshDetail = () =>
             {
                 if (inspected == null) return;
@@ -166,13 +191,15 @@ namespace YanyiSandpan.Presentation
                 barCostVal.text = inspected.Cost + " 饷";
                 detailUseCase.text = "适用：" + (string.IsNullOrEmpty(inspected.SelectionUseCase) ? "通用守线" : inspected.SelectionUseCase);
 
+                bool available = bio.Show(inspected, preferBiography);
+                bool reading = available && preferBiography;
+                stats.gameObject.SetActive(!reading);
+                skillBox.gameObject.SetActive(!reading);
+                careerBox.gameObject.SetActive(!reading);
+                bioButton.Rect.gameObject.SetActive(available);
+                StyleTab(ui, bioButton, reading);
                 for (int t = 0; t < 3; t++)
-                {
-                    bool active = inspectedTier == t + 1;
-                    UiSkin.ApplyButtonSkin(ui, tierButtons[t], active ? UiSkin.BtnJade9Slice : UiSkin.BtnInk9Slice, 1.15f);
-                    tierButtons[t].Background.color = new Color(1, 1, 1, .01f);
-                    tierButtons[t].Label.color = active ? InkWash.Gold : InkWash.Silk;
-                }
+                    StyleTab(ui, tierButtons[t], !reading && inspectedTier == t + 1);
 
                 detailSkillTitle.text = inspectedTier == 1 ? "一阶 · 初阵核心机制" : inspectedTier == 2 ? "二阶 · 战法进阶质变" : "三阶 · 无双完全形态";
                 detailFeature.text = "定位特色：" + (inspected.SelectionFeature ?? inspected.Description ?? "");
@@ -199,7 +226,7 @@ namespace YanyiSandpan.Presentation
                 }
             };
 
-            Action layoutGrid = () =>
+            layoutGrid = () =>
             {
                 int idx = 0;
                 HeroDefinition firstVisible = null;
@@ -324,6 +351,13 @@ namespace YanyiSandpan.Presentation
             }
 
             layoutGrid();
+        }
+
+        private static void StyleTab(UiFactory ui, UiButton tab, bool active)
+        {
+            UiSkin.ApplyButtonSkin(ui, tab, active ? UiSkin.BtnJade9Slice : UiSkin.BtnInk9Slice);
+            tab.Background.color = new Color(1, 1, 1, .01f);
+            tab.Label.color = active ? InkWash.Gold : InkWash.Silk;
         }
 
         private static void CreateStatBar(UiFactory ui, Transform parent, string label, float x, float y, float w, Color fillCol, out Image fillImg, out Text valText)

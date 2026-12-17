@@ -53,6 +53,21 @@ namespace YanyiSandpan.Presentation
             eventAge = age;
             switch (item.Kind)
             {
+                case "drill_slash":
+                case "drill_return":
+                    float span = item.Kind == "drill_return" ? -item.Amount : item.Amount;
+                    Point2 center = item.Position;
+                    Streak(new Point2(center.X - span, center.Y + span * .35f),
+                        new Point2(center.X + span, center.Y - span * .35f), new Color(.35f, 1f, .75f), .27f, 24, 2);
+                    Ring(center, item.Amount * 2, .38f, InkWash.Gold, true, 2);
+                    break;
+                case "drill_arrow":
+                    SpriteProjectile(item.Position, item.Target, "vfx_arrow_gold", Color.white, .18f, 102, 46, 1);
+                    break;
+                case "drill_fire":
+                    Sequence("fire", item.Target, .52f, item.Amount * 1.5f, false, 1);
+                    Ring(item.Target, item.Amount * 2, .48f, new Color(1f,.42f,.16f,.65f), false, 1);
+                    break;
                 case "basic_attack":
                     // 普攻按武将流派呈现刀光、枪影、羽箭或策谋弹道，与特色大招保持独立节奏。
                     BasicAttackCue(item, hero);

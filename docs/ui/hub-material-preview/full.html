@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>军师请下令 · 帅帐原素材预览</title>
+<base href="../../../UnityGame/Assets/Resources/Game/">
+<style>
+@font-face{font-family:yan;src:url(Fonts/ChineseDisplay.otf)}
+@font-face{font-family:han;src:url(Fonts/Chinese.otf)}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0e191a;color:#fff1c8;font:3vh yan,han,sans-serif;user-select:none}
+main{height:100vh;position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(#090f12a6,transparent 22%,transparent 70%,#0c1517ad 91%,#081013ec),url(UiSkin/Commercial/hub_command_tent_bg.png) center/cover}
+button{color:inherit;font:inherit;cursor:pointer;background:none;border:none;padding:0;touch-action:manipulation}button:hover{filter:brightness(1.22)}button:active{scale:.96}
+#stage{position:absolute;inset:0 46% 0 0;mask-image:linear-gradient(#000 88%,transparent 100%),linear-gradient(to right,#000 90%,transparent);mask-composite:intersect;overflow:hidden}
+#stage:before,#stage:after{content:"";position:absolute;left:46%;transform:translate(-50%,-50%);pointer-events:none}
+#stage:before{width:65vh;height:76vh;top:48%;background:radial-gradient(ellipse,#ffe2a235,transparent 70%)}
+#stage:after{top:82.3%;width:42vh;height:5vh;background:radial-gradient(ellipse,#150d09bd 5%,#1c120e85 36%,transparent 71%)}
+#person{z-index:1;position:absolute;max-width:none;filter:drop-shadow(0 0 2.5vh #0f0b0c85) drop-shadow(.22vh -.12vh .18vh #ffda8c88)}
+header,aside,.name,.modes,.dock{position:absolute;display:flex;align-items:center;text-shadow:0 .22vh .5vh #070e10}
+header{top:3.8%;left:3%;gap:1.6vh}header strong{font:4vh yan;letter-spacing:.3vh}
+.round{display:grid;place-items:center;width:5.8vh;height:5.8vh;border-radius:50%;border:.13vh solid #ccac70b3;background:#0615149e}
+.round img{width:60%}.sep{height:2.7vh;width:1px;background:#e0b26488}
+small{font:2.35vh han;color:#eaca8f;letter-spacing:.18vh}
+aside{top:3.8%;right:3.5%;gap:2vh}.money{display:flex;align-items:center;gap:1.3vh;padding:.15vh 2.5vh .15vh .2vh;background:#081b1abd;border-radius:4vh;border:1px solid #ccb17b8c;font:2.45vh han}.money img{width:5vh}.money b{font:3vh yan}
+.name{bottom:1%;left:24.5%;transform:translateX(-50%);gap:2vh;justify-content:center;min-width:36vw;background:radial-gradient(ellipse,#071715dd 20%,transparent 72%);padding:3vh 0}
+.name button{font:6vh Georgia;width:6vh;color:#f4cc88;text-shadow:0 .25vh .5vh #070e10}
+#faction{display:grid;place-items:center;background:#9c3021;border:1px solid #e2b678;box-shadow:inset 0 0 0 .25vh #831f17,inset 0 0 0 .35vh #d5a36b;border-radius:.5vh;font:3vh yan;width:4.2vh;height:5.2vh}#name{font:4.8vh yan;letter-spacing:.5vh;white-space:nowrap}#voice{width:4vh;display:block}#voice[hidden]{display:none}
+.modes{top:27%;left:72%;width:48vh;transform:translateX(-50%);flex-direction:column;justify-content:center}
+.modes:before{content:"";position:absolute;inset:-12vh -11vh 10vh;z-index:-1;background:radial-gradient(ellipse,#161912d9 8%,#251e18a8 32%,transparent 69%);pointer-events:none}
+.chapter{display:flex;align-items:center;gap:1.6vh;color:#ffe8b3;letter-spacing:.4vh;font-size:3.2vh}
+.chapter:before,.chapter:after{content:"";height:.15vh;width:7vh;background:linear-gradient(90deg,transparent,#ffe1a6)}.chapter:after{transform:rotate(180deg)}
+h1{margin:.4vh 0 3.5vh;font:7.6vh yan;letter-spacing:.5vh;text-shadow:0 .3vh .8vh #22140c,0 0 3vh #24170c}
+.gate{width:39vh;height:10.7vh;display:grid;place-items:center;position:relative;filter:drop-shadow(0 .6vh .6vh #24120588);font:5.1vh yan;letter-spacing:1vh;padding-left:1vh;text-shadow:0 .18vh .28vh #491404}
+.gate:before{position:absolute;inset:0;content:"";border:1.55vh solid transparent;border-image:url(UiSkin/Commercial/btn_crimson_9slice.png) 12 fill;z-index:-1}
+.jade{width:33vh;height:7.8vh;margin-top:1.8vh;font:3.25vh yan;letter-spacing:.38vh;text-shadow:0 .2vh .4vh #01251e}
+.jade:before{border-image-source:url(UiSkin/Commercial/btn_jade_9slice.png)}
+.dock{bottom:3.5%;right:4%;width:49%;justify-content:space-around}
+.dock div{display:grid;justify-items:center;gap:.5vh;min-width:10vh;font-size:2.85vh;letter-spacing:.15vh}
+.dock img{width:10.2vh;height:10.2vh;filter:drop-shadow(0 .6vh .6vh #0008)}
+@media(min-aspect-ratio:2/1){.modes{left:74%}.dock{width:43%}#stage{right:46%}}
+</style>
+<svg width="0" height="0" style="position:absolute"><defs><filter id="key" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -12 -12 -12 35.92 0"/></filter></defs></svg>
+<main>
+<div id="stage"><img id="person" draggable="false" alt="看板武将"></div>
+<header><span class="round"><img src="UiSkin/icon_back.png"></span><strong>军师帅帐</strong><i class="sep"></i><small>关山　5 / 5</small></header>
+<aside><span class="money"><img src="UiSkin/Commercial/emblem_merit_token.png">军功 <b>1300</b></span><button class="round" id="sound" aria-label="试听语音开关"><img src="UiSkin/icon_audio.png"></button></aside>
+<section class="modes"><div class="chapter">第五关</div><h1>群雄终局</h1><div class="gate">出征</div><div class="gate jade">无尽演武</div></section>
+<div class="dock"><div><img src="UiSkin/Commercial/emblem_branch_stratagem.png">山河舆图</div><div><img src="UiSkin/Commercial/emblem_dock_roster.png">名将录</div><div><img src="UiSkin/Commercial/emblem_dock_achievements.png">军功簿</div><div><img src="UiSkin/Commercial/emblem_dock_doctrine.png">军略阵图</div></div>
+<div class="name"><button id="prev" aria-label="上一将">‹</button><span id="faction"></span><span id="name"></span><button id="voice" aria-label="试听战吼"><img src="UiSkin/icon_audio.png" style="width:100%"></button><button id="next" aria-label="下一将">›</button></div>
+</main>
+<script>
+const list=[["zhuge_liang", "诸葛亮", "蜀", "卧龙", 1061.46, -114.19, -217.72, true], ["guan_yu", "关羽", "蜀", "美髯公", 1061.46, -90.69, -217.72, true], ["zhao_yun", "赵云", "蜀", "常山龙胆", 1061.46, -224.76, -217.72, false], ["lv_bu", "吕布", "群", "飞将", 1061.46, 31.63, -217.72, true], ["zhou_yu", "周瑜", "吴", "江东都督", 1061.46, -53.37, -217.72, true], ["liu_bei", "刘备", "蜀", "昭烈仁君", 871.85, -15.36, -75.36, true], ["huang_zhong", "黄忠", "蜀", "定军神射", 1061.46, -110.04, -217.72, false], ["xu_chu", "许褚", "魏", "虎痴", 1061.46, -81.71, -217.72, false], ["taishi_ci", "太史慈", "吴", "双弦雄风", 1061.46, -105.89, -217.72, false], ["lu_xun", "陆逊", "吴", "儒将火计", 1061.46, -26.42, -217.72, false], ["yuan_shao", "袁绍", "群", "四世三公", 1061.46, -120.41, -217.72, false], ["guo_jia", "郭嘉", "魏", "奇佐", 1061.46, -65.12, -217.72, false], ["zhang_fei", "张飞", "蜀", "燕人", 1061.46, -125.93, -217.72, true], ["ma_chao", "马超", "蜀", "锦马超", 1061.46, -101.75, -217.72, false], ["zhang_jiao", "张角", "群", "太平道人", 1061.46, -116.95, -217.72, false], ["lv_meng", "吕蒙", "吴", "白衣渡江", 1061.46, 50.28, -217.72, false], ["cao_cao", "曹操", "魏", "魏武", 1061.46, -143.21, -217.72, true], ["diao_chan", "貂蝉", "群", "月下离间", 1061.46, -81.71, -217.72, false], ["pang_tong", "庞统", "蜀", "凤雏", 1061.46, -96.22, -217.72, false], ["xun_yu", "荀彧", "魏", "王佐", 1061.46, -105.2, -217.72, false], ["sima_yi", "司马懿", "魏", "鹰视", 1063.63, -93.12, -218.21, false], ["sun_shangxiang", "孙尚香", "吴", "弓腰姬", 1061.46, -52.68, -217.72, false], ["zhang_liao", "张辽", "魏", "威震逍遥", 1061.46, -139.07, -217.72, false], ["jiang_wei", "姜维", "蜀", "幼麟", 1061.46, -73.41, -217.72, false], ["hua_tuo", "华佗", "群", "青囊", 1061.46, -116.26, -217.72, false], ["lu_su", "鲁肃", "吴", "江东粮台", 1061.46, -110.04, -217.72, false], ["wei_yan", "魏延", "蜀", "镇汉狂骨", 871.85, -15.93, -75.36, false], ["fa_zheng", "法正", "蜀", "蜀汉奇谋", 871.85, -15.93, -75.36, false], ["dian_wei", "典韦", "魏", "古之恶来", 892.72, -26.36, -93.91, false], ["xu_huang", "徐晃", "魏", "亚夫大斧", 921.06, -40.53, -119.12, false], ["yu_jin", "于禁", "魏", "毅重严阵", 871.85, -15.93, -75.36, false], ["zhang_he", "张郃", "魏", "巧变良将", 871.85, -15.36, -75.36, false], ["xiahou_dun", "夏侯惇", "魏", "拔矢刚烈", 906.67, -33.33, -106.32, false], ["sun_quan", "孙权", "吴", "江东碧眼", 909.83, -34.91, -109.13, true], ["sun_ce", "孙策", "吴", "江东小霸王", 994.74, -77.37, -184.65, false], ["gan_ning", "甘宁", "吴", "锦帆百骑", 871.85, -15.36, -75.36, false], ["zhou_tai", "周泰", "吴", "十二创不屈", 871.85, -15.36, -75.36, false], ["lu_kang", "陆抗", "吴", "西陵柱石", 958.24, -59.12, -152.18, false], ["gao_shun", "高顺", "群", "陷阵统领", 1025.67, -92.83, -212.15, true], ["chen_gong", "陈宫", "群", "智迟谋主", 871.85, -15.36, -75.36, false], ["jia_xu", "贾诩", "群", "乱武毒士", 974.33, -67.16, -166.49, true], ["ju_yi", "鞠义", "群", "先登死士", 871.85, -15.36, -75.36, false], ["yan_liang", "颜良", "群", "河北庭柱", 871.85, -15.36, -75.36, false], ["gongsun_zan", "公孙瓒", "群", "白马将军", 871.85, -15.36, -75.36, false]];
+const el=id=>document.getElementById(id);
+let idx=0,muted=false,audio;
+function show(step){
+ audio?.pause();idx=(idx+step+list.length)%list.length;
+ const [id,n,f,t,size,x,y,hasVoice]=list[idx],p=el('person');
+ // 仅在预览中对冠带、飘带间的纯白底做亮度遮罩，保留源文件。
+ p.style.filter=['lv_bu','diao_chan','sun_shang_xiang'].includes(id)?'url("'+location.href.split('#')[0]+'#key") drop-shadow(0 0 1.6vh #120c0899)':'';
+ p.src='CharactersRelief/'+id+'.png';
+ const scale=70/680;
+ p.style.width=size*scale+'vh';p.style.left='calc(46% + '+(x-420)*scale+'vh)';p.style.top=82+(y-700)*scale+'vh';
+ el('name').textContent=n;el('faction').textContent=f;el('voice').hidden=!hasVoice;
+ el('stage').style.cursor=hasVoice?'pointer':'default';
+}
+el('prev').onclick=()=>show(-1);el('next').onclick=()=>show(1);
+el('sound').onclick=()=>{muted=!muted;audio?.pause();el('sound').style.opacity=muted ? .5 : 1};
+el('voice').onclick=el('stage').onclick=()=>{if(!muted&&list[idx][7]){audio?.pause();audio=new Audio('../Audio/Voice/vo_hero_'+list[idx][0]+'.wav');audio.volume=.6;audio.play()}};
+onkeydown=e=>{if(e.key=='ArrowLeft')show(-1);if(e.key=='ArrowRight')show(1)};
+show(0);
+</script></html>

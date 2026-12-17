@@ -7,7 +7,7 @@ using YanyiSandpan.Domain;
 namespace YanyiSandpan.Presentation
 {
     // 页面与会话的生命周期独立于系统输入，以真实流程接受自动检查。
-    public sealed class GameFlow : IDisposable
+    public sealed partial class GameFlow : IDisposable
     {
         public GameProgress Progress { get; private set; }
         public MetaProfileService Meta { get; private set; }
@@ -66,7 +66,9 @@ namespace YanyiSandpan.Presentation
 
         private RectTransform NewPage(string kind)
         {
+            CloseStory();
             CloseModal();
+            if (kind != "Battle") InDrill = false;
             if (battle != null) { battle.Dispose(); battle = null; }
             Remove(page);
             GameAudio.ShowMenu();
@@ -111,7 +113,25 @@ namespace YanyiSandpan.Presentation
             GameAudio.SyncBattle(battle.Session);
         }
 
-        public void RetryBattle() { BeginBattle(currentLevel, currentRoster); }
+        public void BeginRecommended(LevelDefinition level)
+        {
+            BeginRosterBattle(level, new List<string>(level.RecommendedRoster));
+        }
+
+        public void BeginRosterBattle(LevelDefinition level, List<string> selected)
+        {
+            BeginRosterBattle(level, selected, true);
+        }
+
+        public void BeginRosterBattle(LevelDefinition level, List<string> selected, bool allowStoryPrep)
+        {
+            BeginBattle(level, selected);
+            if (Meta.MetaEnabled && battle.Session.IsFreePrepDeployment) battle.AutoDeployRemainingRoster();
+            // 委托只在自动布阵完成后尝试出现；重试等入口显式抑制。
+            if (allowStoryPrep) TryShowStoryPrepForCurrentBattle();
+        }
+
+        public void RetryBattle() { BeginRosterBattle(currentLevel, currentRoster, false); }
         public void RetrySameFormation()
         {
             bool matchLevel = currentLevel != null && lastBattleLevelId == currentLevel.Id;
@@ -129,6 +149,7 @@ namespace YanyiSandpan.Presentation
         public void HandleBack()
         {
             if (!AcceptsApplicationInput) return;
+            if (storyOverlay != null) { CloseStory(); return; }
             if (audioSettings != null) { CloseAudioSettings(); return; }
             if (modalKind == "MarchRules") { CloseMarchSpeedRules(false); return; }
             if (battle != null && battle.CloseTacticOverview()) return;
@@ -137,15 +158,18 @@ namespace YanyiSandpan.Presentation
             {
                 if (battle.IsRequestingTacticReward) return;
                 if (modalKind == "PreparationExit") { CloseModal(); return; }
+                if (InDrill && modalKind == "Result") { ShowMainMenu(); return; }
                 if (modalKind == "Pause") { ResumeBattle(); return; }
                 BattleState state = battle.Session.State;
                 if (state == BattleState.Preparation) ShowPreparationExit();
                 else if (state == BattleState.Running || state == BattleState.TacticDraft) PauseBattle();
                 else if (state == BattleState.Paused) ResumeBattle();
+                else if (InDrill) ShowMainMenu();
                 else ShowLevels();
                 return;
             }
-            if (PageKind == "Roster") ShowIntel(currentLevel);
+            if (PageKind == "Drill") ShowMainMenu();
+            else if (PageKind == "Roster") ShowIntel(currentLevel);
             else if (PageKind == "Intel") ShowLevels();
             else if (PageKind == "Levels" || PageKind == "MetaRoster" || PageKind == "MetaAchievements" || PageKind == "MetaDoctrine") ShowMainMenu();
         }
@@ -162,12 +186,15 @@ namespace YanyiSandpan.Presentation
         public void PauseBattle()
         {
             if (battle == null || battle.IsRequestingTacticReward) return;
+            battle.HideStoryPrep();
             battle.CloseDetails(false);
+            battle.Session.FocusPoint = null;
             BattleSession session = battle.Session;
             if (session.State != BattleState.Running && session.State != BattleState.Paused && session.State != BattleState.TacticDraft) return;
             if (session.State == BattleState.Running) session.SetPaused(true);
             GameAudio.SetBattlePaused(true);
             if (modal != null) return;
+            if (InDrill) { PauseDrill(session); return; }
             FastestRecord fastest = Progress.GetFastestRecord(currentLevel.Id, session.RuleVersion);
             string best = fastest == null ? "—" : BattleResultView.FormatRecordTime(fastest.ElapsedMilliseconds / 1000.0) + " · " + fastest.SpeedSummary;
             RaceRecord race = Progress.GetRaceRecord(currentLevel.Id, session.RuleVersion);
@@ -189,6 +216,7 @@ namespace YanyiSandpan.Presentation
         public void ShowAudioSettings()
         {
             if (audioSettings != null) return;
+            if (battle != null) battle.HideStoryPrep();
             if (battle != null && battle.Session.State == BattleState.Running) PauseBattle();
             audioSettings = AudioSettingsView.Create(ui, root, CloseAudioSettings);
         }
@@ -254,6 +282,8 @@ namespace YanyiSandpan.Presentation
             if (battle == null || session != battle.Session || session == completedSession ||
                 (session.State != BattleState.Victory && session.State != BattleState.Defeat)) return;
             completedSession = session;
+            battle.HideStoryPrep();
+            if (session.IsDrill) { FinishDrill(session); return; }
             lastBattleLevelId = currentLevel == null ? null : currentLevel.Id;
             lastBattlePlacements = new List<KeyValuePair<string, int>>();
             foreach (HeroUnit unit in session.Heroes)
@@ -261,31 +291,49 @@ namespace YanyiSandpan.Presentation
                     lastBattlePlacements.Add(new KeyValuePair<string, int>(unit.Definition.Id, unit.SlotId));
             battle.CloseDetails(false);
             bool won = session.State == BattleState.Victory;
+            // 战报前态在任何普通、竞速与 Meta 写入前冻结，之后回调不得再用可变会话推断历史。
+            string storyLevelId = currentLevel == null ? null : currentLevel.Id;
+            StorySnapshot storyBefore = CaptureStoryResultBefore(storyLevelId);
+            bool ordinaryWriteFailed = false;
             string ordinaryRecordIssue = "";
             if (won)
             {
                 try { Progress.RecordVersionedVictory(currentLevel.Id, session.CastleHealth,
                     session.ElapsedSeconds, session.SpeedMask, session.LeakedCount, session.BossBreachCount, session.RuleVersion); }
-                catch (Exception) { ordinaryRecordIssue = "普通通关结果保存失败，请重试。"; }
+                catch (Exception) { ordinaryWriteFailed = true; ordinaryRecordIssue = "普通通关结果保存失败，请重试。"; }
             }
             RaceRecordResult raceResult = Progress.RecordRaceVictory(session.GetRaceSnapshot());
             BattleMetaSummary metaSummary = null;
+            bool metaSettled = false;
             if (Meta != null)
             {
-                try { metaSummary = Meta.SettleBattle(session, currentLevel); }
+                try { metaSummary = Meta.SettleBattle(session, currentLevel); metaSettled = metaSummary != null; }
                 catch (Exception ex) { Debug.LogWarning("局外军功结算异常：" + ex.Message); }
             }
             FastestRecord historicalBest = null;
             try { historicalBest = Progress.GetFastestRecord(currentLevel.Id, session.RuleVersion); }
             catch (Exception) { if (ordinaryRecordIssue.Length == 0) ordinaryRecordIssue = "普通通关历史读取失败。"; }
+            StoryResultData storyResult = null;
+            try
+            {
+                StoryDestination storyDestination;
+                TryBuildStoryResult(storyLevelId, storyBefore, won, ordinaryWriteFailed, metaSettled,
+                    out storyResult, out storyDestination);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("归津志战报落点异常：" + ex.Message);
+                storyResult = null;
+            }
             int next = CampaignLevels.IndexOf(currentLevel) + 1;
             Action continueBattle = won && next > 0 && next < CampaignLevels.Count ?
-                (Action)(() => ShowIntel(CampaignLevels[next])) : null;
+                (Action)(() => { if (Meta.MetaEnabled) BeginRecommended(CampaignLevels[next]); else ShowIntel(CampaignLevels[next]); }) : null;
             CloseModal();
             modalKind = "Result";
             Action sameFormation = !won && lastBattlePlacements.Count > 0 ? (Action)RetrySameFormation : null;
             modal = RaceResultView.Create(ui, root, database, currentLevel, session, RetryBattle,
-                AdjustRoster, continueBattle, ShowLevels, raceResult, historicalBest, ordinaryRecordIssue, sameFormation, metaSummary);
+                AdjustRoster, continueBattle, ShowLevels, raceResult, historicalBest, ordinaryRecordIssue,
+                sameFormation, metaSummary, Meta, storyResult);
         }
 
         public void ChangeMarchSpeed(int targetSpeed)
@@ -311,7 +359,9 @@ namespace YanyiSandpan.Presentation
         public void ShowMarchSpeedRules(bool firstRead = false)
         {
             if (battle == null || modalKind == "MarchRules") return;
+            battle.HideStoryPrep();
             battle.CloseDetails(false);
+            battle.Session.FocusPoint = null;
             BattleSession session = battle.Session;
             resumeAfterMarchRules = session.State == BattleState.Running;
             marchRulesInterrupted = false;
@@ -357,6 +407,7 @@ namespace YanyiSandpan.Presentation
 
         private RectTransform ShowModal(string title, string message, string kind, float height = 470)
         {
+            if (battle != null) battle.HideStoryPrep();
             CloseModal();
             modalKind = kind;
             modal = ui.Rect(root, "弹窗遮罩", 0, 0, 1920, 1080);
@@ -386,7 +437,9 @@ namespace YanyiSandpan.Presentation
 
         public void Dispose()
         {
+            CloseStory();
             CloseModal();
+            InDrill = false;
             if (battle != null) { battle.Dispose(); battle = null; }
             Remove(page); page = null;
             PageKind = "Closed";

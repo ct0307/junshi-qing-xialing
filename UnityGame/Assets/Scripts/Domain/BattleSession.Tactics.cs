@@ -210,7 +210,7 @@ namespace YanyiSandpan.Domain
             pendingTotalRounds = cfg.TriggerWaves.Count;
             pendingRewardRerollsRemaining = Math.Max(0, cfg.MaxRewardRerollsPerDraft);
             State = BattleState.TacticDraft;
-            Emit("tactic_draft_open", null, new Point2(), new Point2(), completedWave, "第" + completedWave + "波告捷 · 军师议策");
+            if (!IsDrill) Emit("tactic_draft_open", null, new Point2(), new Point2(), completedWave, "第" + completedWave + "波告捷 · 军师议策");
             return true;
         }
 
@@ -293,7 +293,7 @@ namespace YanyiSandpan.Domain
             pendingOptionIds.Clear();
             pendingRewardRerollsRemaining = 0;
             State = BattleState.Running;
-            if (CurrentWave < TotalWaves)
+            if (!IsDrill && CurrentWave < TotalWaves)
                 nextWaveAt = Math.Max(nextWaveAt, MarchTime + 1.2f);
         }
 
@@ -437,6 +437,7 @@ namespace YanyiSandpan.Domain
                 burstTierClaimedMask = 0;
             }
             burstWindowKills++;
+            if (IsDrill) PeakChain = Math.Max(PeakChain, burstWindowKills);
             burstWindowUntil = Time + 1.0f;
             if (burstWindowKills >= 50 && HighestBurstTier < 50) HighestBurstTier = 50;
             else if (burstWindowKills >= 30 && HighestBurstTier < 30) HighestBurstTier = 30;
