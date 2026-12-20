@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -144,6 +144,7 @@ namespace YanyiSandpan.Presentation
                 seal.text = FactionLabel(hero.Faction);
                 name.text = hero.Name;
                 voice.Rect.gameObject.SetActive(PrimaryVoiceQuotes.ContainsKey(hero.Id));
+                line.fontSize = 22;
                 line.text = ResolveHeroQuote(hero, true);
                 HeroCareerStat stat = meta.GetHeroStat(hero.Id);
                 career.text = hero.Role + "　出阵 " + (stat == null ? 0 : stat.DeployCount) + "　胜 " + (stat == null ? 0 : stat.VictoryCount);
@@ -157,6 +158,7 @@ namespace YanyiSandpan.Presentation
                     // 主动静默提示状态下首次点立绘直接切回本人台词并沿用原语音路径，不只关闭气泡。
                     storyHintActive = false;
                     bubble.gameObject.SetActive(true);
+                    line.fontSize = 22;
                     line.text = ResolveHeroQuote(hero, false);
                     if (!GameAudio.PlayHeroVoicePreview(hero.Id)) GameAudio.Button();
                     return;
@@ -164,6 +166,7 @@ namespace YanyiSandpan.Presentation
                 bool show = !bubble.gameObject.activeSelf;
                 bubble.gameObject.SetActive(show);
                 if (!show) return;
+                line.fontSize = 22;
                 line.text = ResolveHeroQuote(hero, false);
                 UiPanelReveal.Attach(bubble.gameObject, .94f, .16f);
                 if (!GameAudio.PlayHeroVoicePreview(hero.Id)) GameAudio.Button();
@@ -193,6 +196,7 @@ namespace YanyiSandpan.Presentation
             if (game != null && game.TryTakeStoryHubHint(out storyHint) && !string.IsNullOrEmpty(storyHint))
             {
                 // 首次 refresh 完成后静默放一次剧情提示，不播放任何语音；放不下时按气泡正文尺寸缩短。
+                line.fontSize = 20;
                 line.text = FitBubbleText(line, storyHint, 330f, 84f);
                 bubble.gameObject.SetActive(true);
                 storyHintActive = true;
@@ -236,12 +240,17 @@ namespace YanyiSandpan.Presentation
             UiSkin.ApplyButtonSkin(ui, campaign, UiSkin.BtnCrimson9Slice, 1.2f);
             campaign.Label.color = InkWash.Silk;
             BattleTypography.Display(campaign.Label, 54);
-            var drill = AppTheme.Button(ui, modes, "无尽演武", 98, 337, 356, 85, game.ShowDrill, BattlePalette.Jade, 36);
+            var drill = AppTheme.Button(ui, modes, "无尽演武", 98, 337, 356, 85, game.ShowEndlessV1, BattlePalette.Jade, 36);
             UiSkin.ApplyButtonSkin(ui, drill, UiSkin.BtnJade9Slice, 1.2f);
             drill.Label.color = InkWash.Silk;
             BattleTypography.Display(drill.Label, 36);
             drill.Rect.name = "无尽演武";
             UiFactory.ExpandHitArea(drill.Background, 8, 22, 8, 8);
+            // 保留 B3 黄巾无尽旧档入口，不挤占主按钮热区。
+            var legacyDrill = AppTheme.Button(ui, modes, "旧档", 470, 353, 78, 62, game.ShowDrill, BattlePalette.Jade, 24);
+            legacyDrill.Rect.name = "黄巾旧档";
+            UiSkin.ApplyButtonSkin(ui, legacyDrill, UiSkin.BtnJade9Slice, 1.4f);
+            legacyDrill.Label.color = InkWash.Silk;
         }
 
         private static void BuildDock(RectTransform dock, GameFlow game, UiFactory ui, MetaProfileService meta)

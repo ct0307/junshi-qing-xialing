@@ -112,11 +112,12 @@ namespace YanyiSandpan.Presentation
                     }
                 }
 
+                int completedCount = claimedCount + claimableCount;
                 meritText.text = "军功  " + (meta == null ? 0 : meta.MeritBalance);
                 summaryLabel.text = readOnly
                     ? "检测到更高版本存档，当前为只读保护模式（不可领取）"
-                    : ("功勋达成进度 " + claimedCount + " / " + all.Count + "  ·  待领取 " + claimableCount + " 项");
-                float totalRatio = all.Count > 0 ? Mathf.Clamp01((float)claimedCount / all.Count) : 0f;
+                    : ("功勋达成进度 " + completedCount + " / " + all.Count + "  ·  待领取 " + claimableCount + " 项");
+                float totalRatio = all.Count > 0 ? Mathf.Clamp01((float)completedCount / all.Count) : 0f;
                 UiFactory.FillWidth(milestoneFill.rectTransform, 650f * totalRatio);
 
                 claimAllBtn.Button.interactable = !readOnly && claimableCount > 0;

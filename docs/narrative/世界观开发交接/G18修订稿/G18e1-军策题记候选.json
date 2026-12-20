@@ -1,0 +1,40 @@
+{
+  "Task": "G18e1",
+  "Enabled": false,
+  "Readiness": "题记已复核，未发布，待 Unity 总览验收",
+  "ExpectedCumulative": 13,
+  "Epigraphs": [
+    {
+      "CardId": "tactic_thunder_edict",
+      "Line": "一声雷，隔河都听见。"
+    },
+    {
+      "CardId": "tactic_mountain_command",
+      "Line": "鼓响之前，先看我旗。"
+    },
+    {
+      "CardId": "tactic_swift_burst",
+      "Line": "前骑已过，后骑莫停。"
+    },
+    {
+      "CardId": "tactic_heaven_mandate",
+      "Line": "一令出，山谷有回声。"
+    },
+    {
+      "CardId": "tactic_shu_unity",
+      "Line": "你守此处，我便敢走。"
+    },
+    {
+      "CardId": "tactic_wei_tiger",
+      "Line": "马蹄落在一声鼓里。"
+    },
+    {
+      "CardId": "tactic_wu_inferno",
+      "Line": "江上风来，先看邻舟。"
+    },
+    {
+      "CardId": "tactic_qun_warlord",
+      "Line": "各有旌旗，同听一雷。"
+    }
+  ]
+}

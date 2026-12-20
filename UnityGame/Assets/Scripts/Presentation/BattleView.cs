@@ -118,6 +118,9 @@ namespace YanyiSandpan.Presentation
         private readonly UiButton detailButton;
         private RectTransform detailOverlay;
         private bool resumeAfterDetails;
+        private bool resumeAfterTacticOverview;
+        private string baseDetailInfo = "";
+        public bool IsOverlayPaused { get { return detailOverlay != null || tacticOverviewOverlay != null; } }
         private BattleTacticModalView tacticModal;
         private RectTransform tacticOverviewOverlay;
         private UiButton tacticCapsuleButton;
@@ -480,7 +483,7 @@ namespace YanyiSandpan.Presentation
                 SetRosterExpanded(false);
             }
             GameAudio.Button();
-            GameAudio.SyncBattle(Session);
+            GameAudio.SyncBattle(Session, IsOverlayPaused || (game != null && game.IsPauseModalOpen));
             SetNotice("敌军来袭！敌将抵城扣城防，城防归零才失败；守完全部波次且城防仍存即可胜利。");
             RefreshHud();
         }
@@ -707,6 +710,7 @@ namespace YanyiSandpan.Presentation
         private void UsePrimaryAction()
         {
             HideStoryPrep();
+            CancelGridDrag();
             HeroUnit selected = Session.Heroes.Find(h => h.SlotId == selectedSlot);
             if (selected != null)
             {
@@ -740,7 +744,7 @@ namespace YanyiSandpan.Presentation
             return true;
         }
 
-        public void AutoDeployRemainingRoster()
+        public void AutoDeployRemainingRoster(bool automatic = false)
         {
             if (Session.State != BattleState.Preparation) return;
             List<KeyValuePair<string, int>> plan = Session.SuggestPrepFormation(roster);
@@ -750,6 +754,7 @@ namespace YanyiSandpan.Presentation
                 if (Session.TryRecruit(item.Key, item.Value) == null) deployed++;
             if (deployed > 0)
             {
+                if (automatic) autoFormationIntro = true;
                 GameAudio.Button();
                 selectedHero = null;
                 selectedSlot = -1;
@@ -792,7 +797,7 @@ namespace YanyiSandpan.Presentation
             float effectStep = (Session.State == BattleState.Paused || Session.State == BattleState.TacticDraft) ? 0f : (reliefMode ? clampedDelta : gameDelta);
             effects.Advance(effectStep, Session.Time);
             SyncFeedback();
-            GameAudio.SyncBattle(Session);
+            GameAudio.SyncBattle(Session, IsOverlayPaused || (game != null && game.IsPauseModalOpen));
             HandleEvents();
             SyncTacticModal(clampedDelta);
             int expiredCombo = reliefMode ? feedback.FlushExpired(Session.Time) : 0;
@@ -822,6 +827,9 @@ namespace YanyiSandpan.Presentation
             if (Session.State == BattleState.Victory || Session.State == BattleState.Defeat)
             {
                 ended = true;
+                CancelGridDrag();
+                if (lossText != null) lossText.text = "";
+                lossUntil = 0f;
                 hitStopRemaining = shakeRemaining = 0f;
                 if (battleViewport != null) battleViewport.anchoredPosition = viewportBasePos;
                 foreach (UnitView view in retiringViews) { view.Hide(); enemyPool.Push(view); }
@@ -990,8 +998,8 @@ namespace YanyiSandpan.Presentation
             {
                 bool max = selected.Level >= BattleSession.MaxHeroLevel;
                 detailName.text = selected.Definition.Name + "  " + selected.Level + "阶" + (max ? " · 满阶" : " → " + (selected.Level + 1) + "阶");
-                float currentRange = BattleSession.GetMaximumRange(selected.Definition, selected.Level);
-                float upcomingRange = BattleSession.GetMaximumRange(selected.Definition, Mathf.Min(BattleSession.MaxHeroLevel, selected.Level + 1));
+                float currentRange = Session.GetHeroEffectiveRange(selected);
+                float upcomingRange = Session.GetHeroEffectiveRange(selected.Definition, Mathf.Min(BattleSession.MaxHeroLevel, selected.Level + 1));
                 detailRole.text = "射界 " + Mathf.RoundToInt(currentRange) + (max ? " · 满阶" : Mathf.Abs(upcomingRange - currentRange) > .01f ? " → " + Mathf.RoundToInt(upcomingRange) : " · 保持不变");
                 detailInfo.text = max ? "已掌握三阶全部特色。\n点击详情查看机制与触发限制。" : UpgradeSummary(selected.Definition, selected.Level + 1);
                 int waiting = upgrades.WaitingLevel(selected.Definition.Id);
@@ -1049,6 +1057,7 @@ namespace YanyiSandpan.Presentation
                     actionButton.Label.color = BattlePalette.Muted;
                 }
             }
+            baseDetailInfo = detailInfo.text;
             RefreshPlacement();
             if (reliefMode)
             {
@@ -1059,7 +1068,7 @@ namespace YanyiSandpan.Presentation
                 prepInfo.gameObject.SetActive(inspecting);
                 compactFactions.gameObject.SetActive(!IsDrill && !inspecting);
                 detailButton.Rect.gameObject.SetActive(inspecting);
-                if (inspecting) detailInfo.text = detailInfo.text.Split('\n')[0];
+                if (inspecting && string.IsNullOrEmpty(baseDetailInfo)) detailInfo.text = detailInfo.text.Split('\n')[0];
                 UiFactory.Move(actionButton.Rect, inspecting ? 1660 : 1590, 994);
                 UiFactory.FillWidth(actionButton.Rect, inspecting ? 236 : 306);
                 UiFactory.FillWidth(actionButton.Label.rectTransform, inspecting ? 220 : 290);
@@ -1078,6 +1087,7 @@ namespace YanyiSandpan.Presentation
         private void ShowHeroDetails()
         {
             HideStoryPrep();
+            CancelGridDrag();
             HeroUnit selected = Session.Heroes.Find(h => h.SlotId == selectedSlot);
             HeroDefinition hero = selected == null ? database.FindHero(selectedHero) : selected.Definition;
             if (hero == null) return;
@@ -1100,7 +1110,7 @@ namespace YanyiSandpan.Presentation
             UiFactory.ExpandHitArea(close.Background, 12);
             close.Label.color = BattlePalette.Ink;
             ui.Label(panel, hero.Description + "\n" + BattleSession.GetAttackTimingDescription(hero, tier) +
-                "\n最大射界 " + Mathf.RoundToInt(BattleSession.GetMaximumRange(hero, tier)), 48, 114, 1040, 152, 26, BattlePalette.Muted, TextAnchor.UpperLeft);
+                "\n最大射界 " + Mathf.RoundToInt(selected != null ? Session.GetHeroEffectiveRange(selected) : Session.GetHeroEffectiveRange(hero, tier)), 48, 114, 1040, 152, 26, BattlePalette.Muted, TextAnchor.UpperLeft);
             for (int rank = 1; rank <= 3; rank++)
             {
                 bool current = rank == tier;
@@ -1189,7 +1199,7 @@ namespace YanyiSandpan.Presentation
             selection.gameObject.SetActive(selected != null);
             if (!visible) { placementGuide.Clear(); skillPreview.Clear(); return; }
             int heroLevel = selected == null ? 1 : selected.Level;
-            float radius = BattleSession.GetMaximumRange(definition, heroLevel);
+            float radius = selected != null ? Session.GetHeroEffectiveRange(selected) : Session.GetHeroEffectiveRange(definition, heroLevel);
             ShowRange(position, radius);
             placementGuide.Show(level, position, radius);
             if (placementGuide.CoverageLength < radius * .8f && !detailInfo.text.Contains("道路覆盖较短"))
@@ -1197,7 +1207,7 @@ namespace YanyiSandpan.Presentation
             skillPreview.Show(definition, heroLevel, position, FindSkillReference(position), level);
             if (selected != null && heroLevel < BattleSession.MaxHeroLevel)
             {
-                float nextRadius = BattleSession.GetMaximumRange(definition, heroLevel + 1);
+                float nextRadius = Session.GetHeroEffectiveRange(definition, heroLevel + 1);
                 nextRange.gameObject.SetActive(Mathf.Abs(nextRadius - radius) > .1f);
                 UiFactory.Move(nextRange.rectTransform, position.X - nextRadius, position.Y - nextRadius);
                 nextRange.rectTransform.sizeDelta = new Vector2(nextRadius * 2, nextRadius * 2);
@@ -1461,17 +1471,33 @@ namespace YanyiSandpan.Presentation
         public void ToggleTacticOverview()
         {
             HideStoryPrep();
+            CancelGridDrag();
             if (Session.State == BattleState.TacticDraft || ended) return;
             GameAudio.Button();
             if (tacticOverviewOverlay != null) { CloseTacticOverview(); return; }
-            tacticOverviewOverlay = BattleTacticModalView.CreateOverviewOverlay(ui, root, Session, () => CloseTacticOverview());
+            resumeAfterTacticOverview = Session.State == BattleState.Running;
+            if (resumeAfterTacticOverview) { Session.SetPaused(true); GameAudio.SetBattlePaused(true); RefreshHud(); }
+            shakeRemaining = 0f;
+            if (battleViewport != null) battleViewport.anchoredPosition = viewportBasePos;
+            Func<string, string> epigraph = null;
+            if (!Session.IsDrill && game != null && game.StoryEnabled && !game.StoryContent.PreviewOnly
+                && StoryProgress.IsCampaignLevel(level.Id))
+            {
+                StoryCollectionCatalog catalog = StoryCollectionCatalog.Load(database);
+                epigraph = catalog.ReadEpigraph;
+            }
+            tacticOverviewOverlay = BattleTacticModalView.CreateOverviewOverlay(ui, root, Session, () => CloseTacticOverview(), epigraph);
         }
 
         public bool CloseTacticOverview()
         {
             if (tacticOverviewOverlay == null) return false;
+            bool restore = resumeAfterTacticOverview && Session.State == BattleState.Paused && !ended && (game == null || !game.IsPauseModalOpen);
+            resumeAfterTacticOverview = false;
             RemoveObject(tacticOverviewOverlay.gameObject);
             tacticOverviewOverlay = null;
+            if (restore) { Session.SetPaused(false); GameAudio.SetBattlePaused(false); GameAudio.SyncBattle(Session); }
+            RefreshHud();
             return true;
         }
 

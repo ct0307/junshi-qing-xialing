@@ -52,7 +52,7 @@ public static class AudioPlaybackChecks
     private static void Start(bool regressions)
     {
         if (!Application.isBatchMode) throw new InvalidOperationException("音频采样入口仅用于批处理，完成时会退出Unity");
-        AudioMixerSetup.Ensure(); AudioAssetImporter.VerifyAndReimport();
+        if (!EndlessCapture) { AudioMixerSetup.Ensure(); AudioAssetImporter.VerifyAndReimport(); }
         SessionState.SetBool(ActiveKey, true);
         SessionState.SetBool(RegressionKey, regressions);
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -66,8 +66,14 @@ public static class AudioPlaybackChecks
     private static void Begin()
     {
         started = stageAt = EditorApplication.timeSinceStartup; dspStarted = AudioSettings.dspTime;
-        output = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, OutputFolder));
-        if (SessionState.GetBool(RegressionKey, false)) output += "-regressions";
+        string overrideFolder = Environment.GetEnvironmentVariable("YANYI_AUDIO_OUTPUT");
+        if (!string.IsNullOrEmpty(overrideFolder))
+            output = System.IO.Path.GetFullPath(overrideFolder);
+        else
+        {
+            output = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, OutputFolder));
+            if (SessionState.GetBool(RegressionKey, false)) output += "-regressions";
+        }
         Directory.CreateDirectory(output);
         if (UnityEngine.Object.FindAnyObjectByType<YanyiGame>() != null) throw new InvalidOperationException("音频采样未隔离Bootstrap，请检查编辑器播放测试守卫");
         var values = new Dictionary<string, int>();
@@ -104,8 +110,35 @@ public static class AudioPlaybackChecks
             CombatMix(), ReliefShowcase(), ReliefBattle()
         };
         if (SessionState.GetBool(RegressionKey, false)) steps = RegressionSteps(database, level);
+        else if (EndlessCapture) steps = new List<Step> { EndlessAudio(1), EndlessAudio(2) };
         index = 0; recording = false; stageReady = false; results.Clear(); regressionFailures.Clear(); steps[index].Enter();
         Debug.Log("音频PlayMode输出采样开始，输出目录：" + output);
+    }
+
+    // 仅在显式指定演武采样时运行，使用内存偏好、静止测试兵与正式战斗音轨。
+    private static bool EndlessCapture { get { return Environment.GetEnvironmentVariable("YANYI_ENDLESS_AUDIO") == "1"; } }
+    private static Step EndlessAudio(int rate)
+    {
+        EndlessStage stage=null;
+        GameObject host=null;
+        int frames=0;
+        return new Step {
+            Name="endless-"+rate+"x",Duration=15,Settle=1.6,
+            Enter=()=>{
+                GameAudio.MusicEnabled=false;
+                host=new GameObject("演武采样",typeof(RectTransform));
+                var db=JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
+                stage=UiEndlessChecks.AudioFixtureV12((RectTransform)host.transform,db,rate);
+            },
+            During=elapsed=>{
+                while(frames+1<=elapsed*60){ stage.Step(1f/60); frames++; }
+            },
+            Validate=()=>{
+                Debug.Log("演武混音 x"+rate+" frames="+frames+" submitted="+stage.AudioSubmitted+" played="+stage.AudioPlayed);
+                if(stage.AudioPlayed<=0) throw new InvalidOperationException("没有实际出声");
+                stage.Dispose(); UnityEngine.Object.DestroyImmediate(host);
+            }
+        };
     }
 
     private static Step StageMusic(GameDatabase database, string id)

@@ -33,13 +33,21 @@ namespace YanyiSandpan.Presentation
             int deployedUnique = meta == null ? 0 : meta.CountDeployedUniqueHeroes();
             int totalWins = meta == null || meta.Profile == null ? 0 : meta.Profile.TotalVictories;
             AppTheme.Label(ui, root, "已出阵名将 " + deployedUnique + " / " + database.Heroes.Count + "    ·    累计守关大捷 " + totalWins + " 场",
-                700, 32, 1170, 52, 23, InkWash.Gold, TextAnchor.MiddleRight);
+                700, 32, game.HasStoryCollection ? 910 : 1170, 52, 23, InkWash.Gold, TextAnchor.MiddleRight);
 
             string activeFaction = "all";
             string activeRole = "all";
             HeroDefinition inspected = database.Heroes.Count > 0 ? database.Heroes[0] : null;
             int inspectedTier = 1;
             bool preferBiography = true;
+            if (game.HasStoryCollection)
+            {
+                var collections = AppTheme.Button(ui, root, "逸闻录", 1640, 25, 218, 68,
+                    () => game.TryOpenStoryCollection(inspected == null ? null : inspected.Id), InkWash.Glass, 25);
+                collections.Rect.name = "StoryCollectionEntry";
+                collections.Label.color = InkWash.Silk;
+                UiFactory.ExpandHitArea(collections.Background, 8);
+            }
 
             var factionButtons = new Dictionary<string, UiButton>();
             var roleButtons = new Dictionary<string, UiButton>();
@@ -181,10 +189,12 @@ namespace YanyiSandpan.Presentation
 
                 HeroGrowthProfile growth = HeroGrowth.Resolve(inspected, inspectedTier);
                 float dmg = inspected.Damage * (growth != null ? growth.DamageMultiplier : 1f);
-                float range = inspected.Range * (growth != null ? growth.MaximumRangeMultiplier : 1f);
+                float range = BattleSession.GetMaximumRange(inspected, inspectedTier);
                 float cd = inspected.SkillCooldown > 0 ? inspected.SkillCooldown : inspected.AttackInterval;
                 UiFactory.FillWidth(barDmgFill.rectTransform, 186f * Mathf.Clamp01(dmg / 45f));
-                barDmgVal.text = dmg.ToString("0.#") + " (" + cd.ToString("0.#") + "s)";
+                barDmgVal.text = inspected.Skill == "ambush"
+                    ? dmg.ToString("0.#") + " (入区触发)"
+                    : dmg.ToString("0.#") + " (" + cd.ToString("0.#") + "s)";
                 UiFactory.FillWidth(barRangeFill.rectTransform, 186f * Mathf.Clamp01(range / 360f));
                 barRangeVal.text = Mathf.RoundToInt(range).ToString();
                 UiFactory.FillWidth(barCostFill.rectTransform, 186f * Mathf.Clamp01(inspected.Cost / 160f));

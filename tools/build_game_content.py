@@ -916,14 +916,18 @@ def verify_database(database):
                 "LevelDefinition": {"Routes": "RouteDefinition", "Slots": "SlotDefinition", "Waves": "WaveDefinition"},
                 "RouteDefinition": {"Points": "Point2"}, "SlotDefinition": {"Position": "Point2"},
                 "WaveDefinition": {"Groups": "SpawnGroup"}}
+    # 25 将基础库未启用军策与局外养成，运行时扩展库另由 build_meta_content.py 校验。
+    optional = {
+        "GameDatabase": {"TacticCards", "Meta"},
+        "LevelDefinition": {"CombatRuleVersion", "Deployment", "WavePacing", "Stratagem",
+                            "FactionCombo", "FreePrepDeployment", "TacticDraft"},
+        "SlotDefinition": {"TerrainTag"},
+    }
     def check_keys(value, schema):
-        optional = (
-            {"CombatRuleVersion", "Deployment", "WavePacing", "Stratagem", "FactionCombo", "FreePrepDeployment"}
-            if schema == "LevelDefinition"
-            else ({"TerrainTag"} if schema == "SlotDefinition" else set())
-        )
-        if set(value) - schemas[schema] or schemas[schema] - set(value) - optional:
-            errors.append(f"{schema}字段不同：{set(value) ^ schemas[schema]}")
+        unknown = set(value) - schemas[schema]
+        missing = schemas[schema] - set(value) - optional.get(schema, set())
+        if unknown or missing:
+            errors.append(f"{schema}字段不同：未知 {sorted(unknown)}，缺少 {sorted(missing)}")
         for key, next_schema in children.get(schema, {}).items():
             sequence = value[key] if isinstance(value[key], list) else [value[key]]
             for item in sequence:

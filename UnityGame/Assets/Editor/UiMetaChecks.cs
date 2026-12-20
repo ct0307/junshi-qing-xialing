@@ -12,7 +12,11 @@ public static class UiMetaChecks
 {
     public static void RunRosterBio()
     {
-        string output = Path.GetFullPath("../docs/ui/runtime-roster-career-20261217");
+        VerifyRosterBio(Path.GetFullPath("../docs/ui/runtime-roster-career-20261217"));
+    }
+
+    internal static void VerifyRosterBio(string output)
+    {
         Directory.CreateDirectory(output);
         var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
         var entries = HeroBiographyCatalog.Load().Entries.ToDictionary(e => e.HeroId);

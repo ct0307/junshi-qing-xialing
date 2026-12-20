@@ -28,6 +28,7 @@ namespace YanyiSandpan.Presentation
         private GameObject onboardingBanner;
         private Text onboardingText;
         private int onboardingStep;
+        private bool autoFormationIntro;
         private bool onboardingDismissed;
 
         private void BuildStratagemUi(RectTransform ground)
@@ -125,7 +126,7 @@ namespace YanyiSandpan.Presentation
                 PlayerPrefs.SetInt("yanyi.relief.onboarding_done", 1);
                 PlayerPrefs.Save();
             }
-            if (showNotice) SetNotice("首战三步引导已完成：部署、升阶与下令均已掌握！");
+            if (showNotice) SetNotice(autoFormationIntro ? "首战引导已完成，已掌握升阶与下令！" : "首战三步引导已完成：部署、升阶与下令均已掌握！");
         }
 
         private void RefreshOnboardingUi()
@@ -145,9 +146,20 @@ namespace YanyiSandpan.Presentation
                     ? "新手引导 1/3 · 布阵：点右下「一键布阵」或拖武将到玉石阵台（备战期全员免费）"
                     : "新手引导 1/3 · 部署：先点下方将册武将，再点道路旁绿点空位出阵";
             else if (onboardingStep == 1)
-                onboardingText.text = "新手引导 2/3 · 升阶：点击已出阵守将，在弹出气泡中点「升阶」解锁新能力";
+                onboardingText.text = (autoFormationIntro ? "新手引导 1/2 · 已自动布阵" : "新手引导 2/3 · 升阶") + "　点选守将，再点「升阶」解锁新能力";
+            else if (Session.State == BattleState.Preparation)
+                onboardingText.text = (autoFormationIntro ? "新手引导 2/2" : "新手引导 3/3") + " · 开战　点右上「开战」迎敌，攒满右下「令」印即可施放「" + Session.GetStratagemDisplayName() + "」";
             else
-                onboardingText.text = "新手引导 3/3 · 下令：击退敌军攒满右下「令」印，点击施放「" + Session.GetStratagemDisplayName() + "」";
+                onboardingText.text = (autoFormationIntro ? "新手引导 2/2" : "新手引导 3/3") + " · 下令　击退敌军攒满右下「令」印，点击施放「" + Session.GetStratagemDisplayName() + "」";
+        }
+
+        public bool CancelStratagemAiming()
+        {
+            if (Session == null || !Session.StratagemAiming) return false;
+            Session.CancelStratagemAim();
+            GameAudio.Button();
+            RefreshStratagemUi();
+            return true;
         }
 
         private void OnClickStratagemButton()

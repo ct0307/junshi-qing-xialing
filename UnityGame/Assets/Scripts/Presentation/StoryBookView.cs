@@ -23,10 +23,15 @@ namespace YanyiSandpan.Presentation
         public readonly bool ReplyUnlocked;
         public readonly string LockedCondition;
         public readonly bool DefaultShowAfter;
+        public readonly string PrimaryTarget;
+        public readonly string PrimaryLabel;
+        public readonly bool PrimaryShowAfter;
+        public readonly bool OfferExtra;
 
         public StoryBookPage(string id, string navLabel, string stateLabel, string title, string speaker,
             string objectName, string beforeBody, string afterBody, string perfectBody, string quote,
-            bool hasToggle, bool replyUnlocked, string lockedCondition, bool defaultShowAfter)
+            bool hasToggle, bool replyUnlocked, string lockedCondition, bool defaultShowAfter,
+            string primaryTarget = "", string primaryLabel = "", bool primaryShowAfter = false, bool offerExtra = false)
         {
             Id = id ?? "";
             NavLabel = navLabel ?? "";
@@ -42,6 +47,10 @@ namespace YanyiSandpan.Presentation
             ReplyUnlocked = replyUnlocked;
             LockedCondition = lockedCondition ?? "";
             DefaultShowAfter = defaultShowAfter;
+            PrimaryTarget = primaryTarget ?? "";
+            PrimaryLabel = primaryLabel ?? "";
+            PrimaryShowAfter = primaryShowAfter;
+            OfferExtra = offerExtra;
         }
     }
 
@@ -74,10 +83,16 @@ namespace YanyiSandpan.Presentation
             new Dictionary<string, Text>(StringComparer.Ordinal);
         private readonly Action closeCallback;
         private readonly Action<string, bool> pageChangedCallback;
+        private const string ForbiddenLineStarts = "，。！？；：、”’》）】」』";
+        private static Sprite cachedFadeSprite;
         private readonly ScrollRect scroll;
         private readonly RectTransform content;
+        private readonly Image scrollFade;
+        private readonly Image scrollTrack;
+        private readonly Image scrollThumb;
         private readonly Text titleText;
         private readonly Text objectText;
+        private readonly Text objectStatus;
         private readonly Text speakerText;
         private readonly Text bodyText;
         private readonly Text quoteText;
@@ -86,6 +101,8 @@ namespace YanyiSandpan.Presentation
         private readonly Image divider;
         private readonly UiButton closeButton;
         private readonly UiButton toggleButton;
+        private readonly UiButton primaryLink;
+        private readonly UiButton secondaryLink;
 
         private StoryBookPage current;
         private bool showingAfter;
@@ -185,6 +202,18 @@ namespace YanyiSandpan.Presentation
             scroll.viewport = viewport;
             content = ui.Rect(viewport, "StoryContent", 0, 0, BodyW, BodyH);
             scroll.content = content;
+            scrollFade = ui.Rect(paper.transform, "StoryBottomFade", BodyX, BodyY + BodyH - 28f, BodyW, 28f).gameObject.AddComponent<Image>();
+            scrollFade.sprite = GetBottomFadeSprite();
+            scrollFade.raycastTarget = false;
+            scrollFade.gameObject.SetActive(false);
+            scrollTrack = AppTheme.Box(ui, paper.transform, "StoryScrollTrack", BodyX + BodyW - 6f, BodyY, 4f, BodyH,
+                new Color(BattlePalette.Copper.r, BattlePalette.Copper.g, BattlePalette.Copper.b, .18f), false);
+            scrollTrack.raycastTarget = false;
+            scrollTrack.gameObject.SetActive(false);
+            scrollThumb = AppTheme.Box(ui, scrollTrack.transform, "StoryScrollThumb", 0f, 0f, 4f, 60f,
+                new Color(BattlePalette.Copper.r, BattlePalette.Copper.g, BattlePalette.Copper.b, .62f), false);
+            scrollThumb.raycastTarget = false;
+            scroll.onValueChanged.AddListener(_ => UpdateScrollCue());
 
             titleText = AppTheme.Title(ui, content, "", 8, 16, 780, 84, TitleFontSize,
                 BattlePalette.Ink, TextAnchor.MiddleLeft);
@@ -193,9 +222,12 @@ namespace YanyiSandpan.Presentation
 
             objectSeal = AppTheme.Box(ui, content, "StoryObjectSeal", 840, 22, 170, 58, UiFactory.Hex("943F2B"));
             UiSkin.DrawRectBorder(ui, objectSeal.rectTransform, "物件印边", 0, 0, 170, 58, 1.5f, InkWash.Gold);
-            objectText = AppTheme.Label(ui, objectSeal.transform, "", 4, 0, 162, 56, 26,
+            objectText = AppTheme.Label(ui, objectSeal.transform, "", 4, 0, 162, 31, 23,
                 InkWash.Silk, TextAnchor.MiddleCenter);
             objectText.gameObject.name = "StoryObjectMark";
+            objectStatus = AppTheme.Label(ui, objectSeal.transform, "", 4, 29, 162, 25, 17,
+                InkWash.Gold, TextAnchor.MiddleCenter);
+            objectStatus.gameObject.name = "StoryObjectStatus";
 
             speakerText = AppTheme.Label(ui, content, "", 8, 100, 760, 42, 27,
                 BattlePalette.Copper, TextAnchor.MiddleLeft);
@@ -227,18 +259,26 @@ namespace YanyiSandpan.Presentation
                 BattlePalette.Jade, 28);
             toggleButton.Rect.name = ToggleName;
             toggleButton.Label.color = InkWash.Silk;
+            primaryLink = AppTheme.Button(ui, paper.transform, "", 384, 792, 330, 76,
+                () => SelectPage(current.PrimaryTarget, current.PrimaryShowAfter), BattlePalette.Jade, 28);
+            primaryLink.Rect.name = "StoryPrimaryLink";
+            primaryLink.Label.color = InkWash.Silk;
+            secondaryLink = AppTheme.Button(ui, paper.transform, "读番外", 738, 792, 240, 76,
+                () => SelectPage("extra", false), InkWash.Ink, 26);
+            secondaryLink.Rect.name = "StorySecondaryLink";
+            secondaryLink.Label.color = InkWash.Silk;
 
             Render();
         }
 
-        private void SelectPage(string pageId)
+        private void SelectPage(string pageId, bool? showAfter = null)
         {
             StoryBookPage page;
             if (string.IsNullOrEmpty(pageId) || !pageIndex.TryGetValue(pageId, out page)) return;
             if (current != null && current.Id == page.Id) return;
             current = page;
             currentPageId = current.Id;
-            showingAfter = current.HasToggle && current.DefaultShowAfter;
+            showingAfter = current.HasToggle && (showAfter ?? current.DefaultShowAfter);
             Render();
             NotifyPageChanged();
         }
@@ -282,12 +322,16 @@ namespace YanyiSandpan.Presentation
 
             titleText.text = page.Title ?? "";
             objectText.text = page.ObjectName ?? "";
+            objectStatus.text = ObjectStatus(page);
             objectSeal.gameObject.SetActive(!string.IsNullOrEmpty(page.ObjectName));
             speakerText.text = page.Speaker ?? "";
             speakerText.gameObject.SetActive(!string.IsNullOrEmpty(page.Speaker));
             divider.gameObject.SetActive(true);
 
             toggleButton.Rect.gameObject.SetActive(page.HasToggle);
+            primaryLink.Rect.gameObject.SetActive(!page.HasToggle && page.ReplyUnlocked && pageIndex.ContainsKey(page.PrimaryTarget));
+            primaryLink.Label.text = page.PrimaryLabel;
+            secondaryLink.Rect.gameObject.SetActive(page.OfferExtra && pageIndex.ContainsKey("extra"));
             if (page.HasToggle)
             {
                 toggleButton.Label.text = showingAfter ? "看旧事" : "看回信";
@@ -316,19 +360,22 @@ namespace YanyiSandpan.Presentation
                 if (showingAfter && page.HasToggle && page.ReplyUnlocked && !string.IsNullOrEmpty(page.PerfectBody))
                     body = string.IsNullOrEmpty(body) ? page.PerfectBody : body + "\n\n" + page.PerfectBody;
                 bodyText.gameObject.SetActive(true);
-                bodyText.text = body ?? "";
-                float bodyHeight = Mathf.Max(84f, MeasureHeight(bodyText, TextWidth));
+                string bodyValue = body ?? "";
+                float bodyWidth = ResolveKinsokuWidth(bodyText, bodyValue, TextWidth);
+                bodyText.text = bodyValue;
+                float bodyHeight = Mathf.Max(84f, MeasureHeight(bodyText, bodyWidth));
                 UiFactory.Move(bodyText.rectTransform, 8f, ContentTop);
-                bodyText.rectTransform.sizeDelta = new Vector2(TextWidth, bodyHeight);
+                bodyText.rectTransform.sizeDelta = new Vector2(bodyWidth, bodyHeight);
                 float y = ContentTop + bodyHeight + 18f;
                 bool hasQuote = !showingAfter && !string.IsNullOrEmpty(page.Quote);
                 quoteText.gameObject.SetActive(hasQuote);
                 if (hasQuote)
                 {
+                    float quoteWidth = ResolveKinsokuWidth(quoteText, page.Quote, 930f);
                     quoteText.text = page.Quote;
-                    float quoteHeight = Mathf.Max(48f, MeasureHeight(quoteText, 930f));
+                    float quoteHeight = Mathf.Max(48f, MeasureHeight(quoteText, quoteWidth));
                     UiFactory.Move(quoteText.rectTransform, 30f, y);
-                    quoteText.rectTransform.sizeDelta = new Vector2(930f, quoteHeight);
+                    quoteText.rectTransform.sizeDelta = new Vector2(quoteWidth, quoteHeight);
                     y += quoteHeight + 12f;
                 }
                 else
@@ -342,6 +389,100 @@ namespace YanyiSandpan.Presentation
             scroll.StopMovement();
             content.anchoredPosition = Vector2.zero;
             scroll.verticalNormalizedPosition = 1f;
+            UpdateScrollCue();
+        }
+
+        private void UpdateScrollCue()
+        {
+            if (scrollFade == null || scrollTrack == null || scrollThumb == null) return;
+            float contentHeight = content.sizeDelta.y;
+            bool scrollable = contentHeight > BodyH + 1f;
+            scrollTrack.gameObject.SetActive(scrollable);
+            if (!scrollable)
+            {
+                scrollFade.gameObject.SetActive(false);
+                return;
+            }
+            float norm = Mathf.Clamp01(scroll.verticalNormalizedPosition);
+            scrollFade.gameObject.SetActive(norm > 0.02f);
+            float thumbH = Mathf.Max(40f, BodyH * (BodyH / contentHeight));
+            float travel = Mathf.Max(0f, BodyH - thumbH);
+            UiFactory.Move(scrollThumb.rectTransform, 0f, travel * (1f - norm));
+            scrollThumb.rectTransform.sizeDelta = new Vector2(4f, thumbH);
+        }
+
+        private static Sprite GetBottomFadeSprite()
+        {
+            if (cachedFadeSprite != null) return cachedFadeSprite;
+            const int h = 28;
+            Texture2D tex = new Texture2D(1, h, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Color paper = BattlePalette.Silk;
+            for (int y = 0; y < h; y++)
+            {
+                // Texture y=0 is bottom (opaque paper), y=h-1 is top (transparent).
+                float alpha = Mathf.Pow(1f - (float)y / (h - 1), 1.35f) * 0.96f;
+                tex.SetPixel(0, y, new Color(paper.r, paper.g, paper.b, alpha));
+            }
+            tex.Apply();
+            cachedFadeSprite = Sprite.Create(tex, new Rect(0, 0, 1, h), new Vector2(0.5f, 0.5f), 100f);
+            return cachedFadeSprite;
+        }
+
+        private static int CountLeadingForbiddenPunctuation(Text text, string value, float width)
+        {
+            TextGenerationSettings settings = text.GetGenerationSettings(new Vector2(width, 0f));
+            settings.horizontalOverflow = HorizontalWrapMode.Wrap;
+            settings.verticalOverflow = VerticalWrapMode.Overflow;
+            TextGenerator gen = text.cachedTextGeneratorForLayout;
+            gen.Populate(value, settings);
+            IList<UILineInfo> lines = gen.lines;
+            int count = 0;
+            for (int i = 1; i < lines.Count; i++)
+            {
+                int idx = lines[i].startCharIdx;
+                if (idx >= 0 && idx < value.Length && ForbiddenLineStarts.IndexOf(value[idx]) >= 0)
+                    count++;
+            }
+            return count;
+        }
+
+        // 在不改动正文字符串（确保既有逐字断言完全兼容）的前提下，微调栏宽避开中文标点落行首。
+        private static float ResolveKinsokuWidth(Text text, string value, float baseWidth)
+        {
+            if (string.IsNullOrEmpty(value)) return baseWidth;
+            int bestBad = CountLeadingForbiddenPunctuation(text, value, baseWidth);
+            if (bestBad == 0) return baseWidth;
+            float bestWidth = baseWidth;
+            float[] deltas = { 14f, -14f, 24f, -28f, -42f, -56f, -70f, -84f, -98f };
+            for (int i = 0; i < deltas.Length; i++)
+            {
+                float candidate = baseWidth + deltas[i];
+                if (candidate < 720f || candidate > 1018f) continue;
+                int bad = CountLeadingForbiddenPunctuation(text, value, candidate);
+                if (bad < bestBad)
+                {
+                    bestBad = bad;
+                    bestWidth = candidate;
+                    if (bestBad == 0) break;
+                }
+            }
+            return bestWidth;
+        }
+
+        private string ObjectStatus(StoryBookPage page)
+        {
+            if (string.IsNullOrEmpty(page.ObjectName)) return "";
+            if (!page.ReplyUnlocked) return "旧事 · 待守成";
+            string seal = "回信 · 已修复";
+            if (page.Id == "finale")
+            {
+                StoryBookPage ending;
+                seal = pageIndex.TryGetValue("ending", out ending) && ending.StateLabel == "终章"
+                    ? "回信 · 已改图" : "回信 · 已封存";
+            }
+            if (!string.IsNullOrEmpty(page.PerfectBody)) seal += " · 加笔";
+            return seal;
         }
 
         private static float MeasureHeight(Text text, float width)

@@ -169,8 +169,23 @@ namespace YanyiSandpan.Presentation
             return true;
         }
 
+        public void CancelGridDrag()
+        {
+            gridDragging = false;
+            gridPointer = false;
+            hoveredSlot = -1;
+            if (ghostRoot != null) ghostRoot.gameObject.SetActive(false);
+        }
+
         public void EndGridDrag(Point2 point, bool inside)
         {
+            if (ended || detailOverlay != null || tacticOverviewOverlay != null || tacticModal != null
+                || (game != null && game.IsPauseModalOpen)
+                || (Session.State != BattleState.Preparation && Session.State != BattleState.Running))
+            {
+                CancelGridDrag();
+                return;
+            }
             bool commit = gridDragging; gridDragging = false;
             if (commit && inside) {
                 // 拖放优先智能吸附到指尖附近的合法空位；备战移动拖至已有守将阵台时自动互换位置。
@@ -221,7 +236,7 @@ namespace YanyiSandpan.Presentation
             bool legal = target != null && (isSwapTarget || (!occupiedByOther && DeploymentRules.IsAvailable(level, target.Position, Session.Heroes, selected == null ? -1 : selected.SlotId)));
             bool visible = hero != null && (selected != null || target != null) &&
                 (Session.State != BattleState.Running || selectedHero != null || Session.Time <= rangeUntil);
-            bool activeEdit = editing && Session.State != BattleState.Paused && !ended && detailOverlay == null;
+            bool activeEdit = editing && Session.State != BattleState.Paused && Session.State != BattleState.TacticDraft && !ended && detailOverlay == null && tacticOverviewOverlay == null;
             bool showPedestals = activeEdit || (CuratedSlots && Session.State == BattleState.Preparation);
             if (pedestalGraphic != null)
                 pedestalGraphic.Display(showPedestals, selected == null ? -1 : selected.SlotId, target != null ? target.Id : -1, activeEdit);
@@ -255,17 +270,21 @@ namespace YanyiSandpan.Presentation
                 string terrainLabel = target.TerrainTag == "vantage" ? "湾心黄金位 · 多段覆盖/易凑合击"
                     : target.TerrainTag == "lone" ? "孤峰瞭望台 · 天然群雄孤阵位"
                     : "关隘侧翼位 · 截杀或守门";
-                if (!detailInfo.text.Contains(terrainLabel))
-                    detailInfo.text = terrainLabel + "\n" + detailInfo.text.Split('\n')[0];
+                string core = string.IsNullOrEmpty(baseDetailInfo) ? detailInfo.text : baseDetailInfo;
+                detailInfo.text = terrainLabel + "\n" + core.Split('\n')[0];
+            }
+            else if (!string.IsNullOrEmpty(baseDetailInfo))
+            {
+                detailInfo.text = baseDetailInfo;
             }
             if (!visible) { placementGuide.Clear(); skillPreview.Clear(); return; }
             int tier = selected == null ? 1 : selected.Level;
-            float radius = BattleSession.GetMaximumRange(hero, tier);
+            float radius = selected != null ? Session.GetHeroEffectiveRange(selected) : Session.GetHeroEffectiveRange(hero, tier);
             ShowRange(position, radius);
             placementGuide.Show(level, position, radius);
             skillPreview.Show(hero, tier, position, FindSkillReference(position), level);
             if (selected != null && tier < BattleSession.MaxHeroLevel) {
-                float nextRadius = BattleSession.GetMaximumRange(hero, tier + 1);
+                float nextRadius = Session.GetHeroEffectiveRange(hero, tier + 1);
                 nextRange.gameObject.SetActive(Mathf.Abs(nextRadius - radius) > .1f);
                 UiFactory.Move(nextRange.rectTransform, position.X - nextRadius, position.Y - nextRadius);
                 nextRange.rectTransform.sizeDelta = new Vector2(nextRadius * 2, nextRadius * 2);

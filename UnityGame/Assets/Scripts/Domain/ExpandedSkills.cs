@@ -285,9 +285,15 @@ namespace YanyiSandpan.Domain
             return scale * modifiers.GetRangeMultiplier(hero);
         }
 
-        private float GetHeroEffectiveRange(HeroUnit hero)
+        public float GetHeroEffectiveRange(HeroUnit hero)
         {
             return GetMaximumRange(hero.Definition, hero.Level) * GetExpandedRangeMultiplier(hero);
+        }
+
+        public float GetHeroEffectiveRange(HeroDefinition hero, int level)
+        {
+            if (hero == null) return 0f;
+            return GetMaximumRange(hero, level) * modifiers.GetRangeMultiplier(new HeroUnit { Definition = hero, Level = level });
         }
 
         private List<HeroUnit> GetBastionLinks(HeroUnit luKang)

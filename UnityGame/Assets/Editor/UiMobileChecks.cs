@@ -119,7 +119,7 @@ public static class UiMobileChecks
         return root.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.name == name);
     }
 
-    internal static void Capture(UiRefinementChecks.Scene scene, int width, int height, string file)
+    internal static void Capture(UiRefinementChecks.Scene scene, int width, int height, string file, Action inspect = null)
     {
         RenderTexture target = RenderTexture.GetTemporary(width, height, 24);
         RenderTexture previous = RenderTexture.active;
@@ -149,6 +149,7 @@ public static class UiMobileChecks
             scene.Camera.orthographicSize = (SafeAreaLayout.ScreenBottom - SafeAreaLayout.ScreenTop) / 2;
             Canvas.ForceUpdateCanvases();
             scene.Camera.Render();
+            if (inspect != null) inspect();
             RenderTexture.active = target;
             pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);

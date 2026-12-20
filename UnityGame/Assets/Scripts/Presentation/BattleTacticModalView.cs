@@ -332,7 +332,8 @@ namespace YanyiSandpan.Presentation
             }
         }
 
-        public static RectTransform CreateOverviewOverlay(UiFactory ui, RectTransform parent, BattleSession session, Action onClose)
+        public static RectTransform CreateOverviewOverlay(UiFactory ui, RectTransform parent, BattleSession session, Action onClose,
+            Func<string, string> findEpigraph = null)
         {
             RectTransform overlay = ui.Rect(parent, "已选军策浮窗", 0, 0, 1920, 1080);
             Image shade = AppTheme.Box(ui, overlay, "军策总览遮罩", 0, 0, 1920, 1080, new Color(.02f, .06f, .05f, .58f), false);
@@ -393,6 +394,17 @@ namespace YanyiSandpan.Presentation
                     AppTheme.Label(ui, row.rectTransform, "[" + GetRarityLabel(entry.Rarity) + "] " + entry.Name + stackText, 26, 8, 340, 34, 23, accent);
                     AppTheme.Label(ui, row.rectTransform, GetArchetypeLabel(entry.Archetype), 380, 8, 180, 34, 19, BattlePalette.Muted);
                     AppTheme.Label(ui, row.rectTransform, entry.Summary, 26, 44, 910, 36, 20, BattlePalette.Ink);
+                    string epigraph = findEpigraph == null ? "" : findEpigraph(entry.CardId);
+                    if (!string.IsNullOrWhiteSpace(epigraph))
+                    {
+                        const float width = 352f;
+                        Text note = AppTheme.Label(ui, row.rectTransform, "题记 · " + epigraph, 580, 8,
+                            width, 34, 18, BattlePalette.Copper, TextAnchor.MiddleRight);
+                        note.gameObject.name = "StoryTacticNote_" + entry.CardId;
+                        // 长题记放不下就退回原总览，不移动或截断原数值。
+                        if (note.preferredWidth > width || note.preferredHeight > 34f)
+                            note.gameObject.SetActive(false);
+                    }
                     y += 96f;
                 }
             }

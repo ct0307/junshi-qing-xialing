@@ -1,0 +1,40 @@
+{
+  "Task": "G18e2",
+  "Enabled": false,
+  "Readiness": "题记已复核，未发布，待 Unity 总览验收",
+  "ExpectedCumulative": 21,
+  "Epigraphs": [
+    {
+      "CardId": "tactic_chain_formation",
+      "Line": "这一阵歇，下一阵起。"
+    },
+    {
+      "CardId": "tactic_all_hearts",
+      "Line": "四方旗动，一声令下。"
+    },
+    {
+      "CardId": "tactic_aoe_mastery",
+      "Line": "阵前开一路，长街见天光。"
+    },
+    {
+      "CardId": "tactic_gale_tempo",
+      "Line": "雨点落得比更鼓快。"
+    },
+    {
+      "CardId": "tactic_far_sight",
+      "Line": "眼随雁影过重山。"
+    },
+    {
+      "CardId": "tactic_execute_weak",
+      "Line": "莫叫败骑惊了后车。"
+    },
+    {
+      "CardId": "tactic_death_shatter",
+      "Line": "重甲落地，四下皆惊。"
+    },
+    {
+      "CardId": "tactic_flame_chain",
+      "Line": "一星未灭，又过一营。"
+    }
+  ]
+}

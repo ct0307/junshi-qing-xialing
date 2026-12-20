@@ -112,5 +112,15 @@ namespace YanyiSandpan.Domain
         public int AttackSequenceId, FactionTier;
         public float FactionMultiplier = 1;
         public float SkillRange;
+        // 无尽专用可选证据：根施法、段序号、稳定阶段与实扣；旧事件保持默认值。
+        public int RootSequence, Segment;
+        public string Phase;
+        public float ActualDamage;
+        // F1：稳定动作键、预计到达模拟时刻、伤害来源与火区归属；旧事件保持默认值。
+        public string ActionKey, DamageTag;
+        public int ActionRoot, ZoneId;
+        public float ImpactAt;
+        // F1 补修：真实受击方向（领域坐标，只读元数据，展示层只转换一次 Y 轴）。旧事件保持 0,0。
+        public float ImpactDirX, ImpactDirY;
     }
 }

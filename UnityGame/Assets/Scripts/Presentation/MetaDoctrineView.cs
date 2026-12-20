@@ -273,7 +273,8 @@ namespace YanyiSandpan.Presentation
                     // 当前 vs 下级对比双框
                     Image curBox = AppTheme.Box(ui, detailContent, "当前效果卡", 22, 470, 240, 106, PaperCard);
                     UiSkin.DrawRectBorder(ui, curBox.rectTransform, "当前边", 0, 0, 240, 106, 1.2f, BattlePalette.Copper);
-                    AppTheme.Label(ui, curBox.transform, "当前生效", 14, 10, 212, 28, 18, PaperMuted, TextAnchor.MiddleCenter);
+                    bool doctrineOn = meta == null || meta.DoctrineEnabled;
+                    AppTheme.Label(ui, curBox.transform, doctrineOn ? "当前生效" : "当前净阵（未启用）", 14, 10, 212, 28, 18, PaperMuted, TextAnchor.MiddleCenter);
                     AppTheme.Title(ui, curBox.transform, FormatEffectValue(selectedDef, curLv), 14, 42, 212, 52, 34, BattlePalette.Jade, TextAnchor.MiddleCenter);
 
                     AppTheme.Title(ui, detailContent, "›", 262, 496, 22, 50, 32, BattlePalette.CopperRim, TextAnchor.MiddleCenter);
@@ -294,7 +295,9 @@ namespace YanyiSandpan.Presentation
                         string err;
                         if (meta.TryUpgradeDoctrine(capId, out err))
                         {
-                            feedbackText.text = "已研习「" + capName + "」并永久生效！";
+                            feedbackText.text = meta.DoctrineEnabled
+                                ? "已研习「" + capName + "」并永久生效！"
+                                : "已研习「" + capName + "」（当前净阵挑战中，切回「军略生效」后启用）";
                             if (refreshAll != null) refreshAll();
                         }
                         else if (!string.IsNullOrEmpty(err))

@@ -30,6 +30,7 @@ namespace YanyiSandpan.Presentation
         private string storyLastNewLevelId;
         private RectTransform storyOverlay;
         private StoryBookView storyBook;
+        private StoryCollectionCatalog storyCollections;
 
         public StoryCatalog StoryContent { get { return storyCatalog; } }
         public bool StoryEnabled { get { return IsStoryModeActive; } }
@@ -110,6 +111,36 @@ namespace YanyiSandpan.Presentation
         }
 
         // 打开前排除音量层与无关弹窗；只允许 Main、Intel 或普通战役 Result。
+        public bool HasStoryCollection
+        {
+            get
+            {
+                if (!IsStoryModeActive || storyCatalog.PreviewOnly || PageKind != "MetaRoster") return false;
+                if (storyCollections == null) storyCollections = StoryCollectionCatalog.Load(database);
+                return storyCollections.Entries.Count > 0;
+            }
+        }
+
+        public bool TryOpenStoryCollection(string heroId)
+        {
+            if (!HasStoryCollection || storyOverlay != null || audioSettings != null || modal != null || !AcceptsApplicationInput)
+                return false;
+            var rows = new List<StoryCollectionRow>();
+            StorySnapshot snapshot;
+            TryCaptureStory("huangjin", out snapshot);
+            foreach (StoryAnecdote entry in storyCollections.Entries)
+            {
+                HeroDefinition hero = database.FindHero(entry.HeroId);
+                if (hero == null) continue;
+                HeroCareerStat stat = Meta == null ? null : Meta.GetHeroStat(entry.HeroId);
+                rows.Add(new StoryCollectionRow(entry.HeroId, hero.Name, entry.Title, entry.Source, entry.Body,
+                    stat != null && stat.DeployCount > 0, storyCollections.ReadNight(entry.HeroId, snapshot)));
+            }
+            if (rows.Count == 0) return false;
+            storyOverlay = StoryCollectionView.Create(ui, root, rows.AsReadOnly(), heroId, CloseStory);
+            return true;
+        }
+
         private bool IsStorySourceAllowed()
         {
             if (audioSettings != null) return false;
@@ -125,14 +156,15 @@ namespace YanyiSandpan.Presentation
             return TryOpenStoryCore(pageId, showAfter, null);
         }
 
-        private bool TryOpenStoryCore(string pageId, bool showAfter, string temporaryLevelId, StorySnapshot snapshot = null)
+        private bool TryOpenStoryCore(string pageId, bool showAfter, string temporaryLevelId, StorySnapshot snapshot = null,
+            string resultLevelId = null)
         {
             if (!IsStoryModeActive) return false;
             if (storyOverlay != null) return false;
             if (!IsStorySourceAllowed()) return false;
             if (snapshot == null && (!TryCaptureStory(StoryProgress.LevelIds[0], out snapshot) || snapshot == null))
                 snapshot = StoryProgress.Build(null, null);
-            List<StoryBookPage> pages = BuildStoryBookPages(storyCatalog, snapshot, temporaryLevelId);
+            List<StoryBookPage> pages = BuildStoryBookPages(storyCatalog, snapshot, temporaryLevelId, resultLevelId);
             bool found = false;
             for (int i = 0; i < pages.Count; i++)
                 if (string.Equals(pages[i].Id, pageId, StringComparison.Ordinal)) { found = true; break; }
@@ -164,9 +196,11 @@ namespace YanyiSandpan.Presentation
                     return TryOpenStoryCore(destination.LevelId, true, null, snapshot);
                 case StoryPage.Interim:
                 case StoryPage.Ending:
-                    return TryOpenStoryCore("ending", false, null, snapshot);
+                    return TryOpenStoryCore("ending", false, null, snapshot,
+                        modalKind == "Result" ? destination.LevelId : null);
                 case StoryPage.Extra:
-                    return TryOpenStoryCore("extra", false, null, snapshot);
+                    return TryOpenStoryCore("extra", false, null, snapshot,
+                        modalKind == "Result" ? destination.LevelId : null);
                 default:
                     return false;
             }
@@ -198,7 +232,7 @@ namespace YanyiSandpan.Presentation
             StorySnapshot snapshot;
             if (!TryCaptureStory(StoryProgress.LevelIds[0], out snapshot) || snapshot == null) return false;
             StoryDestination destination = StoryProgress.ResolveHub(snapshot, storyLastNewLevelId, storyCatalog.PreviewOnly);
-            return TryOpenStory(destination);
+            return TryOpenStory(destination, snapshot);
         }
 
         // 一次启动只在看板首次 refresh 完成后主动提示一次；阅读与提示都不写已读或存档。
@@ -251,7 +285,7 @@ namespace YanyiSandpan.Presentation
             if (StoryProgress.IsCampaignLevel(pageId)) MarkStoryLevelSeen(pageId);
         }
 
-        private List<StoryBookPage> BuildStoryBookPages(StoryCatalog catalog, StorySnapshot snapshot, string temporaryLevelId)
+        private List<StoryBookPage> BuildStoryBookPages(StoryCatalog catalog, StorySnapshot snapshot, string temporaryLevelId, string resultLevelId)
         {
             var pages = new List<StoryBookPage>(8);
             pages.Add(new StoryBookPage("prologue", "序章", "", catalog.Prologue.Title, "", "",
@@ -263,8 +297,8 @@ namespace YanyiSandpan.Presentation
             }
             if (!catalog.PreviewOnly)
             {
-                pages.Add(BuildEndingStoryPage(catalog, snapshot));
-                pages.Add(BuildExtraStoryPage(catalog, snapshot));
+                pages.Add(BuildEndingStoryPage(catalog, snapshot, resultLevelId));
+                pages.Add(BuildExtraStoryPage(catalog, snapshot, resultLevelId));
             }
             return pages;
         }
@@ -306,27 +340,52 @@ namespace YanyiSandpan.Presentation
                 before, after, perfectBody, quote, true, cleared, condition, cleared);
         }
 
-        private StoryBookPage BuildEndingStoryPage(StoryCatalog catalog, StorySnapshot snapshot)
+        private StoryBookPage BuildEndingStoryPage(StoryCatalog catalog, StorySnapshot snapshot, string resultLevelId)
         {
             if (snapshot.HasEnding)
+            {
+                bool fromResult = !string.IsNullOrEmpty(resultLevelId) && snapshot.HasClear(resultLevelId);
                 return new StoryBookPage("ending", "终章", "终章", catalog.Ending.Title, "", "",
-                    catalog.Ending.Body, "", "", "", false, true, "", false);
+                    catalog.Ending.Body, "", "", "", false, true, "", false,
+                    fromResult ? resultLevelId : "finale", fromResult ? "本关回信" : "看军图", true, snapshot.HasExtra);
+            }
+            string missing = DescribeMissing(catalog, snapshot.MissingTokenIds, true);
             if (snapshot.HasInterim)
                 return new StoryBookPage("ending", "终章", "暂篇", catalog.Interim.Title, "", "",
-                    catalog.Interim.Body, "", "", "", false, true, "", false);
-            string condition = "守下「" + LevelDisplayName("finale") + "」并集齐四件信物后，可读终章。";
+                    catalog.Interim.Body + missing, "", "", "", false, true, "", false,
+                    snapshot.MissingTokenIds[0], "看首件缺物的旧事");
+            string condition = "守下「" + LevelDisplayName("finale") + "」并集齐四件信物后，可读终章。"
+                + "\n待守关卡：" + LevelDisplayName("finale") + "。" + missing;
             return new StoryBookPage("ending", "终章", "未解锁", "终章", "", "",
                 "", "", "", "", false, false, condition, false);
         }
 
-        private StoryBookPage BuildExtraStoryPage(StoryCatalog catalog, StorySnapshot snapshot)
+        private StoryBookPage BuildExtraStoryPage(StoryCatalog catalog, StorySnapshot snapshot, string resultLevelId)
         {
             if (snapshot.HasExtra)
+            {
+                bool fromResult = !string.IsNullOrEmpty(resultLevelId) && snapshot.HasClear(resultLevelId);
                 return new StoryBookPage("extra", "第五只碗", "已开", catalog.Extra.Title, "", "",
-                    catalog.Extra.Body, "", "", "", false, true, "", false);
-            const string condition = "五关全胜且全部完美后，可读《第五只碗》。";
+                    catalog.Extra.Body, "", "", "", false, true, "", false,
+                    fromResult ? resultLevelId : "finale", fromResult ? "本关回信" : "看军图", true);
+            }
+            string condition = "五关全胜且全部完美后，可读《第五只碗》。"
+                + DescribeMissing(catalog, snapshot.MissingPerfectIds, false);
             return new StoryBookPage("extra", "第五只碗", "未解锁", "第五只碗", "", "",
                 "", "", "", "", false, false, condition, false);
+        }
+
+        private string DescribeMissing(StoryCatalog catalog, IList<string> missingIds, bool tokens)
+        {
+            if (missingIds.Count == 0) return "";
+            var names = new List<string>();
+            foreach (string id in missingIds)
+            {
+                StoryChapterData chapter = tokens ? catalog.FindChapter(id) : null;
+                names.Add(chapter == null || string.IsNullOrEmpty(chapter.ObjectName)
+                    ? LevelDisplayName(id) : chapter.ObjectName);
+            }
+            return "\n" + (tokens ? "未齐信物：" : "待达完美：") + string.Join("、", names.ToArray()) + "。";
         }
 
         private string LevelDisplayName(string levelId)

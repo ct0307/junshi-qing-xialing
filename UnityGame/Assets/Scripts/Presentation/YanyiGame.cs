@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -18,6 +18,9 @@ namespace YanyiSandpan.Presentation
         private Image bleedHubTent;
         private GameFlow flow;
         private TrioStage trio;
+        private EndlessStage endless;
+        private GameDatabase activeDatabase;
+        private bool endlessAppPaused, endlessAppUnfocused;
         private Rect lastSafeArea;
         private int lastWidth;
         private int lastHeight;
@@ -25,6 +28,8 @@ namespace YanyiSandpan.Presentation
 #if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR && !YANYI_TRIO
         // 只有显式请求包内检查的无界面进程使用内存档，正常启动仍走原迁移和存储路径。
         private bool checkStoryPreview;
+        private bool checkEndlessRc1;
+        private EndlessStorage checkEndlessStorage;
 #endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -42,7 +47,20 @@ namespace YanyiSandpan.Presentation
         {
 #if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR && !YANYI_TRIO
             checkStoryPreview = Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-checkStoryPreview") >= 0;
-            if (!checkStoryPreview) LegacyPreferences.Migrate();
+            checkEndlessRc1 = Application.isBatchMode && (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkEndlessRC1") >= 0 ||
+                Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC1") >= 0);
+            if (checkEndlessRc1)
+            {
+                var scratch = new Dictionary<string, string>();
+                checkEndlessStorage = new EndlessStorage((key, fallback) =>
+                {
+                    string value;
+                    return scratch.TryGetValue(key, out value) ? value : fallback;
+                }, (key, value) => scratch[key] = value, () => { });
+                BattleView.SuppressStratagemHintPersistence = true;
+                BattleView.SuppressOnboardingPersistence = true;
+            }
+            if (!checkStoryPreview && !checkEndlessRc1) LegacyPreferences.Migrate();
 #elif !YANYI_TRIO
             LegacyPreferences.Migrate();
 #endif
@@ -52,7 +70,7 @@ namespace YanyiSandpan.Presentation
 #if YANYI_TRIO
             GameAudio.Initialize(gameObject, new AudioPreferences(PlayerPrefs.GetInt, (key, value) => { }, () => { }));
 #elif YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            if (checkStoryPreview)
+            if (checkStoryPreview || checkEndlessRc1)
                 GameAudio.Initialize(gameObject, new AudioPreferences((key, fallback) => fallback, (key, value) => { }, () => { }));
             else GameAudio.Initialize(gameObject);
 #else
@@ -100,6 +118,7 @@ namespace YanyiSandpan.Presentation
                 if (json == null) throw new InvalidOperationException("未找到新版配置，请先运行内容生成。");
                 GameDatabase database = JsonUtility.FromJson<GameDatabase>(json.text);
                 if (database == null) throw new InvalidOperationException("关卡配置读取失败。");
+                activeDatabase = database;
                 List<string> issues = CatalogValidator.Validate(database);
                 if (issues.Count > 0) throw new InvalidOperationException(string.Join("\n", issues.ToArray()));
 #if YANYI_TRIO
@@ -111,7 +130,7 @@ namespace YanyiSandpan.Presentation
                     (key, value) => PlayerPrefs.SetInt(key, value), PlayerPrefs.Save);
                 IMetaStorage storage = new PlayerPrefsMetaStorage();
 #if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR
-                if (checkStoryPreview)
+                if (checkStoryPreview || checkEndlessRc1)
                 {
                     progress = new GameProgress((key, fallback) => fallback, (key, value) => { }, () => { });
                     storage = new InMemoryMetaStorage();
@@ -119,6 +138,8 @@ namespace YanyiSandpan.Presentation
 #endif
                 MetaProfileService metaService = new MetaProfileService(storage, database, progress);
                 flow = new GameFlow(ui, logicalRoot, database, progress, metaService);
+                flow.OnOpenEndless = OpenEndlessV1;
+                Debug.Log("EndlessV1 正式入口已就绪");
 #if YANYI_STORY_V1 && !YANYI_TRIO
                 // 归津志只在独立剧情标记下尝试接入；任何内容或解析异常都在局部关闭，不触发启动错误页。
                 try
@@ -149,13 +170,16 @@ namespace YanyiSandpan.Presentation
 #endif
                 flow.PageChanged += SyncBleedBackdrop;
                 SyncBleedBackdrop(flow.PageKind);
+#if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                if (checkEndlessRc1) RunEndlessSmoke();
+#endif
 #endif
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
 #if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR && !YANYI_TRIO
-                if (checkStoryPreview) { Application.Quit(1); return; }
+                if (checkStoryPreview || checkEndlessRc1) { Application.Quit(1); return; }
 #endif
                 SyncBleedBackdrop("Error");
                 errorPage = ContentErrorView.Create(ui, logicalRoot, exception.Message, LoadContent);
@@ -195,29 +219,131 @@ namespace YanyiSandpan.Presentation
             lastHeight = Screen.height;
         }
 
+#if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR && !YANYI_TRIO
+        private void RunEndlessSmoke()
+        {
+            PressSmokeButton("启动进入大厅");
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC1") >= 0)
+            {
+                if (Application.version != "1.0.0" || !flow.StoryEnabled || flow.StoryContent.PreviewOnly ||
+                    flow.StoryContent.ChapterCount != 5 || flow.CampaignLevels.Count != 5 ||
+                    activeDatabase.Heroes.Count != 44 || activeDatabase.TacticCards.Count != 28)
+                    throw new InvalidOperationException("RC1 版本或全量内容不符");
+                PressSmokeButton("StoryHub");
+                if (!flow.StoryOpen || flow.StoryPageId != "prologue") throw new InvalidOperationException("归津志序章未开启");
+                flow.HandleBack();
+                if (flow.StoryOpen) throw new InvalidOperationException("归津志未关闭");
+                CheckHubPage("大厅山河舆图", "Levels");
+                CheckHubPage("主菜单军功簿", "MetaAchievements");
+                CheckHubPage("主菜单军略", "MetaDoctrine");
+                Debug.Log("RC1 实包通过：1.0.0、归津志整卷、五关、44 将、28 军策、军功簿、军略阵图");
+            }
+            PressSmokeButton("无尽演武");
+            if (endless == null || !endless.InLobby || !flow.StoryEnabled) throw new InvalidOperationException("正式版入口或剧情加载失败");
+            PressSmokeButton("新开一局");
+            if (endless.Session.Endless.PoolSize != 15 || endless.Session.Endless.Opening.Count != 3)
+                throw new InvalidOperationException("包内名册或三选一失败");
+            PressSmokeButton("招募_" + endless.Session.Endless.Opening[0]);
+            for (int i = 0; i < 120; i++) endless.Step(1f / 30);
+            if (endless.Session.State != BattleState.Running || endless.Session.Endless.Roster.Count != 1)
+                throw new InvalidOperationException("开局失败");
+            if (flow.PageKind != "Endless" || Array.Exists(logicalRoot.GetComponentsInChildren<Button>(),
+                button => button.name == "主菜单名将录" || button.name == "大厅出征"))
+                throw new InvalidOperationException("战场仍有可点击的帅帐按钮");
+            var session = endless.Session;
+            var draft = session.Endless;
+            if (!session.AutoEndless || draft.RulesVersion != 6) throw new InvalidOperationException("实包未启用新规则");
+            PressSmokeButton("同步");
+            int steps = session.SimulationSteps;
+            for (int i = 0; i < 30; i++) endless.Step(1f / 30);
+            if (session.SimulationSteps - steps != 45) throw new InvalidOperationException("实包二倍速异常");
+            for (int i = 0; i < draft.WakeRank; i++)
+            {
+                for (int frame = 0; frame < 3000 && draft.Funds < draft.StudyPrice && session.State == BattleState.Running; frame++)
+                    endless.Step(1f / 30);
+                PressSmokeButton("强化");
+                PressSmokeButton("强化_" + draft.Offers.Find(draft.IsLegal));
+            }
+            PressSmokeButton("觉醒_2");
+            if (endless.Mode != 9 || draft.Awaken[draft.Roster[0]] != 2) throw new InvalidOperationException("实包觉醒失败");
+            PressSmokeButton("返回战场");
+            Debug.Log("Endless V1.2 player OK: rules6, 2x, 4 upgrades, awaken B");
+            PressSmokeButton("暂停");
+            PressSmokeButton("重新选将");
+            PressSmokeButton("确认重开");
+            if (endless.Mode != 1 || endless.Session.Endless.Funds != 200) throw new InvalidOperationException("实包重开失败");
+            PressSmokeButton("返回帅帐");
+            if (endless != null || flow.PageKind != "Main") throw new InvalidOperationException("实包未返回普通帅帐");
+            PressSmokeButton("主菜单名将录");
+            PressSmokeButton("名将录返回");
+            PressSmokeButton("无尽演武");
+            if (endless == null || !endless.InLobby) throw new InvalidOperationException("名将录返回后无法再进无尽演武");
+            PressSmokeButton("返回帅帐");
+            Debug.Log("无尽战场隔离、名将录返回和再次进入通过");
+            Debug.Log("Endless RC1 player OK: title, hub, roster15, opening, battle, pause, restart, return, story preserved");
+            Application.Quit(0);
+        }
+        private void CheckHubPage(string button, string page)
+        {
+            PressSmokeButton(button);
+            if (flow.PageKind != page) throw new InvalidOperationException("未进入指定页面 " + page);
+            flow.HandleBack();
+            if (flow.PageKind != "Main") throw new InvalidOperationException("未返回帅帐 " + page);
+        }
+        private void PressSmokeButton(string id)
+        {
+            var buttons = logicalRoot.GetComponentsInChildren<Button>(true);
+            for (int i = buttons.Length - 1; i >= 0; i--)
+                if (buttons[i].name == id && buttons[i].gameObject.activeInHierarchy && buttons[i].interactable)
+                { buttons[i].onClick.Invoke(); return; }
+            throw new InvalidOperationException("实包未找到入口：" + id);
+        }
+#endif
+
+        private void OpenEndlessV1()
+        {
+            if (endless != null || activeDatabase == null) return;
+            EndlessStorage storage = null;
+#if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR && !YANYI_TRIO
+            storage = checkEndlessStorage;
+#endif
+            // 仅内存自检固定种子，玩家仍由舞台随机开局。
+            int seed = storage != null ? 680 : 0;
+            endless = new EndlessStage(ui, logicalRoot, activeDatabase, storage ?? EndlessStorage.PlayerPrefsStore(), CloseEndlessV1, false, seed);
+        }
+        private void CloseEndlessV1()
+        {
+            if (endless != null) { endless.Dispose(); endless = null; }
+            if (flow != null) flow.ShowMainMenu();
+        }
         private void Update()
         {
             if (lastWidth != Screen.width || lastHeight != Screen.height || lastSafeArea != Screen.safeArea) FitSafeArea();
-            if (flow != null) flow.Tick(Time.unscaledDeltaTime);
+            if (flow != null) flow.Tick(Mathf.Min(0.1f, Mathf.Max(0f, Time.unscaledDeltaTime)));
             if (trio != null) trio.UpdatePlayer();
+            if (endless != null) endless.UpdatePlayer();
             if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
         }
 
-        public void HandleBack() { if (trio != null) trio.Back(); else if (flow != null) flow.HandleBack(); }
+        public void HandleBack() { if (trio != null) trio.Back(); else if (endless != null) endless.Back(); else if (flow != null) flow.HandleBack(); }
         public void HandleApplicationPause(bool paused)
         {
+            endlessAppPaused = paused;
             if (paused && trio != null) trio.Suspend();
+            if (endless != null) endless.SetAppSuspended(endlessAppPaused || endlessAppUnfocused);
             if (flow != null) flow.SetApplicationPaused(paused);
             GameAudio.SetApplicationPaused(paused);
         }
         public void HandleApplicationFocus(bool focused)
         {
+            endlessAppUnfocused = !focused;
             if (!focused && trio != null) trio.Suspend();
+            if (endless != null) endless.SetAppSuspended(endlessAppPaused || endlessAppUnfocused);
             if (flow != null) flow.SetApplicationFocused(focused);
             GameAudio.SetApplicationFocused(focused);
         }
         private void OnApplicationPause(bool paused) { HandleApplicationPause(paused); }
         private void OnApplicationFocus(bool focused) { HandleApplicationFocus(focused); }
-        private void OnDestroy() { if (trio != null) trio.Dispose(); if (flow != null) { flow.Dispose(); flow = null; } }
+        private void OnDestroy() { if (trio != null) trio.Dispose(); if (endless != null) endless.Dispose(); if (flow != null) { flow.Dispose(); flow = null; } }
     }
 }

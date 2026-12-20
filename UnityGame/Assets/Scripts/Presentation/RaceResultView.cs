@@ -82,9 +82,13 @@ namespace YanyiSandpan.Presentation
                     claim.Rect.name = "结算全领";
                     claim.Button.onClick.AddListener(() =>
                     {
+                        GameAudio.Button();
                         int earned = meta.ClaimAllAchievements();
                         claim.Label.text = "已领 +" + earned;
                         claim.Button.interactable = false;
+                        metaSummary.NewMeritBalance = meta.MeritBalance;
+                        metaSummary.NewlyClaimableAchievements = meta.ClaimableAchievementCount;
+                        meritLabel.text = FormatMeritSummary(metaSummary);
                     });
                 }
                 nextY += 52f;

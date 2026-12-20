@@ -1,0 +1,280 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+using YanyiSandpan.Domain;
+
+namespace YanyiSandpan.Presentation
+{
+    public sealed partial class EndlessStage
+    {
+        private static readonly Color PaleJade = UiFactory.Hex("AEE8D2");
+        private static readonly Color Bronze = UiFactory.Hex("AF9059");
+        private static readonly Color Mist = UiFactory.Hex("CEDBD1");
+        private static readonly Color Pine = UiFactory.Hex("112F2D");
+        private Text waveText, wallText, killText, clockText;
+        private Image wallFill;
+        private readonly Image[] rankTrack = new Image[5];
+        private readonly RectTransform[] vacantMark = new RectTransform[5];
+        private readonly Image[] rankFill = new Image[5];
+        private readonly Image[] postPortrait = new Image[5];
+        private readonly Text[] postDetail = new Text[5];
+
+        private Image Line(Transform parent, float x, float y, float w, float h, Color color)
+        {
+            return ui.Box(parent, "细线", x, y, w, h, color, false);
+        }
+
+        private void InkHeading(string title, float y)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = 960 + side * 290;
+                Line(popup, side < 0 ? x - 235 : x, y + 43, 235, 2, Bronze);
+                var bead = Line(popup, x, y + 35, 12, 12, gold);
+                bead.rectTransform.localRotation = Quaternion.Euler(0, 0, -45);
+            }
+            Type(popup, title, 680, y, 560, 88, 53, silk);
+        }
+
+        // 触摸热区保留在按钮根节点。九宫格图随按压变暗，不影响其中文字。
+        private Image Lacquer(UiButton key, string path)
+        {
+            Image skin = UiSkin.ApplyButtonSkin(ui, key, path, 1.4f);
+            if (skin == null) return null;
+            key.Button.targetGraphic = skin;
+            var colors = key.Button.colors;
+            colors.pressedColor = new Color(.59f, .67f, .63f, 1);
+            colors.disabledColor = new Color(.47f, .54f, .51f, .78f);
+            colors.fadeDuration = .08f;
+            key.Button.colors = colors;
+            return skin;
+        }
+
+        private static void InkShadow(Text text)
+        {
+            var shade = text.gameObject.AddComponent<Shadow>();
+            shade.effectColor = new Color(.018f, .042f, .038f, .86f);
+            shade.effectDistance = new Vector2(1.3f, -1.6f);
+        }
+
+        // 仅内缩可见的玉片，保留原按钮的触摸范围。禁用态再单独淡化底纹。
+        private void FloatKey(UiButton key, string path, float opacity, float inset, float disabled)
+        {
+            Image skin = Lacquer(key, path);
+            if (skin == null) return;
+            skin.color = new Color(1, 1, 1, opacity);
+            skin.rectTransform.offsetMin = new Vector2(4, inset);
+            skin.rectTransform.offsetMax = new Vector2(-4, -inset);
+            var colors = key.Button.colors;
+            colors.disabledColor = new Color(.72f, .78f, .74f, disabled);
+            colors.fadeDuration = .14f;
+            key.Button.colors = colors;
+        }
+
+        private void BuildInkHud(RectTransform host)
+        {
+            // 沿用原画的雾墨渐变，让地图在两端都能透出来。
+            var upper = ui.Picture(host, UiSkin.HudHazeTopPath, 0, 0, 1920, 185);
+            var lower = ui.Picture(host, UiSkin.HudHazeBottomPath, 0, 813, 1920, 267);
+            upper.preserveAspect = lower.preserveAspect = false;
+            upper.color = lower.color = new Color(1, 1, 1, .86f);
+            StageBleed.Attach(upper, false);
+            StageBleed.Attach(lower, false);
+            Type(host, "无尽演武", 22, 14, 164, 68, 33, gold);
+            Line(host, 199, 31, 1, 34, InkWash.Gold);
+            waveText = Type(host, "", 216, 14, 170, 68, 33, silk);
+            ui.Picture(host, UiSkin.IconCastlePath, 406, 23, 52, 52).color = gold;
+            wallText = Type(host, "", 466, 8, 205, 60, 29, silk, TextAnchor.MiddleLeft);
+            Line(host, 466, 70, 171, 7, UiFactory.Hex("41504A"));
+            wallFill = Line(host, 466, 70, 171, 7, PaleJade);
+            Line(host, 668, 31, 1, 34, InkWash.Gold);
+            killText = Type(host, "", 681, 17, 177, 62, 26, Mist);
+            clockText = Type(host, "", 858, 17, 132, 62, 26, Mist);
+            ui.Picture(host, UiSkin.EmblemMeritToken, 1024, 22, 54, 54);
+            purse = Type(host, "军功 0", 1090, 16, 190, 64, 30, gold, TextAnchor.MiddleLeft);
+            purse.name = "军功余额文本";
+            speedButton = Button(host, "同步 1×", 1292, 10, 171, 78,
+                () => { speed = 3 - speed; speedLabel.text = "同步 " + speed + "×"; }, false, 26);
+            speedButton.Rect.name = "同步";
+            speedLabel = speedButton.Label;
+            FloatKey(speedButton, UiSkin.BtnJade9Slice, .63f, 8, 1);
+            FloatKey(Button(host, "暂停", 1476, 10, 145, 78, () => Show(4), false, 26), UiSkin.BtnInk9Slice, .44f, 8, 1);
+            FloatKey(Button(host, "返回帅帐", 1634, 10, 246, 78, () => { confirmExit = true; Show(4); }, false, 26), UiSkin.BtnInk9Slice, .44f, 8, 1);
+
+            for (int i = 0; i < 5; i++)
+            {
+                int seat = i;
+                var b = ui.Button(host, "", 24 + 224 * i, 954, 216, 103, () => SelectSeat(seat), Color.clear);
+                b.Rect.name = "将印_" + i;
+                FloatKey(b, UiSkin.BtnJade9Slice, .53f, 2, .32f);
+                var mark = ui.Rect(b.Rect, "空阵位", 93, 19, 30, 30);
+                vacantMark[i] = mark;
+                Line(mark, 0, 14, 30, 2, InkWash.Gold);
+                Line(mark, 14, 0, 2, 30, InkWash.Gold);
+                seatButtons[i] = b.Button;
+                if (Session.AutoEndless) BindInspect(b.Rect, seat);
+                postPortrait[i] = ui.Box(b.Rect, "将印造型", 6, 6, 83, 83, Color.white, false);
+                postPortrait[i].preserveAspect = true;
+                b.Label.enabled = false;
+                badges[i] = Type(b.Rect, "", 83, 7, 126, 42, 23, silk);
+                badges[i].resizeTextForBestFit = true;
+                badges[i].resizeTextMinSize = 18;
+                badges[i].resizeTextMaxSize = 23;
+                badges[i].horizontalOverflow = HorizontalWrapMode.Overflow;
+                postDetail[i] = Type(b.Rect, "", 81, 46, 130, 36, 20, PaleJade);
+                rankTrack[i] = Line(b.Rect, 14, 87, 188, 4, Pine);
+                rankFill[i] = Line(b.Rect, 14, 87, 188, 4, gold);
+            }
+            hireButton = Button(host, "招募", 1162, 954, 229, 103, () => { if (draft.Pending < 0) Show(1); }, false, 29);
+            hireLabel = hireButton.Label;
+            FloatKey(hireButton, UiSkin.BtnJade9Slice, .82f, 6, .34f);
+            trainButton = Button(host, "强化", 1403, 954, 237, 103, () => { if (draft.Pending < 0) Show(2); }, false, 29);
+            trainLabel = trainButton.Label;
+            FloatKey(trainButton, UiSkin.BtnJade9Slice, .82f, 6, .34f);
+            FloatKey(Button(host, "战绩", 1652, 954, 228, 103, () => Show(5), false, 29), UiSkin.BtnInk9Slice, .48f, 6, 1);
+            foreach (var label in host.GetComponentsInChildren<Text>(true))
+                if (label.enabled) InkShadow(label);
+        }
+
+        private void UpdateInkHud(EndlessDraft d)
+        {
+            int t = (int)Session.Time;
+            waveText.text = "第 " + Math.Max(1, Session.CurrentWave) + " 波";
+            killText.text = "击破 " + Session.DefeatedCount;
+            clockText.text = string.Format("{0:00}:{1:00}", t / 60, t % 60);
+            wallText.text = "城防 " + Session.CastleHealth + "/" + Session.EffectiveCastleMaxHealth;
+            float wall = Mathf.Clamp01((float)Session.CastleHealth / Math.Max(1, Session.EffectiveCastleMaxHealth));
+            wallFill.rectTransform.sizeDelta = new Vector2(171 * wall, 7);
+            wallFill.color = wall <= .3f ? UiFactory.Hex("FF8064") : PaleJade;
+            wallText.color = wall <= .3f ? wallFill.color : silk;
+            purse.text = "军功 " + d.Funds;
+            for (int i = 0; i < seatButtons.Length; i++)
+            {
+                bool here = i < d.Roster.Count && i < Session.Heroes.Count;
+                seatButtons[i].interactable = here;
+                postPortrait[i].enabled = here;
+                rankTrack[i].enabled = rankFill[i].enabled = here;
+                vacantMark[i].gameObject.SetActive(!here);
+                postDetail[i].enabled = here;
+                if (!here)
+                {
+                    badges[i].text = PostNames[i] + "阵位";
+                    badges[i].color = Mist;
+                    badges[i].rectTransform.anchoredPosition = new Vector2(47, -49);
+                    continue;
+                }
+                badges[i].rectTransform.anchoredPosition = new Vector2(83, -7);
+                int h = d.Roster[i], rank = d.HeroTotal(h), route = d.Awaken[h];
+                var def = EndlessRoster.Get(h);
+                var look = officers[h];
+                postPortrait[i].sprite = look != null ? look.sprite : null;
+                postPortrait[i].enabled = postPortrait[i].sprite != null;
+                badges[i].text = def.Name + " " + rank + "阶";
+                bool glow = !ReduceFlash && glowHero == h && playTime < rankGlowUntil;
+                bool inspecting = heldSeat == i && inspection && inspection.gameObject.activeSelf;
+                badges[i].color = selectedSeat == i || glow || inspecting ? gold : silk;
+                rankFill[i].color = glow || inspecting ? Color.white : route > 0 ? gold : PaleJade;
+                postDetail[i].text = route > 0 ? def.Ultimates[route - 1] : "距觉醒 " + Math.Max(0, d.WakeRank - rank) + " 阶";
+                postDetail[i].color = route > 0 ? gold : PaleJade;
+                rankFill[i].rectTransform.sizeDelta = new Vector2(188f * rank / d.RankLimit, 4);
+                seatButtons[i].transform.localScale = Vector3.one * (selectedSeat == i ? 1.03f : 1);
+            }
+        }
+
+        private static readonly string[,] RouteFocus = {
+            { "群战续斩", "锁敌双斩" }, { "返刺溅射", "连续突进" }, { "封锁长路", "集中爆发" },
+            { "聚敌爆发", "连吼追击" }, { "多路增援", "折返夹击" }, { "直线穿透", "集火队首" },
+            { "伏兵追袭", "连袭强敌" }, { "近身群攻", "单体撕伤" }, { "反震防守", "追砸强敌" },
+            { "集中引爆", "多处引爆" }, { "持续控场", "碎冰连击" }, { "携兵冲撞", "单点突刺" },
+            { "连锁点燃", "蓄火双爆" }, { "蓄势突袭", "折返截击" }, { "追击残敌", "蓄签群爆" }
+        };
+
+        private static readonly string[] SpecialtyNames = { "主刀", "返刺", "落火与灼烧", "怒吼", "冲骑", "满弓", "扇斩", "旋击", "反击", "影印结算", "碎冰", "冲阵", "火种灼烧", "跳袭", "爆炸" };
+        private string Contribution(int h)
+        {
+            if (h == 0) return "续刀 " + Session.GuanChains + "　龙震 " + Session.GuanShocks;
+            if (h == 11) return "携兵 " + Session.SunCarried + "　冲撞 " + Session.SunImpacts;
+            return SpecialtyNames[h] + "命中 " + Session.SpecialtyHits[h];
+        }
+
+        private void ReportMetric(float x, float width, string label, string value, bool prominent = false)
+        {
+            Type(popup, label, x, 105, width, 37, 22, Mist);
+            Type(popup, value, x, 138, width, 55, 35, prominent ? gold : silk);
+            if (!prominent) Line(popup, x + width, 120, 1, 56, Bronze);
+        }
+
+        private void DrawBattleReport(bool lost)
+        {
+            InkHeading(lost ? "城 破 结 算" : "演 武 战 绩", 10);
+            double sum = 0, peak = 0;
+            foreach (int h in draft.Roster)
+            {
+                sum += Session.EndlessDamage[h];
+                peak = Math.Max(peak, Session.EndlessDamage[h]);
+            }
+            int t = (int)Session.Time;
+            ReportMetric(210, 260, "守关波次", "第 " + Session.CurrentWave + " 波");
+            ReportMetric(470, 280, "生存时间", string.Format("{0:00}:{1:00}", t / 60, t % 60));
+            ReportMetric(750, 280, "击破", Session.DefeatedCount.ToString("N0"));
+            ReportMetric(1030, 260, "漏兵", Session.LeakedCount.ToString());
+            ReportMetric(1290, 420, "全队总伤害", sum.ToString("N0"), true);
+            // 战场透过墨底显出轮廓，表格只保留分栏和上下收边。
+            var sheet = ui.Box(popup, "本局战报", 150, 209, 1620, 600, new Color(.018f, .09f, .088f, .82f), false).rectTransform;
+            Line(sheet, 28, 0, 1564, 1, Bronze);
+            Line(sheet, 28, 599, 1564, 1, Bronze);
+            ui.Box(sheet, "表头", 28, 25, 1564, 60, new Color(.29f, .56f, .48f, .09f), false);
+            Type(sheet, "武将与觉醒", 148, 34, 350, 48, 23, PaleJade, TextAnchor.MiddleLeft);
+            Type(sheet, "击破", 465, 34, 135, 48, 23, PaleJade, TextAnchor.MiddleRight);
+            Type(sheet, "伤害", 620, 34, 215, 48, 23, PaleJade, TextAnchor.MiddleRight);
+            Type(sheet, "全队伤害占比", 894, 34, 300, 48, 23, PaleJade, TextAnchor.MiddleLeft);
+            Type(sheet, "专属贡献", 1280, 34, 250, 48, 23, PaleJade);
+            Line(sheet, 60, 85, 1500, 1, Bronze);
+            Text detail = Type(sheet, "轻点武将查看出手次数与已学武技", 60, 514, 1500, 60, 24, Mist);
+            Image selected = null;
+            int row = 0;
+            foreach (int h in draft.Roster)
+            {
+                int hero = h;
+                var def = EndlessRoster.Get(h);
+                int rank = draft.HeroTotal(h), route = draft.Awaken[h];
+                float share = sum > 0 ? (float)(Session.EndlessDamage[h] / sum) : 0;
+                bool leader = peak > 0 && Session.EndlessDamage[h] == peak;
+                var entry = ui.Button(sheet, "", 60, 94 + row * 79, 1500, 76, null,
+                    leader ? new Color(.9f,.65f,.26f,.13f) : row % 2 == 0 ? new Color(.36f,.62f,.53f,.07f) : Color.clear);
+                entry.Rect.name = "战报_" + h;
+                entry.Label.enabled = false;
+                var marker = Line(entry.Rect, 0, 6, 4, 64, gold);
+                marker.enabled = false;
+                entry.Button.onClick.AddListener(() => {
+                    if (selected != null) selected.enabled = false;
+                    selected = marker;
+                    marker.enabled = true;
+                    detail.text = def.Name + (hero == 0 ? "　主刀 " : "　出手 ") + Session.EndlessCasts[hero] + " 次　　" + CardsOf(hero);
+                    GameAudio.Button();
+                });
+                ui.Circle(entry.Rect, "将印底", 8, 5, 66, 66, leader ? new Color(.72f,.51f,.23f,.22f) : new Color(.22f,.44f,.41f,.24f));
+                Portrait(entry.Rect, h, originalLook[h] ? 0 : route, 2, -2, 80);
+                Type(entry.Rect, def.Name, 88, 6, 110, 64, 28, silk, TextAnchor.MiddleLeft);
+                Type(entry.Rect, rank + "阶", 196, 7, 80, 62, 22, Mist);
+                Type(entry.Rect, route == 0 ? "未觉醒" : def.Ultimates[route-1], 283, 7, 168, 62, 23, route == 0 ? Mist : gold, TextAnchor.MiddleLeft);
+                Type(entry.Rect, Session.EndlessKills[h].ToString("N0"), 443, 6, 97, 64, 26, silk, TextAnchor.MiddleRight);
+                Type(entry.Rect, Session.EndlessDamage[h].ToString("N0"), 552, 6, 223, 64, 29, leader ? gold : silk, TextAnchor.MiddleRight);
+                Line(entry.Rect, 834, 33, 238, 10, UiFactory.Hex("2A4743"));
+                if (share > 0)
+                {
+                    Line(entry.Rect, 834, 33, 238 * share, 10, leader ? gold : PaleJade);
+                    Line(entry.Rect, 834 + 238 * share - 1, 30, 2, 16, leader ? silk : PaleJade);
+                }
+                Type(entry.Rect, (share * 100).ToString("0.0") + "%", 1081, 6, 106, 64, 26, leader ? gold : silk, TextAnchor.MiddleRight);
+                Type(entry.Rect, Contribution(h), 1196, 6, 304, 64, 22, Mist);
+                row++;
+            }
+            Line(sheet, 60, 495, 1500, 1, Bronze);
+            int best = (int)records.BestTime;
+            Type(popup, string.Format("历史最佳　　第 {0} 波　　 最长生存 {1:00}:{2:00}　　 最多击破 {3:N0}",
+                records.BestWave, best / 60, best % 60, records.BestKills), 0, 967, 1920, 52, 23, Mist);
+        }
+    }
+}
+

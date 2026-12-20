@@ -230,6 +230,7 @@ public static class UiGameFlowChecks
         Require(session.State == BattleState.Running && !HasText(scene.Root, "推演暂停"), "返回键未关闭暂停并恢复原会话");
         Click(scene.Root.GetComponentsInChildren<Button>().First(button => button.name == "战场主操作"));
         Click(scene.Root, "重新推演");
+        Click(scene.Root, "确认重新推演");
         CheckFreshBattle(scene, level);
         Require(scene.Flow.CurrentSession != session, "暂停重开复用了上一局会话");
         Require(!HasText(scene.Root, "推演暂停"), "重开后残留暂停框");
@@ -327,6 +328,7 @@ public static class UiGameFlowChecks
         Click(scene.Root, "开战");
         Click(scene.Root.GetComponentsInChildren<Button>().First(button => button.name == "战场主操作"));
         Click(scene.Root, "返回关卡");
+        Click(scene.Root, "确认返回关卡");
         CheckPage(scene, "Levels");
         Require(scene.Flow.CurrentSession == null && !HasText(scene.Root, "推演暂停"), "暂停返回关卡残留会话或弹窗");
         return session;

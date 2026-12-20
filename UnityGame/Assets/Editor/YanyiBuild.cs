@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -43,7 +43,8 @@ public static class YanyiBuild
         PlayerSettings.companyName = "演义沙盘课程项目";
         PlayerSettings.productName = "军师请下令";
         AppIconSetup.Apply();
-        PlayerSettings.bundleVersion = "0.1.0";
+        PlayerSettings.bundleVersion = "1.0.0";
+        PlayerSettings.Android.bundleVersionCode = 10000;
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.course.yanyisandpan");
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.allowedAutorotateToPortrait = false;
@@ -124,7 +125,7 @@ public static class YanyiBuild
         BuildAndroidTo("Builds/Relief-20261202/Android");
     }
 
-    private static void BuildAndroidTo(string output, bool reviewBuild = false)
+    private static void BuildAndroidTo(string output, bool reviewBuild = false, bool story = false, int versionCode = 10000)
     {
         VerifyProject();
         var androidRoot = Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines/AndroidPlayer");
@@ -141,14 +142,17 @@ public static class YanyiBuild
         EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
         Directory.CreateDirectory(output);
         bool previousStrip = PlayerSettings.stripEngineCode;
+        int previousCode = PlayerSettings.Android.bundleVersionCode;
         try
         {
+            PlayerSettings.Android.bundleVersionCode = versionCode;
             // 本版运行时动态创建 uGUI 组件，裁剪会在 Android 上触发大量 class ID 115 报错。
             if (reviewBuild) PlayerSettings.stripEngineCode = false;
-            BuildAndCheck(Path.Combine(output, "YanyiSandpan.apk"), BuildTarget.Android);
+            BuildAndCheck(Path.Combine(output, "YanyiSandpan.apk"), BuildTarget.Android, story: story);
         }
         finally
         {
+            PlayerSettings.Android.bundleVersionCode = previousCode;
             if (reviewBuild) PlayerSettings.stripEngineCode = previousStrip;
         }
     }
@@ -366,6 +370,93 @@ public static class YanyiBuild
         BuildAndCheck(Path.Combine(folder, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64, true);
     }
 
+    public static void BuildWindowsEndlessV1()
+    {
+        VerifyProject();
+        ValidateMobileContent();
+        const string folder = "Builds/EndlessV1-20261217/Windows";
+        if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException("请为新构建指定独立目录 " + folder);
+        Directory.CreateDirectory(folder);
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+        BuildAndCheck(Path.Combine(folder, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64);
+    }
+
+    public static void BuildWindowsReleaseRC1() { BuildRelease(BuildTarget.StandaloneWindows64, "RC1"); }
+    public static void BuildAndroidReleaseRC1() { BuildRelease(BuildTarget.Android, "RC1"); }
+
+    public static void BuildWindowsReleaseRC2() { BuildRelease(BuildTarget.StandaloneWindows64, "RC2"); }
+    public static void BuildAndroidReleaseRC2() { BuildRelease(BuildTarget.Android, "RC2"); }
+
+    public static void BuildWindowsReleaseRC3() { BuildRelease(BuildTarget.StandaloneWindows64, "RC3"); }
+    public static void BuildAndroidReleaseRC3() { BuildRelease(BuildTarget.Android, "RC3"); }
+
+    private static void BuildRelease(BuildTarget target, string candidate)
+    {
+        GameDatabase database = ValidateMobileContent();
+        ValidateStoryContent();
+        StoryCatalog catalog = StoryCatalog.Load(database);
+        if (!catalog.Enabled || catalog.PreviewOnly || catalog.SchemaVersion != StoryCatalog.SupportedSchemaVersion ||
+            catalog.ChapterCount != 5 || database.Levels.Count != 5 || database.Heroes.Count != 44 ||
+            database.TacticCards.Count != 28 || EndlessRoster.Heroes.Length != 15)
+            throw new InvalidOperationException(candidate + " 要求完整五章、五关、44 将、28 军策及无尽十五将。");
+        bool android = target == BuildTarget.Android;
+        string batch = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        string folder = Path.Combine("Builds/ReleaseV1" + candidate, batch, android ? "Android" : "Windows");
+        if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException("拒绝覆盖候选包 " + folder);
+        Debug.Log("V1.0 " + candidate + " 全量校验通过，普通帅帐、完整归津志、无尽演武。");
+        if (android)
+        {
+            // 沿用动态 uGUI 的裁剪保护，不写全局 SDK 路径。
+            int versionCode = candidate == "RC3" ? 10002 : candidate == "RC2" ? 10001 : 10000;
+            BuildAndroidTo(folder, reviewBuild: true, story: true, versionCode: versionCode);
+            return;
+        }
+        VerifyProject();
+        Directory.CreateDirectory(folder);
+        var previous = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
+        bool automatic = PlayerSettings.GetUseDefaultGraphicsAPIs(target);
+        var graphics = PlayerSettings.GetGraphicsAPIs(target);
+        try
+        {
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            // 仅 Windows 候选包使用 D3D11，避开退出时 D3D12 着色器缓存写入失败。
+            PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+            PlayerSettings.SetGraphicsAPIs(target, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
+            BuildAndCheck(Path.Combine(folder, "YanyiSandpan.exe"), target, story: true);
+        }
+        finally
+        {
+            PlayerSettings.SetGraphicsAPIs(target, graphics);
+            PlayerSettings.SetUseDefaultGraphicsAPIs(target, automatic);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, previous);
+        }
+    }
+
+    public static void BuildWindowsEndlessRC1()
+    {
+        VerifyProject();
+        ValidateMobileContent();
+        ValidateStoryContent();
+        string batch = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        string folder = Path.Combine("Builds/EndlessV1RC1", batch, "Windows");
+        if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException("请为新构建指定独立目录 " + folder);
+        Directory.CreateDirectory(folder);
+        var previous = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
+        try
+        {
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            BuildAndCheck(Path.Combine(folder, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64, story: true);
+        }
+        finally { PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, previous); }
+    }
+
+    public static void BuildAndroidEndlessV1()
+    {
+        const string folder = "Builds/EndlessV1-20261217/Android";
+        if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException("请为新构建指定独立目录 " + folder);
+        BuildAndroidTo(folder, true);
+    }
+
     public static void BuildWindowsStoryV1()
     {
         VerifyProject();
@@ -382,6 +473,22 @@ public static class YanyiBuild
         Directory.CreateDirectory(folder);
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         BuildAndCheck(Path.Combine(folder, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64, false, true);
+    }
+
+    public static void BuildAndroidStoryV1()
+    {
+        GameDatabase database = ValidateMobileContent();
+        ValidateStoryContent();
+        StoryCatalog catalog = StoryCatalog.Load(database);
+        if (!catalog.Enabled || catalog.PreviewOnly || catalog.SchemaVersion != StoryCatalog.SupportedSchemaVersion ||
+            catalog.ChapterCount != StoryProgress.LevelIds.Count)
+            throw new InvalidOperationException("安卓整卷要求启用完整归津志，且五章齐全。");
+        string batch = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        string folder = Path.Combine("Builds/StoryV1", batch, "full", "Android");
+        if (Directory.Exists(folder) || File.Exists(folder))
+            throw new IOException("构建目录已存在，请使用新的批次目录 " + folder);
+        // 用复核模式避免写 SDK 的全局 EditorPrefs，沿用动态 uGUI 的裁剪保护与恢复。
+        BuildAndroidTo(folder, reviewBuild: true, story: true);
     }
 
     private static void ValidateStoryContent()

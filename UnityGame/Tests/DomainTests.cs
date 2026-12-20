@@ -1023,6 +1023,26 @@ internal static class DomainTests
                 Check(timings[0][1].SequenceEqual(withoutBasics[1]), definition.Id + "快普攻不能推进技能或蓄力冷却");
             }
         });
+        Run("蓄力武将失去目标后清零ChargeUntil需重新完整蓄力", delegate {
+            GameDatabase db = Fixture();
+            HeroDefinition lvBu = db.FindHero("lv_bu");
+            lvBu.Skill = "cleave"; lvBu.AttackInterval = 2f; lvBu.SkillCooldown = 2f; lvBu.Range = 200f;
+            db.Enemies[0].MaxHealth = 500f; db.Enemies[0].Speed = 200f;
+            db.Levels[0].Waves[0].Groups[0].Count = 1;
+            BattleSession b = new BattleSession(db, db.Levels[0], new[] { "lv_bu" });
+            b.TryRecruit("lv_bu", 0); b.Start();
+            HeroUnit hero = b.Heroes[0];
+            bool charged = false;
+            for (int i = 0; i < 40; i++)
+            {
+                b.Tick(0.05f); b.DrainEvents();
+                if (hero.ChargeUntil > 0f) { charged = true; break; }
+            }
+            Check(charged, "吕布应进入蓄力状态");
+            b.Enemies.Clear();
+            b.Tick(0.05f); b.DrainEvents();
+            Equal(0f, hero.ChargeUntil);
+        });
         if (args.Length > 0 && File.Exists(args[0])) Run("终局参考布阵可通关", delegate {
             ReferenceFinale(new JavaScriptSerializer { MaxJsonLength = 16777216 }.Deserialize<GameDatabase>(File.ReadAllText(args[0])));
         });

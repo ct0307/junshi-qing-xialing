@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -79,6 +79,16 @@ namespace YanyiSandpan.Presentation
         }
 
         public void ShowTitle() { menus.Title(NewPage("Title")); }
+        // V1.0 无尽的正式入口：由平台层打开独立演武舞台；旧 B3 黄巾无尽仍走 ShowDrill。
+        public Action OnOpenEndless;
+        public void ShowEndlessV1()
+        {
+            if (OnOpenEndless == null || PageKind != "Main") return;
+            // 先退出帅帐，避免战场空白处把点击传给名将录等底层按钮。
+            NewPage("Endless");
+            OnOpenEndless();
+        }
+
         public void ShowMainMenu()
         {
             if (database.Meta != null && database.Meta.Enabled && Meta != null)
@@ -126,7 +136,7 @@ namespace YanyiSandpan.Presentation
         public void BeginRosterBattle(LevelDefinition level, List<string> selected, bool allowStoryPrep)
         {
             BeginBattle(level, selected);
-            if (Meta.MetaEnabled && battle.Session.IsFreePrepDeployment) battle.AutoDeployRemainingRoster();
+            if (Meta.MetaEnabled && battle.Session.IsFreePrepDeployment) battle.AutoDeployRemainingRoster(true);
             // 委托只在自动布阵完成后尝试出现；重试等入口显式抑制。
             if (allowStoryPrep) TryShowStoryPrepForCurrentBattle();
         }
@@ -143,7 +153,7 @@ namespace YanyiSandpan.Presentation
         {
             if (battle == null || !AcceptsApplicationInput) return;
             battle.Tick(realDeltaTime);
-            GameAudio.SyncBattle(battle.Session);
+            GameAudio.SyncBattle(battle.Session, IsPauseModalOpen || battle.IsOverlayPaused);
         }
 
         public void HandleBack()
@@ -154,9 +164,11 @@ namespace YanyiSandpan.Presentation
             if (modalKind == "MarchRules") { CloseMarchSpeedRules(false); return; }
             if (battle != null && battle.CloseTacticOverview()) return;
             if (battle != null && battle.CloseDetails(true)) return;
+            if (battle != null && battle.CancelStratagemAiming()) return;
             if (battle != null)
             {
                 if (battle.IsRequestingTacticReward) return;
+                if (modalKind == "BattleExit") { ReturnToPause(); return; }
                 if (modalKind == "PreparationExit") { CloseModal(); return; }
                 if (InDrill && modalKind == "Result") { ShowMainMenu(); return; }
                 if (modalKind == "Pause") { ResumeBattle(); return; }
@@ -172,6 +184,7 @@ namespace YanyiSandpan.Presentation
             else if (PageKind == "Roster") ShowIntel(currentLevel);
             else if (PageKind == "Intel") ShowLevels();
             else if (PageKind == "Levels" || PageKind == "MetaRoster" || PageKind == "MetaAchievements" || PageKind == "MetaDoctrine") ShowMainMenu();
+            else if (PageKind == "Main" && Meta != null && Meta.MetaEnabled) ShowTitle();
         }
 
         private void ShowPreparationExit()
@@ -179,7 +192,7 @@ namespace YanyiSandpan.Presentation
             if (modal != null) return;
             RectTransform content = ShowModal("离开布阵", "继续布阵将保留部署；重新选将或返回关卡将结束本次布阵。", "PreparationExit");
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "继续布阵", 80, 235, 640, 76, CloseModal).Background, 8);
-            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "重新选将", 80, 335, 305, 68, () => ShowRoster(currentLevel), BattlePalette.Mist, 26).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "重新选将", 80, 335, 305, 68, AdjustRoster, BattlePalette.Mist, 26).Background, 8);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, ShowLevels, BattlePalette.Mist, 26).Background, 8);
         }
 
@@ -188,6 +201,8 @@ namespace YanyiSandpan.Presentation
             if (battle == null || battle.IsRequestingTacticReward) return;
             battle.HideStoryPrep();
             battle.CloseDetails(false);
+            battle.CancelGridDrag();
+            if (battle.Session.StratagemAiming) battle.Session.CancelStratagemAim();
             battle.Session.FocusPoint = null;
             BattleSession session = battle.Session;
             if (session.State != BattleState.Running && session.State != BattleState.Paused && session.State != BattleState.TacticDraft) return;
@@ -201,16 +216,35 @@ namespace YanyiSandpan.Presentation
             string raceBest = race == null ? "—（全部敌将击退后建立）" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0);
             RectTransform content = ShowModal("推演暂停", "战斗、军饷收入与所有战场动画已暂停。\n竞速最快 " + raceBest + "\n本关个人最佳（历史参考） " + best, "Pause", 745);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "继续守关", 80, 235, 640, 76, ResumeBattle).Background, 8);
-            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "重新推演", 80, 335, 305, 68, RetryBattle, BattlePalette.Mist, 26).Background, 8);
-            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, ShowLevels, BattlePalette.Mist, 26).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "重新推演", 80, 335, 305, 68, () => ConfirmBattleExit("重新推演", RetryBattle), BattlePalette.Mist, 26).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, () => ConfirmBattleExit("返回关卡", ShowLevels), BattlePalette.Mist, 26).Background, 8);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "声音设置", 80, 435, 640, 66, ShowAudioSettings, BattlePalette.Mist, 26).Background, 8);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "倍率与竞速规则", 80, 525, 305, 66, () => ShowMarchSpeedRules(false), BattlePalette.Mist, 24).Background, 8);
-            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "调整阵容", 415, 525, 305, 66, AdjustRoster, BattlePalette.Mist, 24).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "调整阵容", 415, 525, 305, 66, () => ConfirmBattleExit("调整阵容", AdjustRoster), BattlePalette.Mist, 24).Background, 8);
             AppTheme.Label(ui, content, "进军", 80, 625, 68, 80, 26, BattlePalette.Muted);
             pauseMarchControls = new MarchSpeedControls(ui, content, 168, 625, "暂停进军倍率", ChangeMarchSpeedFromPause);
             pauseMarchControls.Refresh((int)session.Speed, AcceptsApplicationInput);
             AppTheme.Label(ui, content, "选档后仍暂停", 425, 625, 295, 80, 24, BattlePalette.Muted);
             battle.RefreshRaceHud();
+        }
+
+        private void ReturnToPause()
+        {
+            if (modalKind != "BattleExit") return;
+            CloseModal();
+            PauseBattle();
+        }
+
+        private void ConfirmBattleExit(string action, Action leave)
+        {
+            if (modalKind != "Pause" || battle == null || !AcceptsApplicationInput) return;
+            var content = ShowModal("确认" + action + "？", "当前战斗将结束，波次、军饷和升阶进度不会保留。\n取消后仍可继续守关。", "BattleExit");
+            var confirmation = modal;
+            AppTheme.Button(ui, content, "取消", 80, 270, 305, 78, ReturnToPause, BattlePalette.Jade, 28);
+            AppTheme.Button(ui, content, "确认" + action, 415, 270, 305, 78, () =>
+            {
+                if (modalKind == "BattleExit" && modal == confirmation && AcceptsApplicationInput) leave();
+            }, BattlePalette.Danger, 28);
         }
 
         public void ShowAudioSettings()
@@ -221,7 +255,12 @@ namespace YanyiSandpan.Presentation
             audioSettings = AudioSettingsView.Create(ui, root, CloseAudioSettings);
         }
 
-        private void CloseAudioSettings() { Remove(audioSettings); audioSettings = null; }
+        private void CloseAudioSettings()
+        {
+            Remove(audioSettings);
+            audioSettings = null;
+            RefreshMarchControls();
+        }
 
         public void PauseForSystem()
         {
@@ -299,7 +338,7 @@ namespace YanyiSandpan.Presentation
             if (won)
             {
                 try { Progress.RecordVersionedVictory(currentLevel.Id, session.CastleHealth,
-                    session.ElapsedSeconds, session.SpeedMask, session.LeakedCount, session.BossBreachCount, session.RuleVersion); }
+                    session.RaceElapsedSeconds, session.SpeedMask, session.LeakedCount, session.BossBreachCount, session.RuleVersion); }
                 catch (Exception) { ordinaryWriteFailed = true; ordinaryRecordIssue = "普通通关结果保存失败，请重试。"; }
             }
             RaceRecordResult raceResult = Progress.RecordRaceVictory(session.GetRaceSnapshot());
@@ -361,6 +400,8 @@ namespace YanyiSandpan.Presentation
             if (battle == null || modalKind == "MarchRules") return;
             battle.HideStoryPrep();
             battle.CloseDetails(false);
+            battle.CancelGridDrag();
+            if (battle.Session.StratagemAiming) battle.Session.CancelStratagemAim();
             battle.Session.FocusPoint = null;
             BattleSession session = battle.Session;
             resumeAfterMarchRules = session.State == BattleState.Running;

@@ -1,0 +1,36 @@
+{
+  "Task": "G18e3",
+  "Enabled": false,
+  "Readiness": "题记已复核，未发布，待 Unity 总览验收",
+  "ExpectedCumulative": 28,
+  "Epigraphs": [
+    {
+      "CardId": "tactic_pierce_arrow",
+      "Line": "甲有千片，缝只一线。"
+    },
+    {
+      "CardId": "tactic_capture_king",
+      "Line": "帅旗一晃，三军回头。"
+    },
+    {
+      "CardId": "tactic_lone_apex",
+      "Line": "这一隅，交给我。"
+    },
+    {
+      "CardId": "tactic_peerless_blade",
+      "Line": "人已收势，锋芒未尽。"
+    },
+    {
+      "CardId": "tactic_economy_plan",
+      "Line": "一斗分明，十营不饥。"
+    },
+    {
+      "CardId": "tactic_field_marshal",
+      "Line": "老卒立定，新兵敢前。"
+    },
+    {
+      "CardId": "tactic_peerless_talent",
+      "Line": "席上识才，阵前见功。"
+    }
+  ]
+}

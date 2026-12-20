@@ -1,7 +1,8 @@
 ﻿param(
-    [ValidateSet('Trio','WindowsTrio','AndroidMobileB3','MobileB3','WindowsMobileB3','AndroidMobileB2','MobileB2','WindowsMobileB2','Meta','WindowsMetaB1','AndroidMetaB1','Roguelite','WindowsRoguelite','WindowsMusicV3','AndroidMusicV3','AndroidRoguelite','WindowsAudioRemaster','Expansion','WindowsExpansion','AndroidExpansion','WideScreen','MobileUpgrade','WindowsMobileUpgrade','AndroidMobileUpgrade','Relief','WindowsRelief','AndroidRelief','UiRedesign','WindowsUiRedesign','MapTopology','WindowsMapTopology','Verify','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','WindowsFactionArmy','AndroidFactionArmy','Race','WindowsRace','AndroidRace','Sensation','WindowsSensation','AndroidSensation','Audio','AudioPlayback','AudioRegressions','Android','Windows','WindowsJade','WindowsExperience','StoryV1','WindowsStoryV1')][string]$Target = 'Verify',
+    [ValidateSet('Trio','WindowsTrio','AndroidMobileB3','MobileB3','WindowsMobileB3','AndroidMobileB2','MobileB2','WindowsMobileB2','Meta','WindowsMetaB1','AndroidMetaB1','Roguelite','WindowsRoguelite','WindowsMusicV3','AndroidMusicV3','AndroidRoguelite','WindowsAudioRemaster','Expansion','WindowsExpansion','AndroidExpansion','WideScreen','MobileUpgrade','WindowsMobileUpgrade','AndroidMobileUpgrade','Relief','WindowsRelief','AndroidRelief','UiRedesign','WindowsUiRedesign','MapTopology','WindowsMapTopology','Verify','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','WindowsFactionArmy','AndroidFactionArmy','Race','WindowsRace','AndroidRace','Sensation','WindowsSensation','AndroidSensation','Audio','AudioPlayback','AudioRegressions','Android','Windows','WindowsJade','WindowsExperience','StoryV1','WindowsStoryV1','AndroidStoryV1','EndlessV1','EndlessF1','EndlessF1Samples','WindowsEndlessV1','WindowsEndlessRC1','AndroidEndlessV1','WindowsReleaseRC1','AndroidReleaseRC1','WindowsReleaseRC2','AndroidReleaseRC2','WindowsReleaseRC3','AndroidReleaseRC3')][string]$Target = 'Verify',
     [string]$UnityEditor = 'F:\Development\Unity\Editors\6000.3.28f1\Editor\Unity.exe',
-    [string]$ProjectDirectory = ''
+    [string]$ProjectDirectory = '',
+    [string]$LogDirectory = ''
 )
 $ErrorActionPreference = 'Stop'
 if ($env:UNITY_EDITOR_PATH) { $UnityEditor = $env:UNITY_EDITOR_PATH }
@@ -9,13 +10,21 @@ if (-not (Test-Path -LiteralPath $UnityEditor)) { throw ('Unity editor not found
 if (-not $ProjectDirectory) { $ProjectDirectory = Join-Path $PSScriptRoot '..\UnityGame' }
 $projectRoot = [IO.Path]::GetFullPath($ProjectDirectory)
 if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'Assets'))) { throw ('Unity Assets not found: ' + $projectRoot) }
-if ($Target -in @('AndroidMobileB3','AndroidMobileB2','Android','AndroidFactionArmy','AndroidRace','AndroidSensation','AndroidRelief','AndroidMobileUpgrade','AndroidExpansion','AndroidRoguelite','AndroidMusicV3','AndroidMetaB1') -and $projectRoot -match '[^\x00-\x7F]') {
+if ($Target -in @('AndroidMobileB3','AndroidMobileB2','Android','AndroidFactionArmy','AndroidRace','AndroidSensation','AndroidRelief','AndroidMobileUpgrade','AndroidExpansion','AndroidRoguelite','AndroidMusicV3','AndroidMetaB1','AndroidEndlessV1','AndroidStoryV1','AndroidReleaseRC1','AndroidReleaseRC2','AndroidReleaseRC3') -and $projectRoot -match '[^\x00-\x7F]') {
     throw 'Android构建要求纯英文工程路径；请将Assets、Packages、ProjectSettings复制到F盘英文目录，再使用-ProjectDirectory指定。'
 }
-$logDirectory = Join-Path $projectRoot 'Logs'
+# 默认写工程 Logs；指定 -LogDirectory 时把固定 build-*.log 隔离到独立批次目录，不覆盖历史日志。
+if ($LogDirectory) { $logDirectory = [IO.Path]::GetFullPath($LogDirectory) }
+else { $logDirectory = Join-Path $projectRoot 'Logs' }
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
 $method = @{Verify='YanyiBuild.VerifyProject';StoryV1='UiStoryChecks.Run';Ui='UiBattleRenderChecks.Run';Jade='UiBattleRenderChecks.RunJade';Harmony='UiBattleRenderChecks.RunHarmony';Header='UiBattleRenderChecks.RunHeader';App='UiBattleRenderChecks.RunApp';Experience='UiBattleRenderChecks.RunExperience';Audio='UiAudioChecks.RunFromCommandLine';AudioPlayback='AudioPlaybackChecks.RunFromCommandLine';AudioRegressions='AudioPlaybackChecks.RunRegressionsFromCommandLine';Android='YanyiBuild.BuildAndroid';Windows='YanyiBuild.BuildWindows';WindowsJade='YanyiBuild.BuildWindowsJade';WindowsExperience='YanyiBuild.BuildWindowsExperience'}[$Target]
+if ($Target -eq 'EndlessV1') { $method = 'UiEndlessChecks.Run' }
+if ($Target -eq 'EndlessF1') { $method = 'UiEndlessChecks.RunF1' }
+if ($Target -eq 'EndlessF1Samples') { $method = 'UiEndlessChecks.RunF1Samples' }
+if ($Target -eq 'WindowsEndlessV1') { $method = 'YanyiBuild.BuildWindowsEndlessV1' }
+if ($Target -eq 'AndroidEndlessV1') { $method = 'YanyiBuild.BuildAndroidEndlessV1' }
 $logFile = Join-Path $logDirectory ('build-' + $Target.ToLowerInvariant() + '.log')
+if ($Target -eq 'EndlessF1') { $logFile = Join-Path $logDirectory 'build-endlessf1.log' }
 if ($Target -in @('Trio','WindowsTrio')) { $logFile = Join-Path $logDirectory ('build-b7-' + $Target.ToLowerInvariant() + '.log') }
 if ($Target -eq 'FactionArmy') { $method = 'UiFactionArmyChecks.Run' }
 if ($Target -eq 'WindowsFactionArmy') { $method = 'YanyiBuild.BuildWindowsFactionArmy' }
@@ -42,7 +51,12 @@ if ($Target -eq 'WindowsExpansion') { $method = 'YanyiBuild.BuildWindowsExpansio
 if ($Target -eq 'AndroidExpansion') { $method = 'YanyiBuild.BuildAndroidExpansion' }
 if ($Target -eq 'WindowsAudioRemaster') { $method = 'YanyiBuild.BuildWindowsAudioRemaster' }
 if ($Target -eq 'AndroidMobileB3') { $method = 'YanyiBuild.BuildAndroidMobileB3' }
+if ($Target -in @('WindowsReleaseRC2','AndroidReleaseRC2','WindowsReleaseRC3','AndroidReleaseRC3')) { $method = 'YanyiBuild.Build' + $Target }
+if ($Target -eq 'WindowsReleaseRC1') { $method = 'YanyiBuild.BuildWindowsReleaseRC1' }
+if ($Target -eq 'AndroidReleaseRC1') { $method = 'YanyiBuild.BuildAndroidReleaseRC1' }
+if ($Target -eq 'WindowsEndlessRC1') { $method = 'YanyiBuild.BuildWindowsEndlessRC1' }
 if ($Target -eq 'WindowsStoryV1') { $method = 'YanyiBuild.BuildWindowsStoryV1' }
+if ($Target -eq 'AndroidStoryV1') { $method = 'YanyiBuild.BuildAndroidStoryV1' }
 if ($Target -eq 'Trio') { $method = 'UiTrioChecks.Run' }
 if ($Target -eq 'WindowsTrio') { $method = 'YanyiBuild.BuildWindowsTrio' }
 if ($Target -eq 'MobileB3') { $method = 'UiMobileChecks.RunB3' }
@@ -61,18 +75,20 @@ if ($Target -eq 'AndroidRoguelite') { $method = 'YanyiBuild.BuildAndroidRoguelit
 $arguments = @('-batchmode','-projectPath',('"' + $projectRoot + '"'),'-executeMethod',$method,'-logFile',('"' + $logFile + '"'))
 $playback = $Target -eq 'AudioPlayback' -or $Target -eq 'AudioRegressions'
 if ($playback) { $arguments += '-force-audio' } else { $arguments += '-quit' }
-if ($Target -notin @('StoryV1','Trio','MobileB3','MobileB2','Meta','Roguelite','Expansion','WideScreen','MobileUpgrade','Relief','UiRedesign','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','Race','Sensation','MapTopology') -and -not $playback) { $arguments += '-nographics' }
-if ($Target -in @('AndroidMobileB3','AndroidMobileB2','Android','AndroidFactionArmy','AndroidRace','AndroidSensation','AndroidRelief','AndroidMobileUpgrade','AndroidExpansion','AndroidRoguelite','AndroidMusicV3','AndroidMetaB1')) { $arguments += @('-buildTarget','Android') }
+if ($Target -notin @('StoryV1','Trio','MobileB3','MobileB2','Meta','Roguelite','Expansion','WideScreen','MobileUpgrade','Relief','UiRedesign','Ui','Jade','Harmony','Header','App','Experience','FactionArmy','Race','Sensation','MapTopology','EndlessV1','EndlessF1','EndlessF1Samples') -and -not $playback) { $arguments += '-nographics' }
+if ($Target -in @('AndroidMobileB3','AndroidMobileB2','Android','AndroidFactionArmy','AndroidRace','AndroidSensation','AndroidRelief','AndroidMobileUpgrade','AndroidExpansion','AndroidRoguelite','AndroidMusicV3','AndroidMetaB1','AndroidEndlessV1','AndroidStoryV1','AndroidReleaseRC1','AndroidReleaseRC2','AndroidReleaseRC3')) { $arguments += @('-buildTarget','Android') }
 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
 $startInfo.FileName = $UnityEditor
 $startInfo.Arguments = $arguments -join ' '
 $startInfo.UseShellExecute = $false
 $startInfo.CreateNoWindow = $true
-if ($Target -eq 'WindowsStoryV1') { $startInfo.EnvironmentVariables['YANYI_STORY_CHECKER'] = Join-Path $PSScriptRoot 'check_story_content.py' }
+if ($Target -in @('WindowsStoryV1','AndroidStoryV1','WindowsEndlessRC1','WindowsReleaseRC1','AndroidReleaseRC1','WindowsReleaseRC2','AndroidReleaseRC2','WindowsReleaseRC3','AndroidReleaseRC3')) { $startInfo.Environment.Add('YANYI_STORY_CHECKER', (Join-Path $PSScriptRoot 'check_story_content.py')) }
 # 部分命令环境省略此变量，Unity 6.3包管理器会因此收到未定义路径；仅补齐子进程环境。
-if ([string]::IsNullOrWhiteSpace($startInfo.EnvironmentVariables['ALLUSERSPROFILE'])) {
-    $startInfo.EnvironmentVariables['ALLUSERSPROFILE'] = [Environment]::GetFolderPath('CommonApplicationData')
+if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable('ALLUSERSPROFILE'))) {
+    $startInfo.Environment.Add('ALLUSERSPROFILE', [Environment]::GetFolderPath('CommonApplicationData'))
 }
+# RC2/RC3 的 IL2CPP 在小内存机器上限制并行编译，仅对构建子进程生效。
+if ($Target -in @('AndroidReleaseRC2','AndroidReleaseRC3') -and !$env:BEE_BUILD_THREADS) { $startInfo.Environment['BEE_BUILD_THREADS'] = '6' }
 $process = [System.Diagnostics.Process]::Start($startInfo)
 $process.WaitForExit()
 Get-Content -LiteralPath $logFile -Tail 45 -Encoding UTF8

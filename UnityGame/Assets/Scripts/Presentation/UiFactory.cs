@@ -95,6 +95,7 @@ namespace YanyiSandpan.Presentation
             panel.raycastTarget = true;
             Button button = panel.gameObject.AddComponent<Button>();
             button.targetGraphic = panel;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
             ColorBlock colors = button.colors;
             colors.normalColor = Color.white;
             colors.highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1);

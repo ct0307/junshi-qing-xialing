@@ -41,7 +41,7 @@ namespace YanyiSandpan.Presentation
             return button;
         }
 
-        private void Header(Transform root, string title, string subtitle, System.Action back, bool landscape = false)
+        private Text Header(Transform root, string title, string subtitle, System.Action back, bool landscape = false)
         {
             UiSkin.PageBackdrop(ui, root, true);
             Image ground = AppTheme.Box(ui, root, "绘卷底色", 0, 0, 1920, 1080,
@@ -55,7 +55,7 @@ namespace YanyiSandpan.Presentation
             UiFactory.ExpandHitArea(backBtn.Background, 12);
             Text heading = AppTheme.Title(ui, root, title, 232, 18, 540, 80, 44, InkWash.Silk);
             float subtitleX = 280 + heading.preferredWidth;
-            AppTheme.Label(ui, root, subtitle, subtitleX, 35, 1870 - subtitleX, 48, 23, InkWash.Gold);
+            return AppTheme.Label(ui, root, subtitle, subtitleX, 35, 1870 - subtitleX, 48, 23, InkWash.Gold);
         }
 
         // 独立启动封面页（纯净仪式感，零 HUD 干扰，点击主按钮进入「军师帅帐」主大厅）
@@ -263,7 +263,23 @@ namespace YanyiSandpan.Presentation
         public void Intel(RectTransform root, LevelDefinition level)
         {
             previewLevel = level.Id;
-            Header(root, level.Name + " · 敌将情报", level.Subtitle, game.ShowLevels);
+            Text subtitle = Header(root, level.Name + " · 敌将情报", level.Subtitle, game.ShowLevels);
+            StoryCatalog story = game.StoryContent;
+            const float storyIntelX = 1650f;
+            float subtitleX = subtitle.rectTransform.anchoredPosition.x;
+            if (game.StoryEnabled && story != null && story.HasChapter(level.Id)
+                && (!story.PreviewOnly || StoryProgress.IsPreviewLevel(level.Id))
+                && subtitleX + subtitle.preferredWidth <= storyIntelX - 24f)
+            {
+                Vector2 size = subtitle.rectTransform.sizeDelta;
+                size.x = storyIntelX - 24f - subtitleX;
+                subtitle.rectTransform.sizeDelta = size;
+                UiButton oldStory = AppTheme.Button(ui, root, "关前旧事", storyIntelX, 25, 218, 68,
+                    () => game.TryOpenStory(level.Id, false), InkWash.Glass, 25);
+                oldStory.Rect.name = "StoryIntel";
+                oldStory.Label.color = InkWash.Silk;
+                UiFactory.ExpandHitArea(oldStory.Background, 8);
+            }
             Image map = ui.Picture(root, level.MapResource, 44, 164, 1088, 612);
             map.name = "地形预览";
             BuildTacticalMapOverlay(map.transform, level, 0, 0, 1088, 612);

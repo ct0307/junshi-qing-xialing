@@ -414,6 +414,7 @@ namespace YanyiSandpan.Domain
             if (speed < 1 || speed > 3) throw new ArgumentOutOfRangeException("speed", "倍速仅支持1、2、3");
             Speed = speed;
         }
+        public int SimulationSteps { get; private set; }
         public void Tick(float realDeltaTime)
         {
             if (State != BattleState.Running || realDeltaTime <= 0 || float.IsNaN(realDeltaTime) || float.IsInfinity(realDeltaTime)) return;
@@ -424,7 +425,7 @@ namespace YanyiSandpan.Domain
             int steps = 0;
             while (accumulator + 0.0000001 >= Step && State == BattleState.Running && steps++ < 900)
             {
-                accumulator -= Step; clock += Step; Time = (float)clock;
+                accumulator -= Step; clock += Step; Time = (float)clock; SimulationSteps++;
                 stepMarchDelta = (float)ConsumeMarchTime(Step); marchClock += stepMarchDelta; MarchTime = (float)marchClock;
                 Advance((float)Step);
             }
@@ -464,11 +465,12 @@ namespace YanyiSandpan.Domain
                     TryResolveCleanWaveReward(completedSpawnWave);
                 }
             }
-            if (IsDrill && Trio == null) AdvanceDrill();
+            if (IsDrill && Trio == null && Endless == null) AdvanceDrill();
             AdvanceStratagemZones(delta);
             AdvanceEnemies(delta);
             if (State != BattleState.Running) return;
             if (Trio != null) AdvanceTrio();
+            else if (Endless != null) AdvanceEndless();
             else AdvanceCombat(delta);
             AdvanceFactionCombos();
             AdvanceStratagemAim(delta);
@@ -487,7 +489,7 @@ namespace YanyiSandpan.Domain
                     float delay = earlyPacing ? level.WavePacing.CountdownSeconds : level.Waves[CurrentWave].StartDelay;
                     nextWaveAt = MarchTime + delay;
                     if (CheckTriggerTacticDraft(CurrentWave) && IsDrill) TryPickTactic(pendingOptionIds[0]);
-                    if (IsDrill && Trio == null) SaveDrillWave();
+                    if (IsDrill && Trio == null) { if (Endless == null) SaveDrillWave(); else { AdvanceDispatchWindow(); SaveEndlessCheckpoint(); } }
                 }
             }
             if (CurrentWave == TotalWaves && !waveActive && Enemies.Count == 0) Finish(BattleState.Victory);
@@ -496,6 +498,7 @@ namespace YanyiSandpan.Domain
         {
             WaveDefinition wave = IsDrill ? DrillWave(CurrentWave + 1) : level.Waves[CurrentWave];
             if (Trio != null) TuneTrioWave(wave);
+            else if (Endless != null) TuneEndlessWave(wave);
             CurrentWave++;
             waveActive = true;
             foreach (HeroUnit hero in Heroes) { hero.WaveBenefitUsed = 0; hero.LeakedHealUsed = false; hero.WaveSupplyPaid = 0; hero.WaveSupplyBudget = 12 + 3 * hero.Level; }
@@ -554,7 +557,7 @@ namespace YanyiSandpan.Domain
                 if (Time < enemy.WarningUntil) factor *= 0.35f;
                 if (IsRecovering(enemy)) factor *= 0.6f;
                 // 无尽兵群先冲出入口，再按兵种速度展开。
-                if (IsDrill && enemy.Travelled < 960) factor *= 1f + 2.6f * (1f - enemy.Travelled / 960);
+                if (IsDrill && enemy.Travelled < 960) factor *= 1f + (AutoEndless ? .5f : 2.6f) * (1f - enemy.Travelled / 960);
                 enemy.Travelled += enemy.MoveSpeed * factor * stepMarchDelta; Place(enemy);
                 if (enemy.Progress < 1) continue;
                 // 在移除前复制抵城信息，复盘不依赖已消费事件或可变敌军对象。
@@ -661,6 +664,7 @@ namespace YanyiSandpan.Domain
         private void Finish(BattleState state, string reason = null)
         {
             State = state;
+            if (Endless != null) RetireZhaoMarks(true);
             defeatReason = state == BattleState.Defeat ? reason ?? "城池失守" : "";
             Emit(state == BattleState.Victory ? "victory" : "defeat", null, new Point2(), new Point2(), 0, reason ?? (state == BattleState.Victory ? "守城成功" : "城池失守"));
         }

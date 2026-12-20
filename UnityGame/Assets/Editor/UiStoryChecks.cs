@@ -31,12 +31,9 @@ public static class UiStoryChecks
             GameDatabase database = LoadDatabase();
             TextAsset storyAsset = Resources.Load<TextAsset>("Game/Story/guijin-v1");
             Require(storyAsset != null, "缺少 Game/Story/guijin-v1.json");
-            string runtimeJson = storyAsset.text;
-
+            string fullJson = storyAsset.text;
+            string runtimeJson = ReplaceOnce(fullJson, "\"PreviewOnly\": false", "\"PreviewOnly\": true");
             StoryCatalog preview = VerifyCatalogTolerance(database, runtimeJson);
-            Require(preview.PreviewOnly, "运行时目录应为 PreviewOnly=true（首版黄巾样板）");
-
-            string fullJson = ReplaceOnce(runtimeJson, "\"PreviewOnly\": true", "\"PreviewOnly\": false");
             StoryCatalog full = StoryCatalog.Parse(fullJson, database);
             Require(full.Enabled && !full.PreviewOnly && full.ChapterCount == 5, "PreviewOnly=false 正式目录解析失败");
 
@@ -54,6 +51,12 @@ public static class UiStoryChecks
             VerifyStoryPrepLifecycle(database, preview, full, previewDir);
             VerifyStoryResultFlow(database, preview, full, runtimeJson, previewDir);
             VerifyPreviewJourney(database, preview, previewDir);
+            VerifyWholeScroll(database, full, fullDir);
+            VerifyStoryIntelAndSeals(database, preview, full, fullDir);
+            VerifyStoryFullAcceptance(database, full, fullJson, fullDir);
+            VerifyStoryCollectionPilot(database, full, fullDir);
+            VerifyStoryCollectionNight(database, full);
+            VerifyCollectionBatches(database, full, preview, fullDir);
             Debug.Log("StoryV1 验收通过：目录容错、预览/全卷、关闭与损坏目录、Meta 关闭、普通读档只读、无故事封面/帅帐/出征、G05 阅读层独立开关与射线拦截、G06 帅帐入口/静默提示/三分辨率/看板交互与原三击开战、G07 备战委托布局/生命周期/重试/演武隔离，以及 G08 战报入口/判定表/全领翻页开关信件/重复提交均通过。批次=" + batch);
         }
         finally
@@ -1022,6 +1025,762 @@ public static class UiStoryChecks
         VerifyStoryResultDrillSuppressed(db, preview, output);
     }
 
+
+    private static void VerifyWholeScroll(GameDatabase db, StoryCatalog full, string output)
+    {
+        // 终局先胜：正文不预支归人，缺项按演义固定顺序，跳转只翻书。
+        CheckStoryResultRow(db, full, "finale", "normal", null, null, null,
+            "看后续", "ending", full.Interim.Title, false, "g10-interim", output, scene =>
+            {
+                RectTransform book = scene.Flow.StoryOverlay;
+                string body = FindText(book, StoryBookView.BodyName).text;
+                Require(body.Contains("陶碗、车牌、量斗、船钉") && !body.Contains("闻舟") && !body.Contains("田穗")
+                    && !body.Contains("苗婆") && !body.Contains("石七"), "暂篇应按序列缺项，不预写归人");
+                BattleSession session = scene.Flow.CurrentSession;
+                Button missing = FindButton(book, "StoryPrimaryLink");
+                Require(missing != null && missing.gameObject.activeInHierarchy, "暂篇缺少首件缺物入口");
+                RaycastClick(scene, missing);
+                Require(scene.Flow.StoryPageId == "huangjin" && !scene.Flow.StoryShowingAfter
+                    && scene.Flow.CurrentSession == session && scene.Flow.CurrentSession.State == BattleState.Victory,
+                    "缺物入口应翻到黄巾旧事，不开启战斗");
+            });
+
+        string[] ids = StoryProgress.LevelIds.ToArray();
+        string[] names = { "prologue", "huangjin", "hulao", "guandu", "chibi", "finale", "ending", "extra" };
+        var bag = new StoryProgressBag();
+        var storage = new CountingMetaStorage();
+        GameDatabase fixture = db;
+        foreach (string id in ids) fixture = StoryBattleFixture(fixture, id, "perfect");
+        var meta = StoryResultMeta(fixture, bag.Progress, storage, null, null);
+        using (var scene = new UiRefinementChecks.Scene(fixture, bag.Progress, meta))
+        {
+            EnterStoryHub(scene, full);
+            foreach (string id in ids)
+            {
+                BattleSession session = StoryFight(scene, fixture, id, "perfect", false);
+                scene.Flow.CompleteBattle(session);
+                string expected = id == "finale" ? "读终章" : "读回信";
+                Require(StoryResultButtonLabel(scene.Root) == expected && scene.Flow.StoryLastNewLevelId == id,
+                    "顺序守成入口或记录错误：" + id);
+                RaycastClick(scene, FindButton(scene.Root, "StoryResultRead"));
+                RectTransform book = scene.Flow.StoryOverlay;
+                var actual = book.GetComponentsInChildren<Button>(true)
+                    .Where(x => x.name.StartsWith("StoryNav_", StringComparison.Ordinal))
+                    .Select(x => x.name.Substring("StoryNav_".Length)).ToList();
+                Require(SameSequence(actual, names), "全卷左栏八项顺序错误");
+                if (id == "chibi")
+                {
+                    RaycastClick(scene, FindButton(book, "StoryNav_ending"));
+                    Require(!FindText(book, StoryBookView.BodyName).gameObject.activeInHierarchy
+                        && FindText(book, StoryBookView.ConditionName).text.Contains("群雄终局"), "四物齐但未过终局只应提示终局");
+                }
+                if (id == "finale")
+                {
+                    RaycastClick(scene, FindButton(book, "StorySecondaryLink"));
+                    Require(scene.Flow.StoryPageId == "extra" && FindText(book, StoryBookView.BodyName).text == full.Extra.Body,
+                        "全完美应可在终章直达番外");
+                    RaycastClick(scene, FindButton(book, "StoryPrimaryLink"));
+                    Require(scene.Flow.StoryPageId == "finale" && scene.Flow.StoryShowingAfter,
+                        "番外应可回本局军图回信");
+                    Shot(scene, 1920, 1080, Path.Combine(output, "g10-map-reply.png"));
+                }
+                scene.Flow.HandleBack();
+            }
+            Require(ids.All(id => bag.Progress.IsCleared(id)) && ids.All(id => meta.Profile.PerfectLevelIds.Contains(id)),
+                "顺序实跑未形成五关全完美");
+        }
+
+        // 历史五胜：帅帐只有看军图，不假造“本关”，未满完美时不泄露番外。
+        using (var scene = new UiRefinementChecks.Scene(db, ProgressWithCleared(ids)))
+        {
+            EnterStoryHub(scene, full);
+            RaycastClick(scene, FindButton(scene.Root, "StoryHub"));
+            RectTransform book = scene.Flow.StoryOverlay;
+            Button map = FindButton(book, "StoryPrimaryLink");
+            Require(map != null && map.GetComponentInChildren<Text>().text == "看军图", "历史档帅帐应只给看军图");
+            RaycastClick(scene, map);
+            Require(scene.Flow.StoryPageId == "finale" && scene.Flow.StoryShowingAfter, "看军图应到终局回信");
+            RaycastClick(scene, FindButton(book, StoryBookView.ToggleName));
+            Require(!scene.Flow.StoryShowingAfter && FindText(book, StoryBookView.BodyName).text == full.FindChapter("finale").Before,
+                "军图回信须可切回旧事");
+            RaycastClick(scene, FindButton(book, "StoryNav_extra"));
+            Require(!FindText(book, StoryBookView.BodyName).gameObject.activeInHierarchy
+                && FindText(book, StoryBookView.ConditionName).text.Contains("黄巾演武"), "未完美历史档应只见番外条件和缺项");
+        }
+        Debug.Log("G10 六条整卷链：顺序五关、终局先胜、只差赤壁（战报判定表）、四物未打终局、全完美、历史全通。");
+    }
+
+
+    private static void VerifyStoryIntelAndSeals(GameDatabase db, StoryCatalog preview, StoryCatalog full, string output)
+    {
+        ResetSafeArea();
+        string[] cleared = { "huangjin", "hulao", "finale" };
+        var bag = new StoryProgressBag();
+        bag.SeedCleared(cleared);
+        var meta = StoryResultMeta(db, bag.Progress, new CountingMetaStorage(), cleared, new[] { "hulao" });
+        using (var scene = new UiRefinementChecks.Scene(db, bag.Progress, meta))
+        {
+            EnterStoryHub(scene, full);
+            int[] widths = { 1920, 2400, 1920 }, heights = { 1080, 1080, 1200 };
+            foreach (string id in StoryProgress.LevelIds)
+            {
+                LevelDefinition level = db.FindLevel(id);
+                scene.Flow.ShowIntel(level);
+                Button intel = FindButton(scene.Root, "StoryIntel");
+                Require(intel != null && intel.gameObject.activeInHierarchy, "全卷情报缺少关前旧事：" + id);
+                string tactic = "军令 · " + level.Stratagem.Name;
+                Require(HasVisibleStoryText(scene.Root, tactic) && HasVisibleStoryText(scene.Root, "竞速最快")
+                    && FindRect(scene.Root, "地形预览") != null, "关前旧事不替换真实情报：" + id);
+                for (int i = 0; i < widths.Length; i++)
+                {
+                    int width = widths[i], height = heights[i];
+                    Shot(scene, width, height, Path.Combine(output, "g11-intel-entry-" + id + "-" + width + "x" + height + ".png"));
+                    RequireButtonInScreen(scene, intel, width, height, id);
+                    RaycastClick(scene, intel);
+                    RectTransform reading = scene.Flow.StoryOverlay;
+                    Require(reading != null && scene.Flow.StoryPageId == id && !scene.Flow.StoryShowingAfter
+                        && FindText(reading, StoryBookView.BodyName).text == full.FindChapter(id).Before,
+                        "关前旧事未进入指定关 Before：" + id);
+                    string seal = FindText(reading, "StoryObjectStatus").text;
+                    Require(FindText(reading, "StoryObjectMark").text == full.FindChapter(id).ObjectName,
+                        "文字图记物件错误：" + id);
+                    if (id == "finale") Require(seal.Contains("已封存"), "暂篇军图应标封存");
+                    else if (id == "hulao") Require(seal.Contains("已修复") && seal.Contains("加笔"), "完美物件应区分加笔");
+                    else if (id == "huangjin") Require(seal.Contains("已修复") && !seal.Contains("加笔"), "普通守成不能显示加笔");
+                    else Require(seal.Contains("待守成"), "未胜物件不得显示修复：" + id);
+                    Shot(scene, width, height, Path.Combine(output, "g11-intel-" + id + "-" + width + "x" + height + ".png"));
+                    RaycastClick(scene, FindButton(reading, StoryBookView.CloseName));
+                    Require(!scene.Flow.StoryOpen && scene.Flow.PageKind == "Intel" && scene.Flow.CurrentLevel == level
+                        && scene.Flow.CurrentSession == null && FindButton(scene.Root, "StoryIntel") == intel,
+                        "关前旧事关闭不应换关、开战或重建情报：" + id);
+                }
+            }
+            scene.Flow.InitializeStory(preview);
+            scene.Flow.ShowIntel(db.FindLevel("hulao"));
+            Require(FindButton(scene.Root, "StoryIntel") == null, "预览外关卡不应出现副入口");
+            scene.Flow.InitializeStory(null);
+            scene.Flow.ShowIntel(db.FindLevel("huangjin"));
+            Require(FindButton(scene.Root, "StoryIntel") == null, "关闭剧情后不应出现副入口");
+        }
+
+        using (var scene = new UiRefinementChecks.Scene(db, ProgressWithCleared(StoryProgress.LevelIds.ToArray())))
+        {
+            EnterStoryHub(scene, full);
+            scene.Flow.ShowIntel(db.FindLevel("finale"));
+            RaycastClick(scene, FindButton(scene.Root, "StoryIntel"));
+            Require(FindText(scene.Flow.StoryOverlay, "StoryObjectStatus").text.Contains("已改图"), "五胜军图应标改图");
+        }
+        Debug.Log("G11 五关 × 三尺寸，关前旧事真实射线打开/关闭，图记待守成、已修复、加笔、封存与改图通过。");
+    }
+
+    private static void RequireButtonInScreen(UiRefinementChecks.Scene scene, Button button, int width, int height, string id)
+    {
+        Rect rect = ScreenRect(scene, (RectTransform)button.transform, width, height);
+        Require(rect.xMin >= 0f && rect.yMin >= 0f && rect.xMax <= width && rect.yMax <= height,
+            id + " 情报副入口超出屏幕 " + width + "x" + height + "：" + rect);
+        Rect map = ScreenRect(scene, FindRect(scene.Root, "地形预览"), width, height);
+        Require(!rect.Overlaps(map), id + " 情报副入口覆盖地图");
+    }
+
+
+    private static void VerifyStoryCollectionPilot(GameDatabase db, StoryCatalog full, string output)
+    {
+        ResetSafeArea();
+        var bag = new StoryProgressBag();
+        var storage = new CountingMetaStorage();
+        var meta = StoryResultMeta(db, bag.Progress, storage, null, null);
+        using (var scene = new UiRefinementChecks.Scene(db, bag.Progress, meta))
+        {
+            EnterStoryHub(scene, full);
+            Require(!scene.Flow.TryOpenStoryCollection("liu_bei"), "帅帐不能直开名将收藏");
+            scene.Flow.ShowMetaRoster();
+            FindButton(scene.Root, "名将卡_liu_bei").onClick.Invoke();
+            Button roster = FindButton(scene.Root, "StoryCollectionEntry");
+            RectTransform career = FindRect(scene.Root, "生涯战绩底");
+            Require(roster != null && career != null, "逸闻入口或原生涯信息缺失");
+            bag.ResetCounts(); storage.ResetCounts();
+            RaycastClick(scene, roster);
+            RectTransform overlay = scene.Flow.StoryOverlay;
+            int total = StoryCollectionCatalog.Load(db).Entries.Count;
+            Require(overlay != null && FindText(overlay, "StoryCollectionCount").text.EndsWith("0 / " + total), "空档逸闻计数不符");
+            Require(FindText(overlay, "StoryCollectionBody").text.Contains("出阵并完成一次战役结算"), "未出阵应只读解锁条件");
+            Require(FindText(overlay, "StoryCollectionSource").text.Length == 0, "锁定逸闻不应泄露出处和内容");
+            Require(FindButton(overlay, "StoryCollectionHero_zhao_yun") == null, "第一页混入其他页的人物");
+            Shot(scene, 1920, 1080, Path.Combine(output, "g15-roster-locked.png"));
+            RaycastClick(scene, FindButton(overlay, "StoryCollectionNightTab"));
+            Require(FindText(overlay, "StoryCollectionCount").text == "归津夜话"
+                && !FindRect(overlay, "StoryCollectionDirectory").GetComponentsInChildren<Text>().Any(t => t.text.Contains("待出阵"))
+                && FindText(overlay, "StoryCollectionSource").text == "架空演绎", "夜话误标出阵限制");
+            RaycastClick(scene, FindButton(overlay, "StoryCollectionAnecdoteTab"));
+            Require(FindText(overlay, "StoryCollectionSource").text == ""
+                && FindText(overlay, "StoryCollectionBody").text.Contains("出阵并完成一次战役结算"), "从夜话切回泄露锁定逸闻");
+            scene.Flow.HandleBack();
+            Require(scene.Flow.PageKind == "MetaRoster" && FindRect(scene.Root, "生涯战绩底") == career
+                && FindButton(scene.Root, "StoryCollectionEntry") == roster, "关闭逸闻不应重建名将录");
+            Require(bag.Writes == 0 && bag.Saves == 0 && storage.Writes == 0 && storage.Saves == 0,
+                "读逸闻不应写回战役或 Meta 存档");
+        }
+    }
+
+
+    private static void VerifyStoryCollectionNight(GameDatabase db, StoryCatalog full)
+    {
+        string[,] pairs = {
+            { "huangjin", "liu_bei", "guan_yu", "先开哪扇门" },
+            { "guandu", "cao_cao", "xun_yu", "绕路几日" },
+            { "chibi", "lu_su", "sun_shangxiang", "两笔船钱" },
+            { "hulao", "lv_bu", "zhang_jiao", "等一盏灯" }
+        };
+        for (int i = 0; i < pairs.GetLength(0); i++)
+            for (int won = 0; won <= 1; won++)
+            {
+                ResetSafeArea();
+                var bag = new StoryProgressBag();
+                if (won != 0) bag.SeedCleared(pairs[i, 0]);
+                var storage = new CountingMetaStorage();
+                var meta = StoryResultMeta(db, bag.Progress, storage, null, null);
+                using (var scene = new UiRefinementChecks.Scene(db, bag.Progress, meta))
+                {
+                    EnterStoryHub(scene, full);
+                    scene.Flow.ShowMetaRoster();
+                    bag.ResetCounts(); storage.ResetCounts();
+                    string shared = null;
+                    for (int n = 1; n <= 2; n++)
+                    {
+                        Require(scene.Flow.TryOpenStoryCollection(pairs[i, n]), "夜话未打开对应人物");
+                        RectTransform book = scene.Flow.StoryOverlay;
+                        RaycastClick(scene, FindButton(book, "StoryCollectionNightTab"));
+                        string story = FindText(book, "StoryCollectionBody").text;
+                        Require(FindText(book, "StoryCollectionSource").text == "架空演绎"
+                            && story.Contains(pairs[i, 3]) && story.Contains("归来后") == (won != 0), "夜话串人、通关条件或来源不符");
+                        string portion = story.Substring(story.IndexOf(pairs[i, 3], StringComparison.Ordinal));
+                        Require(shared == null || shared == portion, "同组两端的双人故事不一致");
+                        shared = portion;
+                        scene.Flow.HandleBack();
+                    }
+                    Require(bag.Writes == 0 && bag.Saves == 0 && storage.Writes == 0 && storage.Saves == 0,
+                        "读夜话不应写档");
+                }
+            }
+    }
+
+    // 直接从资源取期望文案。变更开关和损坏字段的演练只在内存副本进行。
+    [Serializable]
+    private class CollectionPart
+    {
+        public string Task = "";
+        public bool Enabled = false;
+        public StoryAnecdote[] Anecdotes = new StoryAnecdote[0];
+        public NoteText[] NightNotes = new NoteText[0];
+        public NoteText[] Epigraphs = new NoteText[0];
+    }
+
+    [Serializable]
+    private sealed class NoteText
+    {
+        public string CardId = "", HeroId = "", Motive = "", Line = "";
+    }
+
+    [Serializable]
+    private sealed class CollectionFile : CollectionPart
+    {
+        public int SchemaVersion = 0;
+        public string[] PilotCardIds = null;
+        public CollectionPart[] Batches = null;
+    }
+
+    private static void VerifyCollectionBatches(GameDatabase db, StoryCatalog full, StoryCatalog preview, string output)
+    {
+        string json = Resources.Load<TextAsset>("Game/Story/collections-v1").text;
+        var data = JsonUtility.FromJson<CollectionFile>(json);
+        string[] order = { "G18a", "G18b", "G18c", "G18d", "G18e1", "G18e2", "G18e3" };
+        Require(data.Batches != null && data.Batches.Select(b => b.Task).SequenceEqual(order), "G18 七批数据不全或顺序错误");
+        var active = new[] { (CollectionPart)data }.Concat(data.Batches.Where(b => b.Enabled)).ToList();
+        var heroes = active.SelectMany(b => b.Anecdotes ?? new StoryAnecdote[0]).ToArray();
+        var notes = active.SelectMany(b => b.NightNotes ?? new NoteText[0]).ToDictionary(x => x.HeroId);
+        var cards = active.SelectMany(b => b.Epigraphs ?? new NoteText[0]).ToDictionary(x => x.CardId);
+        var loaded = StoryCollectionCatalog.Load(db);
+        Require(loaded.Entries.Select(x => x.HeroId).SequenceEqual(heroes.Select(x => x.HeroId)), "实际收录顺序不符");
+        foreach (var card in db.TacticCards)
+            Require(loaded.ReadEpigraph(card.Id) == (cards.ContainsKey(card.Id) ? cards[card.Id].Line : ""), "题记错配 " + card.Id);
+
+        var batches = data.Batches;
+        for (int i = 0; i <= batches.Length; i++)
+        {
+            data.Batches = batches.Take(i).ToArray();
+            var staged = StoryCollectionCatalog.Parse(JsonUtility.ToJson(data), db);
+            int expectedHeroes = 8 + 9 * data.Batches.Take(4).Count(b => b.Enabled);
+            int expectedCards = 5 + data.Batches.Skip(4).Where(b => b.Enabled).Sum(b => b.Task == "G18e3" ? 7 : 8);
+            Require(staged.Entries.Count == expectedHeroes && db.TacticCards.Count(c => staged.ReadEpigraph(c.Id) != "") == expectedCards,
+                "收藏逐批累计数错误 " + i);
+            Debug.Log("收藏逐批验收 " + (i == 0 ? "试点" : batches[i - 1].Task) + " 武将 " + expectedHeroes + " 军策 " + expectedCards);
+        }
+        foreach (var batch in batches.Where(b => b.Enabled))
+        {
+            batch.Enabled = false;
+            var off = StoryCollectionCatalog.Parse(JsonUtility.ToJson(data), db);
+            batch.Enabled = true;
+            // 在最后一条造错，不能让前几条残留，其他批次仍须可用。
+            bool isHero = batch.Anecdotes != null && batch.Anecdotes.Length > 0;
+            NoteText last = isHero ? batch.NightNotes.Last() : batch.Epigraphs.Last();
+            string line = last.Line;
+            last.Line = "";
+            var broken = StoryCollectionCatalog.Parse(JsonUtility.ToJson(data), db);
+            last.Line = line;
+            foreach (var catalog in new[] { off, broken })
+            {
+                var remaining = active.Where(b => b != batch);
+                Require(catalog.Entries.Select(h => h.HeroId).SequenceEqual(remaining.SelectMany(b => b.Anecdotes ?? new StoryAnecdote[0]).Select(h => h.HeroId)),
+                    batch.Task + " 关闭或损坏后逸闻串批");
+                foreach (var entry in cards.Values)
+                    Require(catalog.ReadEpigraph(entry.CardId) == (!isHero && batch.Epigraphs.Contains(entry) ? "" : entry.Line),
+                        batch.Task + " 关闭或损坏后题记串批 " + entry.CardId);
+            }
+        }
+
+        VerifyCollectionPages(db, full, heroes, notes, output);
+        VerifyTacticNotes(db, full, preview, cards, output);
+        Debug.Log("G18 验收通过，逐批加载、关闭和坏批隔离，逸闻和夜话各 " + heroes.Length + "，军策题记 " + cards.Count);
+    }
+
+    private static void VerifyCollectionPages(GameDatabase db, StoryCatalog full, StoryAnecdote[] heroes,
+        Dictionary<string, NoteText> notes, string output)
+    {
+        foreach (int count in new[] { 1, heroes.Length })
+        {
+            ResetSafeArea();
+            var bag = new StoryProgressBag();
+            var storage = new CountingMetaStorage();
+            var seed = StoryResultMeta(db, bag.Progress, storage, null, null);
+            for (int i = heroes.Length - count; i < heroes.Length; i++)
+                seed.Profile.HeroStats.Add(new HeroCareerStat { HeroId = heroes[i].HeroId, DeployCount = 1 });
+            seed.SaveProfile();
+            var meta = StoryResultMeta(db, bag.Progress, storage, null, null);
+            using (var scene = new UiRefinementChecks.Scene(db, bag.Progress, meta))
+            {
+                EnterStoryHub(scene, full);
+                scene.Flow.ShowMetaRoster();
+                string selected = count == 1 ? heroes.Last().HeroId : heroes.First().HeroId;
+                FindButton(scene.Root, "名将卡_" + selected).onClick.Invoke();
+                bag.ResetCounts();
+                storage.ResetCounts();
+                RaycastClick(scene, FindButton(scene.Root, "StoryCollectionEntry"));
+                var book = scene.Flow.StoryOverlay;
+                Require(FindText(book, "StoryCollectionCount").text.EndsWith(count + " / " + heroes.Length)
+                    && FindText(book, "StoryCollectionBody").text == (count == 1 ? heroes.Last() : heroes.First()).Body,
+                    "旧档出阵数或从将牌定位失败");
+                if (count == 1)
+                {
+                    Shot(scene, 2400, 1080, Path.Combine(output, "g18-last-page.png"));
+                    RaycastClick(scene, FindActiveButtonByText(book, "上一页"));
+                    Require(FindText(book, "StoryCollectionSource").text == "", "旧档未出阵将领泄露出处");
+                }
+                else for (int i = 0; i < heroes.Length; i++)
+                {
+                    var hero = heroes[i];
+                    if (i > 0 && i % 8 == 0) RaycastClick(scene, FindActiveButtonByText(book, "下一页"));
+                    RaycastClick(scene, FindButton(book, "StoryCollectionHero_" + hero.HeroId));
+                    var source = FindText(book, "StoryCollectionSource");
+                    var body = FindText(book, "StoryCollectionBody");
+                    Require(body.text == hero.Body && source.text == hero.Source && source.preferredWidth <= source.rectTransform.rect.width + 1
+                        && FindText(book, "StoryCollectionTitle").text == db.FindHero(hero.HeroId).Name + " · " + hero.Title,
+                        "逸闻正文、出处或标题错误 " + hero.HeroId);
+                    if (hero.HeroId == "gan_ning" || hero.HeroId == "ju_yi" || hero.HeroId == "pang_tong")
+                        Shot(scene, 1920, 1080, Path.Combine(output, "g18-" + hero.HeroId + ".png"));
+                    RaycastClick(scene, FindButton(book, "StoryCollectionNightTab"));
+                    var note = notes[hero.HeroId];
+                    Require(source.text == "架空演绎" && body.text.StartsWith(note.Motive + "\n" + note.Line, StringComparison.Ordinal),
+                        "夜话错配 " + hero.HeroId);
+                    if (hero.HeroId == "taishi_ci") Shot(scene, 1920, 1200, Path.Combine(output, "g18-night.png"));
+                    RaycastClick(scene, FindButton(book, "StoryCollectionAnecdoteTab"));
+                }
+                RaycastClick(scene, FindButton(book, "StoryCollectionClose"));
+                Require(scene.Flow.StoryOverlay == null && bag.Writes == 0 && bag.Saves == 0 && storage.Writes == 0 && storage.Saves == 0,
+                    "翻页回看产生存档写入或无法关闭");
+            }
+        }
+    }
+
+    private static void VerifyTacticNotes(GameDatabase db, StoryCatalog full, StoryCatalog preview,
+        Dictionary<string, NoteText> cards, string output)
+    {
+        foreach (var story in new[] { full, preview })
+        {
+            ResetSafeArea();
+            using (var scene = new UiRefinementChecks.Scene(db))
+            {
+                EnterStoryHub(scene, story);
+                var level = db.FindLevel("huangjin");
+                scene.Flow.BeginBattle(level, new List<string>(level.RecommendedRoster));
+                var session = scene.Flow.CurrentSession;
+                var picked = (List<PickedTacticEntry>)typeof(BattleSession)
+                    .GetField("pickedTactics", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(session);
+                var capsule = FindButton(scene.Root, "已选军策胶囊");
+                capsule.onClick.Invoke();
+                Require(FindRect(scene.Root, "已选军策浮窗") != null && FindRect(scene.Root, "已选军策行_1") == null, "空总览异常");
+                FindButton(scene.Root, "关闭军策总览").onClick.Invoke();
+                for (int start = 0; start < db.TacticCards.Count; start += 3)
+                {
+                    picked.Clear();
+                    foreach (var card in db.TacticCards.Skip(start).Take(3))
+                        picked.Add(new PickedTacticEntry { CardId = card.Id, Name = card.Name, Summary = card.Summary,
+                            Rarity = card.Rarity, Archetype = card.Archetype, Stacks = card.MaxStacks > 1 ? 2 : 1 });
+                    string before = BattleTacticModalView.BuildResultSummaryLine(session);
+                    float time = session.Time;
+                    capsule.onClick.Invoke();
+                    var overview = FindRect(scene.Root, "已选军策浮窗");
+                    for (int i = 0; i < picked.Count; i++)
+                    {
+                        var entry = picked[i];
+                        var row = FindRect(overview, "已选军策行_" + (i + 1));
+                        var note = FindText(row, "StoryTacticNote_" + entry.CardId);
+                        bool show = !story.PreviewOnly && cards.ContainsKey(entry.CardId);
+                        Require(show ? note != null && note.isActiveAndEnabled && note.text == "题记 · " + cards[entry.CardId].Line : note == null,
+                            "题记未按开关显示或内容有误 " + entry.CardId);
+                        var texts = row.GetComponentsInChildren<Text>();
+                        Require(texts.Any(t => t.text == entry.Summary) && texts.Any(t => t.text.Contains(entry.Name + (entry.Stacks > 1 ? " ×2" : ""))),
+                            "题记挤占原说明或叠层 " + entry.CardId);
+                    }
+                    if (!story.PreviewOnly && (start == 0 || start == 12 || start == 24))
+                        Shot(scene, 1920, 1080, Path.Combine(output, "g18-tactics-" + start + ".png"));
+                    FindButton(scene.Root, "关闭军策总览").onClick.Invoke();
+                    Require(FindRect(scene.Root, "已选军策浮窗") == null && session.Time == time
+                        && BattleTacticModalView.BuildResultSummaryLine(session) == before, "查看总览改变了军策或时间");
+                }
+            }
+        }
+    }
+
+    private static void VerifyStoryFullAcceptance(GameDatabase db, StoryCatalog full, string json, string output)
+    {
+        foreach (string id in StoryProgress.LevelIds)
+            VerifyStoryBattleParity(db, full, id, "perfect");
+        VerifyStoryBattleParity(db, full, "huangjin", "normal");
+        VerifyStoryBattleParity(db, full, "huangjin", "loss");
+
+        VerifyFullReadOnlyRecovery(db, full);
+        VerifyStoryFaultBoundaries(db, full);
+        VerifyStoryBackgroundResult(db, full);
+        VerifyStoryDrillResume(db, full);
+        VerifyStoryResultDrillSuppressed(db, full, output);
+        CaptureFullAcceptanceMatrix(db, full, json, output);
+        UiMetaChecks.VerifyRosterBio(Path.Combine(output, "g12-roster"));
+        Debug.Log("G12：战斗开关一致性、备份与历史阅读只读、整卷演武隔离、三比例截图和名将录验证通过。");
+    }
+
+    private static void VerifyStoryBattleParity(GameDatabase db, StoryCatalog full, string id, string outcome)
+    {
+        string baseline = RunStoryParityBattle(db, null, id, outcome);
+        string enabled = RunStoryParityBattle(db, full, id, outcome);
+        Require(baseline == enabled, "V01 剧情开关改变了战斗或已写战绩： " + id + "/" + outcome
+            + " 关闭=" + baseline + " 开启=" + enabled);
+        Debug.Log("V01 同种子、同布阵/选策、两倍速： " + id + "/" + outcome + " " + enabled);
+    }
+
+    private static string RunStoryParityBattle(GameDatabase db, StoryCatalog catalog, string id, string outcome)
+    {
+        ResetSafeArea();
+        GameDatabase fixture = StoryBattleFixture(db, id, outcome);
+        var bag = new StoryProgressBag();
+        var storage = new CountingMetaStorage();
+        var meta = StoryResultMeta(fixture, bag.Progress, storage, null, null);
+        using (var scene = new UiRefinementChecks.Scene(fixture, bag.Progress, meta))
+        {
+            scene.Flow.InitializeStory(catalog);
+            var level = fixture.FindLevel(id);
+            scene.Flow.BeginBattle(level, new List<string> { "zhao_yun" });
+            BattleSession first = scene.Flow.CurrentSession;
+            RunStoryParitySession(scene, first, outcome);
+            scene.Flow.CompleteBattle(first);
+            string firstResult = StoryParityEvidence(first, bag, meta, id);
+            Require((FindButton(scene.Root, "StoryResultRead") != null) == (catalog != null), "V01 剧情按钮没有随开关切换");
+            if (outcome != "loss") return firstResult;
+
+            scene.Flow.RetrySameFormation();
+            BattleSession retry = scene.Flow.CurrentSession;
+            Require(retry != null && retry != first, "V01 原阵再战未开启新会话");
+            RunStoryParitySession(scene, retry, outcome);
+            scene.Flow.CompleteBattle(retry);
+            return firstResult + "/" + StoryParityEvidence(retry, bag, meta, id);
+        }
+    }
+
+    private static void RunStoryParitySession(UiRefinementChecks.Scene scene, BattleSession session, string outcome)
+    {
+        MethodInfo seed = typeof(BattleSession).GetMethod("InitializeTactics", BindingFlags.Instance | BindingFlags.NonPublic);
+        Require(seed != null, "V01 找不到只供验收的固定种子接点");
+        seed.Invoke(session, new object[] { 18363013u });
+        Require(session.TacticSeed == 18363013u, "V01 未使用固定种子");
+        if (outcome == "perfect") Require(session.TryRecruit("zhao_yun", 0) == null, "V01 布阵失败");
+        session.SetSpeed(2);
+        session.Start();
+        for (int i = 0; i < 5000 && session.State != BattleState.Victory && session.State != BattleState.Defeat; i++)
+        {
+            if (session.State == BattleState.TacticDraft)
+            {
+                TacticDraftState draft = session.PendingTacticDraft;
+                Require(draft != null && draft.Options != null && draft.Options.Count > 0, "V01 选策无选项");
+                Require(session.TryPickTactic(draft.Options[0].Id) == null, "V01 固定选择首张可用卡失败");
+            }
+            scene.Flow.Tick(.05f);
+        }
+        Require(session.State == (outcome == "loss" ? BattleState.Defeat : BattleState.Victory), "V01 实际胜负不符");
+    }
+
+    private static string StoryParityEvidence(BattleSession session, StoryProgressBag bag, MetaProfileService meta, string id)
+    {
+        // 只比实质成绩，不比较记录生成时间戳。
+        FastestRecord best = bag.Progress.GetFastestRecord(id, session.RuleVersion);
+        FastestRecord recent = bag.Progress.GetRecentRecord(id, session.RuleVersion);
+        RaceRecord race = bag.Progress.GetRaceRecord(id, session.RuleVersion);
+        return string.Join("|", new object[] { session.State, session.CastleHealth, session.LeakedCount,
+            session.DefeatedBossCount, session.BossBreachCount, session.Gold, session.GoldSpent, session.ElapsedSeconds,
+            session.RaceElapsedSeconds, session.SpeedMask, meta.Profile.MeritBalance, meta.Profile.TotalBattles,
+            meta.Profile.PerfectLevelIds.Contains(id), bag.Progress.IsCleared(id), bag.Progress.GetBestCastle(id),
+            best == null ? "-" : best.ElapsedMilliseconds.ToString(),
+            recent == null ? "-" : recent.ElapsedMilliseconds.ToString(),
+            race == null ? "-" : race.ElapsedMilliseconds.ToString() });
+    }
+
+    private static void VerifyFullReadOnlyRecovery(GameDatabase db, StoryCatalog full)
+    {
+        var bag = new StoryProgressBag();
+        bag.SeedCleared("huangjin", "hulao");
+        var storage = new CountingMetaStorage();
+        var seed = StoryResultMeta(db, bag.Progress, storage, new[] { "huangjin", "hulao" }, new[] { "huangjin", "guandu" });
+        seed.SaveProfile();
+        seed.SaveProfile();
+        storage.CorruptRaw(MetaProfileService.MainKey, "{bad main");
+        var restored = new MetaProfileService(storage, db, bag.Progress);
+        using (var scene = new UiRefinementChecks.Scene(db, bag.Progress, restored))
+        {
+            EnterStoryHub(scene, full);
+            bag.ResetCounts();
+            storage.ResetCounts();
+            StorySnapshot snapshot;
+            Require(scene.Flow.TryCaptureStory("huangjin", out snapshot) && snapshot.HasPerfect("huangjin")
+                && !snapshot.HasPerfect("guandu"), "V02 备份未恢复可信完美或未过滤孤条");
+            RaycastClick(scene, FindButton(scene.Root, "StoryHub"));
+            foreach (string id in StoryProgress.LevelIds)
+                RaycastClick(scene, FindButton(scene.Flow.StoryOverlay, "StoryNav_" + id));
+            scene.Flow.HandleBack();
+            scene.Flow.ShowIntel(db.FindLevel("huangjin"));
+            RaycastClick(scene, FindButton(scene.Root, "StoryIntel"));
+            scene.Flow.HandleBack();
+            Require(bag.Writes == 0 && bag.Saves == 0 && storage.Writes == 0 && storage.Saves == 0,
+                "V02 备份恢复后的只读回看不得增加任何存档写入");
+        }
+    }
+
+
+    private sealed class FaultMetaStorage : IMetaStorage
+    {
+        private readonly Dictionary<string, string> current = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> committed = new Dictionary<string, string>();
+        public bool FailSave;
+        public int RejectedSaves;
+
+        public string ReadString(string key)
+        {
+            string value;
+            return current.TryGetValue(key, out value) ? value : "";
+        }
+
+        public void WriteString(string key, string value) { current[key] = value; }
+
+        public void Save()
+        {
+            if (FailSave) { RejectedSaves++; throw new IOException("V03 模拟 Meta 落盘失败"); }
+            committed.Clear();
+            foreach (var pair in current) committed.Add(pair.Key, pair.Value);
+        }
+
+        public InMemoryMetaStorage Reopen()
+        {
+            var reopened = new InMemoryMetaStorage();
+            foreach (var pair in committed) reopened.WriteString(pair.Key, pair.Value);
+            return reopened;
+        }
+    }
+
+    private static void VerifyStoryFaultBoundaries(GameDatabase db, StoryCatalog full)
+    {
+        ResetSafeArea();
+        const string id = "huangjin";
+        GameDatabase fixture = StoryBattleFixture(db, id, "perfect");
+        var bag = new StoryProgressBag();
+        var device = new FaultMetaStorage();
+        var meta = StoryResultMeta(fixture, bag.Progress, device, null, null);
+        meta.SaveProfile();
+        using (var scene = new UiRefinementChecks.Scene(fixture, bag.Progress, meta))
+        {
+            scene.Flow.InitializeStory(full);
+            device.FailSave = true;
+            BattleSession battle = StoryFight(scene, fixture, id, "perfect", false);
+            scene.Flow.CompleteBattle(battle);
+            Require(device.RejectedSaves > 0 && bag.Progress.IsCleared(id), "V03 Meta 失败没有触发或吞掉了独立普通通关");
+            RaycastClick(scene, FindButton(scene.Root, "StoryResultRead"));
+            Require(scene.Flow.StoryPageId == id && !HasVisibleStoryText(scene.Flow.StoryOverlay, "永久保存成功"),
+                "V03 Meta 托管错误不可宣称已永久保存");
+        }
+        var reopened = new MetaProfileService(device.Reopen(), fixture, bag.Progress);
+        using (var scene = new UiRefinementChecks.Scene(fixture, bag.Progress, reopened))
+        {
+            EnterStoryHub(scene, full);
+            StorySnapshot snapshot;
+            Require(scene.Flow.TryCaptureStory(id, out snapshot) && snapshot.HasClear(id) && !snapshot.HasPerfect(id),
+                "V03 重启必须按已落盘记录，不得把内存加笔视为永久");
+        }
+
+        fixture = StoryBattleFixture(db, id, "loss");
+        var progress = new GameProgress((key, fallback) =>
+        {
+            if (key.StartsWith("yanyi.fastest.", StringComparison.Ordinal)) throw new IOException("V03 模拟最快读取失败");
+            return fallback;
+        }, (key, value) => { }, () => { });
+        using (var scene = new UiRefinementChecks.Scene(fixture, progress))
+        {
+            scene.Flow.InitializeStory(full);
+            BattleSession battle = StoryFight(scene, fixture, id, "loss", false);
+            scene.Flow.CompleteBattle(battle);
+            Require(HasVisibleStoryText(scene.Root, "普通通关历史读取失败")
+                && StoryResultButtonLabel(scene.Root) == "看旧事", "V03 最快读取失败应保留告警和普通败局入口");
+        }
+    }
+
+    private static void VerifyStoryBackgroundResult(GameDatabase db, StoryCatalog full)
+    {
+        ResetSafeArea();
+        var fixture = StoryBattleFixture(db, "huangjin", "perfect");
+        using (var scene = new UiRefinementChecks.Scene(fixture))
+        {
+            scene.Flow.InitializeStory(full);
+            BattleSession battle = StoryFight(scene, fixture, "huangjin", "perfect", false);
+            scene.Flow.CompleteBattle(battle);
+            Button reply = FindButton(scene.Root, "StoryResultRead");
+            RaycastClick(scene, reply);
+            RectTransform overlay = scene.Flow.StoryOverlay;
+            Require(overlay != null && !scene.Flow.TryOpenStory("huangjin", true), "V06 双开必须保留第一阅读层");
+            scene.Flow.SetApplicationFocused(false);
+            scene.Flow.SetApplicationPaused(true);
+            scene.Flow.HandleBack();
+            scene.Flow.Tick(3f);
+            Require(scene.Flow.StoryOverlay == overlay && scene.Flow.CurrentSession == battle
+                && battle.State == BattleState.Victory, "V06 后台误关阅读层或重建结算");
+            scene.Flow.SetApplicationPaused(false);
+            scene.Flow.SetApplicationFocused(true);
+            scene.Flow.HandleBack();
+            Require(!scene.Flow.StoryOpen && FindButton(scene.Root, "StoryResultRead") == reply, "V06 回前台后未回同一战报");
+        }
+    }
+
+    private static void VerifyStoryDrillResume(GameDatabase db, StoryCatalog full)
+    {
+        ResetSafeArea();
+        var bag = new StoryProgressBag();
+        var storage = new CountingMetaStorage();
+        var meta = StoryResultMeta(db, bag.Progress, storage, null, null);
+        using (var scene = new UiRefinementChecks.Scene(db, bag.Progress, meta))
+        {
+            scene.Flow.InitializeStory(full);
+            scene.Flow.ShowDrill();
+            bag.ResetCounts();
+            storage.ResetCounts();
+            FindButton(scene.Root, "开始演武").onClick.Invoke();
+            BattleSession drill = scene.Flow.CurrentSession;
+            drill.SetSpeed(3);
+            for (int i = 0; i < 8000 && drill.State == BattleState.Running && drill.Checkpoint.Wave < 6; i++)
+                scene.Flow.Tick(.10f);
+            Require(drill.State == BattleState.Running && drill.Checkpoint.Wave >= 6
+                && !scene.Flow.StoryEnabled && FindButton(scene.Root, "StoryResultRead") == null, "V04 六波仍应为隔离演武");
+            int wave = drill.Checkpoint.Wave;
+            scene.Flow.HandleBack();
+            FindButton(scene.Root, "保存退出").onClick.Invoke();
+            scene.Flow.ShowDrill();
+            FindButton(scene.Root, "开始演武").onClick.Invoke();
+            BattleSession resumed = scene.Flow.CurrentSession;
+            Require(resumed != drill && resumed.IsDrill && resumed.Checkpoint.Wave == wave && !scene.Flow.StoryEnabled,
+                "V04 演武应从保存波恢复且不加载世界观");
+            scene.Flow.HandleBack();
+            FindButton(scene.Root, "收兵结算").onClick.Invoke();
+            Require(FindButton(scene.Root, "StoryResultRead") == null && bag.Writes == 0 && bag.Saves == 0
+                && storage.Writes == 0 && storage.Saves == 0 && meta.Profile.MeritBalance == 0,
+                "V04 演武保存/恢复/收兵不能改战役与军功");
+        }
+    }
+
+    private static void CaptureFullAcceptanceMatrix(GameDatabase db, StoryCatalog full, string json, string output)
+    {
+        string dir = Path.Combine(output, "g12-matrix");
+        Directory.CreateDirectory(dir);
+        string old = full.FindChapter("huangjin").After;
+        string longBody = string.Join("\n\n", Enumerable.Repeat(old, 12).ToArray());
+        // 原 JSON 用转义换行；只把黄巾 After 加长到可滚范围，不改生产内容。
+        string longJson = ReplaceOnce(json, "\"" + old.Replace("\n", "\\n") + "\"",
+            "\"" + longBody.Replace("\n", "\\n") + "\"");
+        StoryCatalog longCatalog = StoryCatalog.Parse(longJson, db);
+        for (int i = 0; i < 3; i++)
+        {
+            int w = new[] { 1920, 2400, 1920 }[i], h = new[] { 1080, 1080, 1200 }[i];
+            string ratio = w + "x" + h;
+            ResetSafeArea();
+            using (var scene = new UiRefinementChecks.Scene(db))
+            {
+                EnterStoryHub(scene, full);
+                Shot(scene, w, h, Path.Combine(dir, ratio + "-hub.png"));
+                scene.Flow.BeginRecommended(db.FindLevel("huangjin"));
+                Shot(scene, w, h, Path.Combine(dir, ratio + "-prep.png"));
+            }
+            CaptureMatrixPage(db, longCatalog, new[] { "huangjin" }, null, "huangjin", dir, ratio, "long-reply", w, h, true);
+            CaptureMatrixPage(db, full, new[] { "finale" }, null, "ending", dir, ratio, "interim", w, h, false);
+            string[] all = StoryProgress.LevelIds.ToArray();
+            CaptureMatrixPage(db, full, all, null, "ending", dir, ratio, "ending", w, h, false);
+            CaptureMatrixPage(db, full, all, all, "extra", dir, ratio, "extra", w, h, false);
+            foreach (string kind in new[] { "perfect", "loss" })
+            {
+                ResetSafeArea();
+                GameDatabase fixture = StoryBattleFixture(db, "huangjin", kind);
+                using (var scene = new UiRefinementChecks.Scene(fixture))
+                {
+                    scene.Flow.InitializeStory(full);
+                    BattleSession session = StoryFight(scene, fixture, "huangjin", kind, false);
+                    scene.Flow.CompleteBattle(session);
+                    Require(FindButton(scene.Root, "StoryResultRead") != null, "V08 截图战报无剧情入口");
+                    Shot(scene, w, h, Path.Combine(dir, ratio + "-" + (kind == "perfect" ? "victory" : "defeat") + ".png"));
+                }
+            }
+        }
+    }
+
+    private static void CaptureMatrixPage(GameDatabase db, StoryCatalog full, string[] cleared, string[] perfect,
+        string page, string dir, string ratio, string name, int w, int h, bool scrollRequired)
+    {
+        ResetSafeArea();
+        GameProgress progress = ProgressWithCleared(cleared);
+        var meta = StoryResultMeta(db, progress, new CountingMetaStorage(), cleared, perfect);
+        using (var scene = new UiRefinementChecks.Scene(db, progress, meta))
+        {
+            EnterStoryHub(scene, full);
+            Require(scene.Flow.TryOpenStory(page, scrollRequired), "V08 无法打开：" + page);
+            RectTransform reading = scene.Flow.StoryOverlay;
+            Shot(scene, w, h, Path.Combine(dir, ratio + "-" + name + ".png"));
+            Button close = FindButton(reading, StoryBookView.CloseName);
+            Rect screen = ScreenRect(scene, (RectTransform)close.transform, w, h);
+            Require(screen.xMin >= -1 && screen.yMin >= -1 && screen.xMax <= w + 1 && screen.yMax <= h + 1,
+                "V08 关闭热区越界：" + ratio + "/" + name);
+            if (scrollRequired)
+            {
+                ScrollRect scroll = reading.GetComponentInChildren<ScrollRect>();
+                Require(scroll != null && scroll.content.rect.height > scroll.viewport.rect.height, "V08 长回信必须可滚");
+                scroll.verticalNormalizedPosition = 0;
+                Canvas.ForceUpdateCanvases();
+                Require(scroll.content.anchoredPosition.y > 0, "V08 滚动实际位置未变化");
+            }
+            RaycastClick(scene, close);
+            Require(!scene.Flow.StoryOpen && scene.Flow.PageKind == "Main", "V08 阅读层未回到原帅帐");
+        }
+    }
+
     private static void VerifyPreviewJourney(GameDatabase db, StoryCatalog preview, string output)
     {
         ResetSafeArea();
@@ -1505,7 +2264,7 @@ public static class UiStoryChecks
             scene =>
             {
                 RectTransform overlay = scene.Flow.StoryOverlay;
-                Button chibiNav = FindButton(overlay, "StoryNav_chibi");
+                Button chibiNav = FindButton(overlay, "StoryPrimaryLink");
                 Require(chibiNav != null, "终章阅读层缺少赤壁本关回信入口");
                 RaycastClick(scene, chibiNav);
                 Require(scene.Flow.StoryPageId == "chibi" && scene.Flow.StoryShowingAfter,
@@ -1524,13 +2283,13 @@ public static class UiStoryChecks
             scene =>
             {
                 RectTransform overlay = scene.Flow.StoryOverlay;
-                Button extraNav = FindButton(overlay, "StoryNav_extra");
+                Button extraNav = FindButton(overlay, "StorySecondaryLink");
                 Require(extraNav != null, "终章+番外同开时缺少番外入口");
                 RaycastClick(scene, extraNav);
                 Require(scene.Flow.StoryPageId == "extra", "同局新开番外应可进入第五只碗");
                 Text extraTitle = FindText(overlay, "StoryTitle");
                 Require(extraTitle != null && extraTitle.text == full.Extra.Title, "番外标题不符");
-                RaycastClick(scene, FindButton(overlay, "StoryNav_chibi"));
+                RaycastClick(scene, FindButton(overlay, "StoryPrimaryLink"));
                 Require(scene.Flow.StoryPageId == "chibi" && scene.Flow.StoryShowingAfter,
                     "同局新开终章与番外后仍可回赤壁本关回信");
                 Text chibiBody = FindText(overlay, StoryBookView.BodyName);
@@ -2212,7 +2971,7 @@ public static class UiStoryChecks
         {
             scene.Flow.InitializeStory(preview);
             FindButton(scene.Root, "启动进入大厅").onClick.Invoke();
-            FindButton(scene.Root, "无尽演武").onClick.Invoke();
+            (FindButton(scene.Root, "黄巾旧档") ?? FindButton(scene.Root, "无尽演武")).onClick.Invoke();
             Require(scene.Flow.PageKind == "Drill", "未进入演武入口");
             FindButton(scene.Root, "开始演武").onClick.Invoke();
             Require(scene.Flow.CurrentSession != null && scene.Flow.CurrentSession.IsDrill
@@ -2223,7 +2982,7 @@ public static class UiStoryChecks
             Require(saveQuit != null, "演武暂停缺少保存退出");
             saveQuit.onClick.Invoke();
             Require(scene.Flow.PageKind == "Main", "演武保存退出应返回帅帐");
-            FindButton(scene.Root, "无尽演武").onClick.Invoke();
+            (FindButton(scene.Root, "黄巾旧档") ?? FindButton(scene.Root, "无尽演武")).onClick.Invoke();
             FindButton(scene.Root, "开始演武").onClick.Invoke();
             Require(scene.Flow.CurrentSession != null && scene.Flow.CurrentSession.IsDrill
                 && scene.Flow.CurrentSession.State == BattleState.Running, "演武续守失败");
@@ -2349,9 +3108,9 @@ public static class UiStoryChecks
     {
         string[] candidates =
         {
+            Application.consoleLogPath,
             Path.GetFullPath("Logs/build-storyv1.log"),
-            Path.GetFullPath("../UnityGame/Logs/build-storyv1.log"),
-            Application.consoleLogPath
+            Path.GetFullPath("../UnityGame/Logs/build-storyv1.log")
         };
         string source = candidates.FirstOrDefault(path => !string.IsNullOrEmpty(path) && File.Exists(path));
         if (string.IsNullOrEmpty(source))

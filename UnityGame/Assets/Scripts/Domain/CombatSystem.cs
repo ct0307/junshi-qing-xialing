@@ -191,7 +191,11 @@ namespace YanyiSandpan.Domain
                     List<EnemyUnit> distant = Targets(hero, GetHeroEffectiveRange(hero));
                     if (distant.Count > 0) { hero.AdaptiveBow = Point2.Distance(hero.Position, distant[0].Position) > hero.Definition.Range * GetExpandedRangeMultiplier(hero); targets = distant; hero.AdaptiveRelay = hero.AdaptiveBow != previous; }
                 }
-                if (targets.Count == 0) continue;
+                if (targets.Count == 0)
+                {
+                    if (hero.ChargeUntil > 0f) hero.ChargeUntil = 0f;
+                    continue;
+                }
                 if (skill == "execute") SortByHealth(targets);
                 else if (skill == "vulnerable") targets.Sort(delegate(EnemyUnit a, EnemyUnit b) { return b.Health.CompareTo(a.Health); });
                 EnemyUnit target = targets[0]; float damage = Power(hero) * SkillScale(hero.Definition);
@@ -574,7 +578,23 @@ namespace YanyiSandpan.Domain
             enemy.Health = Math.Max(0, enemy.Health - amount);
             RecordDiagnostic(CombatDiagnosticKind.Damage, source, enemy, healthBefore, enemy.Health, 0, 0);
             if (enemy.Health <= 0) RecordDiagnostic(CombatDiagnosticKind.Kill, source, enemy, healthBefore, enemy.Health, 0, 0);
-            if (raw >= .8f) Emit("hit", owner == null ? null : owner.Definition.Id, enemy.Position, enemy.Position, amount, "命中", enemy.Id);
+            if (raw >= .8f || Endless != null)
+            {
+                float actual = healthBefore - enemy.Health;
+                BattleEvent hitEvent = Emit("hit", owner == null ? null : owner.Definition.Id, enemy.Position, enemy.Position,
+                    Endless != null ? actual : amount, "命中", enemy.Id);
+                if (Endless != null)
+                {
+                    hitEvent.ActualDamage = actual;
+                    hitEvent.RootSequence = endlessCtxRoot; hitEvent.Segment = endlessCtxSegment;
+                    hitEvent.AttackSequenceId = endlessCtxSequence;
+                    hitEvent.Phase = endlessCtxPhase ?? "impact";
+                    hitEvent.ActionKey = endlessCtxKey; hitEvent.DamageTag = endlessCtxTag;
+                    hitEvent.ActionRoot = endlessCtxActionRoot; hitEvent.ZoneId = endlessCtxZone;
+                    hitEvent.ImpactAt = Time;
+                    hitEvent.ImpactDirX = endlessCtxDirX; hitEvent.ImpactDirY = endlessCtxDirY;
+                }
+            }
             if (enemy.Definition.IsBoss)
             {
                 if (IsDrill) ChiefDamage += healthBefore - enemy.Health;
@@ -599,9 +619,21 @@ namespace YanyiSandpan.Domain
         {
             if (!Enemies.Remove(enemy)) return;
             if (Trio != null) Trio.Earn(enemy.Definition.IsBoss ? 100 : enemy.Definition.Id == "elite" ? 5 : 2);
+            else if (Endless != null) Endless.Earn(enemy.Definition.IsBoss ? 100 : enemy.Definition.Id == "elite" ? 5 : 2);
             OnWaveEnemyResolved(enemy.SpawnWave, false);
             if (!IsDrill) RegisterBossDefeat(enemy);
-            Gold += enemy.Definition.GoldReward; Emit("kill", null, enemy.Position, enemy.Position, enemy.Definition.GoldReward, enemy.Definition.Name + "被击退", enemy.Id);
+            Gold += enemy.Definition.GoldReward;
+            BattleEvent killEvent = Emit("kill", Endless != null && killer != null ? killer.Definition.Id : null,
+                enemy.Position, enemy.Position, enemy.Definition.GoldReward, enemy.Definition.Name + "被击退", enemy.Id);
+            if (Endless != null)
+            {
+                killEvent.RootSequence = endlessCtxRoot; killEvent.Segment = endlessCtxSegment;
+                killEvent.AttackSequenceId = endlessCtxSequence;
+                killEvent.Phase = endlessCtxPhase ?? "kill";
+                killEvent.ActionKey = endlessCtxKey; killEvent.DamageTag = endlessCtxTag;
+                killEvent.ActionRoot = endlessCtxActionRoot; killEvent.ZoneId = endlessCtxZone;
+                killEvent.ImpactAt = Time;
+            }
             ChargeStratagemOnKill(enemy);
             OnExpandedKill(killer, enemy);
             OnTacticEnemyKilled(killer, enemy);

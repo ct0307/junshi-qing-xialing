@@ -141,7 +141,7 @@ namespace YanyiSandpan.Presentation
             BattleTypography.Display(heroPopupTitle, 22);
             heroPopupTitle.gameObject.name = "气泡将名";
 
-            heroPopupSub = ui.Label(heroPopupRoot, "", 12, 36, 220, 27, 17, InkWash.Gold, TextAnchor.MiddleLeft);
+            heroPopupSub = ui.Label(heroPopupRoot, "", 12, 34, 220, 24, 17, InkWash.Gold, TextAnchor.MiddleLeft);
             heroPopupSub.gameObject.name = "气泡副文";
 
             heroPopupDetailBtn = ui.Button(heroPopupRoot, "详情", 232, 10, 68, 44, () =>
@@ -273,8 +273,10 @@ namespace YanyiSandpan.Presentation
                     badge.Button.Background.color = active ? BattlePalette.Jade : InkWash.Ink;
                 }
                 // 选中将牌轻微上浮 6px，贴合示意图微浮手势反馈。
+                bool mobile = game != null && game.Meta.MetaEnabled;
+                float baseY = mobile ? -942f : -950f;
                 Vector2 pos = badge.Button.Rect.anchoredPosition;
-                badge.Button.Rect.anchoredPosition = new Vector2(pos.x, active ? -944f : -950f);
+                badge.Button.Rect.anchoredPosition = new Vector2(pos.x, active ? baseY + 6f : baseY);
                 badge.Portrait.color = deployed != null || active || price == 0 || Session.CanAffordTransaction(price)
                     ? Color.white : new Color(.65f, .65f, .65f);
             }
@@ -304,6 +306,12 @@ namespace YanyiSandpan.Presentation
             float popupX = Mathf.Clamp(screenX - 184f, 36f, 1920f - 404f);
             float popupY = screenY - 238f;
             if (popupY < 96f) popupY = Mathf.Min(screenY + 34f, 882f);
+            // 全员上阵后借用将册空出的底栏，避开道路、阵营信息和军令。
+            if (!IsDrill && Session.State == BattleState.Running && Session.Heroes.Count == roster.Count)
+            {
+                popupX = Mathf.Clamp(popupX, 425f, 1120f);
+                popupY = 934f;
+            }
             UiFactory.Move(heroPopupRoot, popupX, popupY);
 
             bool max = selected.Level >= BattleSession.MaxHeroLevel;
@@ -312,7 +320,7 @@ namespace YanyiSandpan.Presentation
             bool affordable = !max && Session.CanAffordTransaction(cost);
 
             heroPopupTitle.text = selected.Definition.Name + " · " + selected.Level + "阶";
-            float curRange = BattleSession.GetMaximumRange(selected.Definition, selected.Level);
+            float curRange = Session.GetHeroEffectiveRange(selected);
             heroPopupSub.text = FactionName(selected.Definition.Faction) + " · " + selected.Definition.Role + " · 射界" + Mathf.RoundToInt(curRange);
             heroPopupSub.color = InkWash.Gold;
 
@@ -322,8 +330,8 @@ namespace YanyiSandpan.Presentation
             heroPopupUpgradeBtn.Label.rectTransform.sizeDelta = new Vector2(upgradeW, 54f);
             heroPopupUpgradeBtn.Label.text = max ? "三阶圆满" : (affordable ? "升阶 " + (selected.Level + 1) + "阶 · 饷 " + cost : "升阶需 " + cost + "（差 " + Session.GetTransactionShortfall(cost) + "）");
             heroPopupUpgradeBtn.Button.interactable = affordable;
-            heroPopupUpgradeBtn.Background.color = affordable ? BattlePalette.Jade : BattlePalette.Mist;
-            heroPopupUpgradeBtn.Label.color = affordable ? BattlePalette.Silk : BattlePalette.Muted;
+            heroPopupUpgradeBtn.Background.color = affordable ? BattlePalette.Jade : InkWash.Ink;
+            heroPopupUpgradeBtn.Label.color = affordable ? BattlePalette.Silk : InkWash.Gold;
         }
     }
 }

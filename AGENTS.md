@@ -5,12 +5,12 @@
 - Android 横屏离线塔防，Unity 6.3 LTS 6000.3.28f1、C#、uGUI。工程在 `UnityGame/`，内容工具在 `tools/`。
 - 沟通、注释和文档用简体中文，标识符用英文。历史稿保留旧名“演义沙盘”，沿用现有包名、命名空间和构建路径。
 
-## 当前项目（2026-12-17）
+## 当前项目（2026-12-20）
 
 - `UnityGame/Assets/Resources/Game/database-meta.json` 含 44 将、5 关、28 张军策。封面与帅帐分离，保留 V3 配乐、军功、军略、名将录和版本化双键存档。
 - 战役备战最多选 10 将，排除本关全部 Boss，每将每局最多招募一次，每关 28 个阵位。无尽演武另见 [B3 黄巾无尽](docs/engineering/mobile-b3-20261217.md)。
-- 现有试玩包分平台记录，均在 `UnityGame/Builds/` 下。Windows 名将录生涯版为 `RosterCareer-20261217/Windows/YanyiSandpan.exe`，Android 黄巾无尽版为 `MobileB3-20261217/Android/YanyiSandpan.apk`。
-- 三将演武的 `Trio` 验证和 `WindowsTrio` 构建入口当前指向 B6，Windows 试玩包在 `UnityGame/Builds/TrioB6-20261217/`（保留 B5 于 `TrioB5-20261217/`）。旧版命令、产物及验收按需查阅[版本记录](docs/engineering/version-history.md)。后续版本详情写入该文档，此处只更新现状。
+- 当前整合候选版为 V1.0.0 RC3。普通帅帐可进入五关战役、无尽演武 V1.2、归津志整卷、名将录、军功簿和军略阵图。保留黄巾旧档，三将演武 B7 单独保留。
+- 双端交付在 `UnityGame/Builds/ReleaseV1RC3/20261220-190353/`（保留 RC2 于 `ReleaseV1RC2/20261220-174531/`）。构建入口 `WindowsReleaseRC3` 和 `AndroidReleaseRC3`，专项验收 `StoryV1` 和 `EndlessV1`。Android `versionCode` 为 `10002`，使用本机调试证书，真机待验。历次产物与验收见[版本记录](docs/engineering/version-history.md)。
 
 ## 开发与验证
 
