@@ -58,9 +58,10 @@ namespace YanyiSandpan.Presentation
             RectTransform dock = ui.Rect(root, "帅帐功能", 0, 0, 940, 180);
 
             BuildHeader(top, game, ui, meta);
-            BuildAssistant(scene, plate, ui, database, meta, game);
+            RectTransform heroBreather = BuildAssistant(scene, plate, ui, database, meta, game);
             BuildCampaign(modes, game, ui);
             BuildDock(dock, game, ui, meta);
+            HubAtmosphereFX.Attach(ui, scene, heroBreather);
             scene.gameObject.AddComponent<HubLayout>().Configure(top, bottom, plate, modes, dock);
         }
 
@@ -81,6 +82,9 @@ namespace YanyiSandpan.Presentation
                 UiButton storyHub = AppTheme.Button(ui, left, "归津志", 592, 32, 194, 76,
                     () => game.OpenStoryFromHub(), BattlePalette.Jade, 28);
                 storyHub.Rect.name = "StoryHub";
+                UiSkin.ApplyButtonSkin(ui, storyHub, UiSkin.BtnJade9Slice, 1.15f);
+                storyHub.Label.color = InkWash.Silk;
+                BattleTypography.Display(storyHub.Label, 28);
                 UiFactory.ExpandHitArea(storyHub.Background, 6);
             }
             UiButton merit = ui.Button(right, "", 1496, 39, 260, 64, game.ShowMetaDoctrine, Color.clear);
@@ -100,7 +104,7 @@ namespace YanyiSandpan.Presentation
             UiFactory.ExpandHitArea(button.Background, 24);
         }
 
-        private static void BuildAssistant(RectTransform scene, RectTransform plate, UiFactory ui, GameDatabase database, MetaProfileService meta, GameFlow game)
+        private static RectTransform BuildAssistant(RectTransform scene, RectTransform plate, UiFactory ui, GameDatabase database, MetaProfileService meta, GameFlow game)
         {
             var frames = JsonUtility.FromJson<HeroFrames>(Resources.Load<TextAsset>("Game/hub-bounds").text);
             var heroes = BuildHeroCycleList(database);
@@ -108,7 +112,7 @@ namespace YanyiSandpan.Presentation
             // 定稿原画中轴 x=543，落脚点 y=853。旧立绘范围按 680 高归一化。
             const float ratio = 460f / 680f;
             SoftShade(ui, scene, "看板背光", 268, 352, 550, 520, new Color(1, .86f, .59f, .11f));
-            SoftShade(ui, scene, "接地阴影", 333, 829, 420, 48, new Color(.06f, .035f, .02f, .93f));
+            RawImage groundShadow = SoftShade(ui, scene, "接地阴影", 333, 829, 420, 48, new Color(.06f, .035f, .02f, .93f));
             var actor = ui.Button(scene, "", 543 - 420 * ratio, 853 - 700 * ratio, 840 * ratio, 700 * ratio, null, Color.clear, 20, false);
             actor.Rect.name = "看板名将点击";
             actor.Rect.gameObject.AddComponent<UiButtonJuice>();
@@ -137,10 +141,27 @@ namespace YanyiSandpan.Presentation
                 storyHintActive = false;
                 HeroDefinition hero = heroes[index];
                 HeroFrame frame = frames.items.Find(item => item.id == hero.Id);
-                body.sprite = ui.LoadSprite(hero.SpriteId);
-                body.material = hero.Id == "lv_bu" || hero.Id == "diao_chan" ? RibbonMaterial() : null;
-                body.rectTransform.sizeDelta = Vector2.one * (frame == null ? 540 : frame.size * ratio);
-                UiFactory.Move(body.rectTransform, frame == null ? 0 : frame.x * ratio, frame == null ? -30 : frame.y * ratio);
+                Sprite showcase = ui.LoadSprite(UiSkin.HeroShowcasePath(hero.Id));
+                if (showcase != null)
+                {
+                    body.sprite = showcase;
+                    body.preserveAspect = true;
+                    body.color = Color.white;
+                    body.material = null;
+                    body.rectTransform.sizeDelta = new Vector2(510f, 700f);
+                    UiFactory.Move(body.rectTransform, 29f, -214f);
+                    if (groundShadow != null) groundShadow.gameObject.SetActive(false);
+                }
+                else
+                {
+                    body.sprite = ui.LoadSprite(hero.SpriteId);
+                    body.preserveAspect = false;
+                    body.color = new Color(.94f, .91f, .86f);
+                    body.material = hero.Id == "lv_bu" || hero.Id == "diao_chan" ? RibbonMaterial() : null;
+                    body.rectTransform.sizeDelta = Vector2.one * (frame == null ? 540 : frame.size * ratio);
+                    UiFactory.Move(body.rectTransform, frame == null ? 0 : frame.x * ratio, frame == null ? -30 : frame.y * ratio);
+                    if (groundShadow != null) groundShadow.gameObject.SetActive(true);
+                }
                 seal.text = FactionLabel(hero.Faction);
                 name.text = hero.Name;
                 voice.Rect.gameObject.SetActive(PrimaryVoiceQuotes.ContainsKey(hero.Id));
@@ -202,6 +223,7 @@ namespace YanyiSandpan.Presentation
                 storyHintActive = true;
                 UiPanelReveal.Attach(bubble.gameObject, .94f, .16f);
             }
+            return body.rectTransform;
         }
 
         // 现有气泡正文区为 330×84；超出时逐字缩短并加省略号，不改变气泡与正文框尺寸。
@@ -233,24 +255,30 @@ namespace YanyiSandpan.Presentation
             Heading(ui, modes, "第 " + numberText + " 关", 161, 0, 230, 57, 33);
             ui.Box(modes, "关序左线", 106, 27, 84, 2, InkWash.Gold, false);
             ui.Box(modes, "关序右线", 362, 27, 84, 2, InkWash.Gold, false);
-            Heading(ui, modes, featured.Name, 0, 55, 552, 111, 82);
+            Text stageName = Heading(ui, modes, featured.Name, 0, 54, 552, 114, 82);
+            BattleTypography.HeroTitle(stageName, 82, false);
+            UiTextGradient.ApplyGold(stageName, false);
             var campaign = AppTheme.Button(ui, modes, "出 征", 65, 201, 422, 116,
                 () => game.BeginRecommended(featured), BattlePalette.Danger, 54);
             campaign.Rect.name = "大厅出征";
-            UiSkin.ApplyButtonSkin(ui, campaign, UiSkin.BtnCrimson9Slice, 1.2f);
+            if (UiSkin.ApplyPlaqueSkin(ui, campaign, UiSkin.PlaqueCampaignCrimson, 62f, 16f) == null)
+                UiSkin.ApplyButtonSkin(ui, campaign, UiSkin.BtnCrimson9Slice, 1.2f);
+            UiVisualEffects.ApplySheen(campaign);
+            BattleTypography.HeroTitle(campaign.Label, 54, false);
             campaign.Label.color = InkWash.Silk;
-            BattleTypography.Display(campaign.Label, 54);
             var drill = AppTheme.Button(ui, modes, "无尽演武", 98, 337, 356, 85, game.ShowEndlessV1, BattlePalette.Jade, 36);
-            UiSkin.ApplyButtonSkin(ui, drill, UiSkin.BtnJade9Slice, 1.2f);
+            if (UiSkin.ApplyPlaqueSkin(ui, drill, UiSkin.PlaqueEndlessJade, 52f, 10f) == null)
+                UiSkin.ApplyButtonSkin(ui, drill, UiSkin.BtnJade9Slice, 1.2f);
             drill.Label.color = InkWash.Silk;
             BattleTypography.Display(drill.Label, 36);
             drill.Rect.name = "无尽演武";
             UiFactory.ExpandHitArea(drill.Background, 8, 22, 8, 8);
-            // 保留 B3 黄巾无尽旧档入口，不挤占主按钮热区。
-            var legacyDrill = AppTheme.Button(ui, modes, "旧档", 470, 353, 78, 62, game.ShowDrill, BattlePalette.Jade, 24);
+            // 保留 B3 黄巾无尽旧档入口，缩为右下方低调小印记并避让无尽演武异形耳饰。
+            var legacyDrill = AppTheme.Button(ui, modes, "旧档", 498, 359, 68, 52, game.ShowDrill, InkWash.Ink, 18);
             legacyDrill.Rect.name = "黄巾旧档";
-            UiSkin.ApplyButtonSkin(ui, legacyDrill, UiSkin.BtnJade9Slice, 1.4f);
-            legacyDrill.Label.color = InkWash.Silk;
+            Image legacySkin = UiSkin.ApplyButtonSkin(ui, legacyDrill, UiSkin.BtnInk9Slice, 1.4f);
+            if (legacySkin != null) legacySkin.color = new Color(1f, 1f, 1f, .68f);
+            legacyDrill.Label.color = UiFactory.Hex("CEDBD1");
         }
 
         private static void BuildDock(RectTransform dock, GameFlow game, UiFactory ui, MetaProfileService meta)
@@ -293,7 +321,7 @@ namespace YanyiSandpan.Presentation
         }
 
         private static Texture2D shade;
-        private static void SoftShade(UiFactory ui, Transform parent, string name, float x, float y, float w, float h, Color color)
+        private static RawImage SoftShade(UiFactory ui, Transform parent, string name, float x, float y, float w, float h, Color color)
         {
             if (shade == null)
             {
@@ -312,6 +340,7 @@ namespace YanyiSandpan.Presentation
             image.raycastTarget = false;
             image.texture = shade;
             image.color = color;
+            return image;
         }
 
         private static List<HeroDefinition> BuildHeroCycleList(GameDatabase database)

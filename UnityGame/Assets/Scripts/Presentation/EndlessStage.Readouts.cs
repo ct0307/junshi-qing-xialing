@@ -13,7 +13,7 @@ namespace YanyiSandpan.Presentation
         private sealed class DamageLabel
         {
             public Text Text;
-            public float Start, Direction;
+            public float Start, Direction, VelX, VelY;
             public Vector2 Origin;
             public double Amount;
             public int Enemy;
@@ -24,6 +24,7 @@ namespace YanyiSandpan.Presentation
         private bool showDamage = true;
         private PointerEventData heldPointer;
         private int heldSeat = -1;
+        private int heldHero = -1;
         private float heldAt, nextStats;
         private RectTransform inspection;
         private CanvasGroup inspectFade;
@@ -52,6 +53,7 @@ namespace YanyiSandpan.Presentation
 
         private void ClearDamageLabels()
         {
+            ClearV2DamageNumbers();
             for (int i = 0; i < damageLabels.Length; i++)
             {
                 var d = damageLabels[i];
@@ -63,7 +65,8 @@ namespace YanyiSandpan.Presentation
 
         private void RecordDamage(EndlessFeedbackRequest hit)
         {
-            int seat = draft.Roster.IndexOf(hit.HeroIndex);
+            if (IsV2) return;
+            int seat = draft.V13Rules ? draft.PhysicalSeatOf(hit.HeroIndex) : draft.Roster.IndexOf(hit.HeroIndex);
             if (seat < 0) return;
             var d = damageLabels[seat];
             Troop target;
@@ -96,6 +99,9 @@ namespace YanyiSandpan.Presentation
             }
             d.Direction = d.Origin.x < 360 ? 1 : d.Origin.x > 1560 ? -1 :
                 (hit.EnemyId + seat) % 2 == 0 ? 1 : -1;
+            int hash = Math.Abs(hit.EnemyId * 37 + seat * 19 + (int)playTime);
+            d.VelX = d.Direction * (18f + (hash % 28)); // 确定性微散 ±18~±45 px/s
+            d.VelY = 120f + ((hash / 7) % 46);          // 向上初速 120~165 px/s
         }
 
         private bool ObscuresTarget(Vector2 at)
@@ -137,7 +143,8 @@ namespace YanyiSandpan.Presentation
             {
                 var d = damageLabels[i];
                 if (d.Enemy == 0) continue;
-                float t = (playTime - d.Start) / .72f;
+                float elapsed = Mathf.Max(0f, playTime - d.Start);
+                float t = elapsed / .72f;
                 if (t >= 1 || (d.Fresh ? !PlaceDamage(d) : ObscuresTarget(d.Origin)))
                 {
                     d.Enemy = 0;
@@ -146,35 +153,52 @@ namespace YanyiSandpan.Presentation
                     continue;
                 }
                 d.Fresh = false;
-                int h = draft.Roster[i];
-                bool heavy = d.Amount >= 350;
+                int h = draft.V13Rules ? draft.HeroAtSeat(i) : draft.Roster[i];
+                if (h < 0) continue;
+                bool burst = d.Amount >= 1200;
+                bool heavy = !burst && d.Amount >= 400;
                 if (d.Dirty)
                 {
                     string value = d.Amount < .5 ? "不足1" : d.Amount.ToString("N0");
-                    int size = heavy ? 42 : d.Amount >= 100 ? 35 : 30;
-                    d.Text.text = EndlessRoster.Get(h).Name + "  <size=" + size + "><b>" + value + "</b></size>";
+                    int size = burst ? 40 : heavy ? 32 : 24;
+                    string hex = burst ? "#FF9E5E" : heavy ? "#FFE082" : "#FFF6E0";
+                    d.Text.text = EndlessRoster.Get(h).Name + "  <size=" + size + "><color=" + hex + "><b>" + value + "</b></color></size>";
                     d.Text.enabled = true;
                     d.Dirty = false;
                 }
                 float pop = ReduceFlash ? 0 : Mathf.Sin(Mathf.Min(1, t * 3.6f) * Mathf.PI);
-                Color color = Color.Lerp(HeroHue(h), Color.white, pop * .52f);
-                color.a = Mathf.Clamp01((1 - t) * 3);
+                // 出生前 0.14s 弹性缩放 1.45× → 1.0×，强化爆发与暴击打击感
+                float birthPunch = (!ReduceFlash && (burst || heavy) && elapsed < 0.14f)
+                    ? Mathf.Lerp(burst ? 1.45f : 1.28f, 1f, elapsed / 0.14f) : 1f;
+                Color color = Color.Lerp(burst ? UiFactory.Hex("FF9E5E") : heavy ? UiFactory.Hex("FFE082") : HeroHue(h), Color.white, pop * .42f);
+                // 末尾 0.25s 平滑淡出
+                float remain = Mathf.Max(0f, 0.72f - elapsed);
+                color.a = Mathf.Clamp01(remain / 0.25f);
                 d.Text.color = color;
                 var rt = d.Text.rectTransform;
-                rt.localScale = Vector3.one * (1 + pop * (heavy ? .24f : .14f));
-                rt.localRotation = Quaternion.Euler(0, 0, ReduceFlash ? 0 : d.Direction * (3 + pop * 4));
-                float arc = 1 - (1 - t) * (1 - t);
-                Position(rt, ReduceFlash ? d.Origin : d.Origin + new Vector2(20 * d.Direction * t, -32 * arc));
+                rt.localScale = Vector3.one * (birthPunch * (1 + pop * (burst ? .22f : heavy ? .14f : .08f)));
+                rt.localRotation = Quaternion.Euler(0, 0, ReduceFlash ? 0 : d.Direction * (2 + pop * 3));
+                // 抛物线弹射 + 重力减速
+                Vector2 seatSpread = new Vector2((i - 2) * 26f, 0f);
+                Vector2 ballistic = new Vector2(d.VelX * elapsed, -(d.VelY * elapsed - 0.5f * 220f * elapsed * elapsed));
+                Vector2 finalPos = ReduceFlash ? d.Origin + seatSpread : d.Origin + seatSpread + ballistic;
+                finalPos.x = Mathf.Clamp(finalPos.x, 110f, 1810f);
+                finalPos.y = Mathf.Clamp(finalPos.y, 120f, 880f);
+                Position(rt, finalPos);
                 postPortrait[i].rectTransform.localScale = Vector3.one * (1 + pop * .14f);
             }
-            if (heldSeat < 0 || playTime - heldAt < .38f) return;
+            int resolvedHero = -1;
+            if (heldHero >= 0) resolvedHero = heldHero;
+            else if (heldSeat >= 0) resolvedHero = draft.V13Rules ? draft.HeroAtSeat(heldSeat) : (heldSeat < draft.Roster.Count ? draft.Roster[heldSeat] : -1);
+            float holdThreshold = IsV2 ? 0.28f : 0.38f;
+            if (resolvedHero < 0 || playTime - heldAt < holdThreshold) return;
             if (!inspection || !inspection.gameObject.activeSelf)
             {
                 heldPointer.eligibleForClick = false;
-                ShowInspect(draft.Roster[heldSeat]);
+                ShowInspect(resolvedHero);
             }
-            if (playTime >= nextStats) RefreshInspect(draft.Roster[heldSeat]);
-            float slide = ReduceFlash ? 1 : Mathf.SmoothStep(0, 1, (playTime - heldAt - .38f) / .14f);
+            if (playTime >= nextStats) RefreshInspect(resolvedHero);
+            float slide = ReduceFlash ? 1 : Mathf.SmoothStep(0, 1, (playTime - heldAt - holdThreshold) / .14f);
             inspectFade.alpha = .45f + .55f * slide;
             inspection.anchoredPosition = inspectHome + Vector2.right * ((inspectHome.x < 960 ? -42 : 42) * (1 - slide));
         }
@@ -185,10 +209,38 @@ namespace YanyiSandpan.Presentation
             var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
             down.callback.AddListener(data => {
                 var pointer = (PointerEventData)data;
-                if (pointer.button != PointerEventData.InputButton.Left || heldSeat >= 0 ||
-                    mode != 0 || seat >= draft.Roster.Count) return;
+                int occ = draft.V13Rules ? draft.HeroAtSeat(seat) : (seat < draft.Roster.Count ? draft.Roster[seat] : -1);
+                if (pointer.button != PointerEventData.InputButton.Left || heldSeat >= 0 || heldHero >= 0 ||
+                    mode != 0 || occ < 0) return;
                 heldPointer = pointer;
                 heldSeat = seat;
+                heldHero = -1;
+                heldAt = playTime;
+            });
+            trigger.triggers.Add(down);
+            foreach (var id in new[] { EventTriggerType.PointerUp, EventTriggerType.PointerExit })
+            {
+                var end = new EventTrigger.Entry { eventID = id };
+                end.callback.AddListener(data => {
+                    if (heldPointer != data) return;
+                    if (id == EventTriggerType.PointerExit) heldPointer.eligibleForClick = false;
+                    EndInspect();
+                });
+                trigger.triggers.Add(end);
+            }
+        }
+
+        private void BindInspectHero(RectTransform target, int heroId)
+        {
+            var trigger = target.gameObject.AddComponent<EventTrigger>();
+            var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            down.callback.AddListener(data => {
+                var pointer = (PointerEventData)data;
+                if (pointer.button != PointerEventData.InputButton.Left || heldSeat >= 0 || heldHero >= 0 ||
+                    mode != 0 || heroId < 0 || !draft.Roster.Contains(heroId)) return;
+                heldPointer = pointer;
+                heldHero = heroId;
+                heldSeat = -1;
                 heldAt = playTime;
             });
             trigger.triggers.Add(down);
@@ -210,16 +262,19 @@ namespace YanyiSandpan.Presentation
                 heldPointer.eligibleForClick = false;
             heldPointer = null;
             heldSeat = -1;
+            heldHero = -1;
             if (inspection) inspection.gameObject.SetActive(false);
         }
 
         private void ShowInspect(int h)
         {
+            if (IsV2 && draft != null && draft.V2 != null) { ShowV2Inspect(h); return; }
             var def = EndlessRoster.Get(h);
             int route = draft.Awaken[h], count = 0;
             for (int k = 0; k < 9; k++) if (draft.CardLevel(h, k) > 0) count++;
             float height = 371 + 44 * Math.Max(count, 1);
-            float x = Session.Heroes[heldSeat].Position.X < 960 ? 1296 : 36;
+            int seatPos = draft.V13Rules ? draft.PhysicalSeatOf(h) : heldSeat;
+            float x = BattleSession.EndlessPostPosition(Math.Max(0, seatPos)).X < 960 ? 1296 : 36;
             foreach (Vector2 feet in bossFeet)
                 if (feet.x >= x - 90 && feet.x <= x + 678) { x = x < 960 ? 1296 : 36; break; }
             Remove(inspection);
@@ -267,6 +322,7 @@ namespace YanyiSandpan.Presentation
 
         private void RefreshInspect(int h)
         {
+            if (IsV2 && draft.V2 != null) { RefreshV2Inspect(h); return; }
             double sum = 0;
             foreach (int hero in draft.Roster) sum += Session.EndlessDamage[hero];
             float share = sum > 0 ? (float)(Session.EndlessDamage[h] / sum) : 0;

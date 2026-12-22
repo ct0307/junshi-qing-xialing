@@ -158,6 +158,7 @@ namespace YanyiSandpan.Presentation
             enemyMarker.gameObject.SetActive(enemy);
             hitAt = -10;
             bodyTint = Color.white;
+            body.material = null;
             healthTrack.gameObject.SetActive(enemy);
             healthFill.gameObject.SetActive(enemy);
             body.rectTransform.localScale = Vector3.one;
@@ -354,6 +355,9 @@ namespace YanyiSandpan.Presentation
             // 致命一击也先亮起，再随同一实秒时钟淡出；暂停时两者一起冻结。
             float hitElapsed = time - hitAt;
             float flash = hitElapsed >= 0 && hitElapsed < .12f ? 1 - hitElapsed / .12f : 0;
+            bool sharpHitFlash = Application.isPlaying && enemy && !IsRetiring && hitElapsed >= 0f && hitElapsed < 0.085f;
+            Material flashMat = sharpHitFlash ? UiVisualEffects.GetHitFlashMaterial() : null;
+            if (body.material != flashMat) body.material = flashMat;
             body.color = body.sprite == null ? Color.clear : Color.Lerp(bodyTint, new Color(1, .94f, .76f, 1), flash * .88f);
             if (IsRetiring)
             {
@@ -393,8 +397,9 @@ namespace YanyiSandpan.Presentation
                 float tilt = stunnedState
                     ? Mathf.Sin(time * 16f) * 1.8f
                     : Mathf.Sin(marchPhase) * (IsBoss ? 1.2f : 2.1f);
-                float squashX = 1f + flash * 0.08f;
-                float squashY = 1f - flash * 0.06f;
+                float hitBounce = sharpHitFlash ? (1f - hitElapsed / 0.085f) : 0f;
+                float squashX = 1f + Mathf.Max(flash * 0.08f, hitBounce * 0.10f);
+                float squashY = 1f - Mathf.Max(flash * 0.06f, hitBounce * 0.08f);
                 body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(0, hop);
                 body.rectTransform.localRotation = Quaternion.Euler(0, 0, tilt);
                 body.rectTransform.localScale = new Vector3(squashX * facing, squashY, 1f);
@@ -494,6 +499,7 @@ namespace YanyiSandpan.Presentation
         public void Hide()
         {
             chargeAt = chargeUntil = -10;
+            body.material = null;
             status.text = "";
             ApplyTierVisuals(0);
             if (upgradeArrow != null) upgradeArrow.gameObject.SetActive(false);

@@ -34,11 +34,43 @@ namespace YanyiSandpan.Presentation
             Color background = color ?? BattlePalette.Jade;
             UiButton button = ui.Button(parent, value, x, y, width, height, action, background, fontSize, playSound);
             BattleTypography.Flat(button.Background);
-            bool primary = background == BattlePalette.Jade || background == BattlePalette.Danger;
-            UiSkin.ButtonRim(ui, button, primary);
+            bool isDanger = background == BattlePalette.Danger;
+            bool isJade = background == BattlePalette.Jade;
+            bool isInk = background == InkWash.Ink || background == InkWash.Glass;
+            bool isMist = background == BattlePalette.Mist || background == BattlePalette.Silk || background == BattlePalette.Card;
+            bool darkSurface = isDanger || isJade || isInk;
+            bool primary = isJade || isDanger;
+            if (background.a > .05f && width >= 64f && height >= 32f && button.Rect.Find("器物漆金面") == null)
+            {
+                string skinPath = isDanger ? UiSkin.BtnCrimson9Slice
+                    : isJade ? UiSkin.BtnJade9Slice
+                    : isInk ? UiSkin.BtnInk9Slice
+                    : isMist ? UiSkin.BtnMist9Slice
+                    : null;
+                if (skinPath != null)
+                {
+                    Image skin = UiSkin.ApplyButtonSkin(ui, button, skinPath, 1.15f);
+                    if (skin != null) button.Background.color = new Color(background.r, background.g, background.b, .01f);
+                }
+                else
+                {
+                    UiSkin.ButtonRim(ui, button, primary);
+                }
+            }
+            else
+            {
+                UiSkin.ButtonRim(ui, button, primary);
+            }
             if (button.Rect.gameObject.GetComponent<UiButtonJuice>() == null)
                 button.Rect.gameObject.AddComponent<UiButtonJuice>();
-            button.Label.color = primary ? BattlePalette.Silk : BattlePalette.Ink;
+            button.Label.color = isInk ? InkWash.Gold : primary ? InkWash.Silk : BattlePalette.Ink;
+            if (fontSize >= 26) BattleTypography.Display(button.Label, fontSize);
+            if (darkSurface && button.Label.GetComponent<Shadow>() == null)
+            {
+                Shadow sh = button.Label.gameObject.AddComponent<Shadow>();
+                sh.effectColor = new Color(.06f, .03f, .02f, .76f);
+                sh.effectDistance = new Vector2(1.5f, -1.5f);
+            }
             return button;
         }
     }

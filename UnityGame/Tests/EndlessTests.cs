@@ -4708,11 +4708,152 @@ internal static class EndlessTests
         small.Earn(150);
         Check(small.HireChoice(small.Opening[0],2) && small.Opening.Count==0,"空池");
     }
+    // 来自两个 Windows 候选版的合成对局，旧文件均未写战斗版本。
+    // 原版 Windows RC2 / RC3 在相同买牌脚本下的结果。固定快照来自两版发行程序，不能用待测实现更新。
+    private static string RevisionSnapshot(BattleSession s)
+    {
+        var d = s.Endless;
+        var fmt = System.Globalization.CultureInfo.InvariantCulture;
+        return string.Join("|", s.State, s.CurrentWave, s.Time.ToString("R", fmt), s.CastleHealth, s.DefeatedCount,
+            s.LeakedCount, d.Funds, string.Join("/", d.Roster), string.Join("/", d.Offers), string.Join("/", s.EndlessCasts),
+            string.Join("/", s.EndlessDamage.Select(z => z.ToString("R", fmt))), string.Join("/", s.EndlessKills),
+            d.CardRng.State, d.RecruitRng.State);
+    }
+    private static void RevisionMatrix(JavaScriptSerializer js, GameDatabase db, string template)
+    {
+        var rows = js.Deserialize<Dictionary<string,string>[]>(System.IO.File.ReadAllText(
+            "UnityGame/Tests/Fixtures/endless-rule6-pairs.json"));
+        var pairs = rows.ToDictionary(r => r["name"]);
+        Check(pairs.Count == 60, "缺少原版断点");
+        Func<LevelDefinition> copy = () => js.Deserialize<LevelDefinition>(template);
+        int ambiguous = 0, different = 0, total = 0;
+        foreach (var row in rows)
+        foreach (int source in new[] { 2, 3 })
+        foreach (bool marked in new[] { false, true })
+        {
+            var cp = js.Deserialize<EndlessCheckpoint>(row["input" + source]);
+            if (marked) cp.CombatRevision = source;
+            var prev = cp.Wave == 18 ? js.Deserialize<EndlessCheckpoint>(pairs[cp.Seed + "-17"]["input" + source]) : null;
+            string before = js.Serialize(cp), label = row["name"] + " RC" + source + (marked ? " 指定" : " 自动");
+            bool both = !marked && row["input2"] == row["input3"];
+            int expected = both ? 3 : source;
+            var b = BattleSession.ContinueEndlessWithFactory(db, copy, cp, prev);
+            Check(b != null && b.Endless.CombatRevision == expected && b.EndlessCombatRevisionAmbiguous == both &&
+                RevisionSnapshot(b) == row["start" + expected] && js.Serialize(cp) == before, "恢复 " + label);
+            for (int i = 0; i < 30000 && b.State == BattleState.Running && b.LastCheckpoint.Wave < cp.Wave + 2; i++)
+            {
+                var d = b.Endless;
+                if (d.Pending >= 0) Check(b.EndlessAwaken(1), label);
+                else if (d.Offers.Count > 0 && d.Funds >= d.StudyPrice) Check(b.EndlessBuy(d.Offers[0]), label);
+                b.Tick(1f / 30); b.DrainEvents();
+            }
+            string end = RevisionSnapshot(b);
+            Check(b.LastCheckpoint.Wave == cp.Wave + 2 && b.LastCheckpoint.CombatRevision == expected &&
+                end == row["end" + expected], "续守两波 " + label);
+            var cold = BattleSession.ContinueEndless(db, copy(), js.Deserialize<EndlessCheckpoint>(js.Serialize(b.LastCheckpoint)));
+            Check(cold != null && cold.Endless.CombatRevision == expected && RevisionSnapshot(cold) == end, "再次冷启 " + label);
+            if (both) ambiguous++;
+            if (end != row["end" + source] || row["start" + source] != row["start" + expected]) different++;
+            total++;
+        }
+        Check(total == 240 && ambiguous == 74 && different == 9, "同号旧档差异清单发生变化");
+        Console.WriteLine("Compatibility OK auto=120 marked=120 cold=240 ambiguousPairs=37 sourceDifferences=9");
+    }
+
+    private static void RevisionReplayChecks(JavaScriptSerializer js, GameDatabase db, string template)
+    {
+        Func<string, EndlessCheckpoint> load = name => js.Deserialize<EndlessCheckpoint>(
+            System.IO.File.ReadAllText("UnityGame/Tests/Fixtures/endless-" + name + ".json"));
+        Func<EndlessCheckpoint, BattleSession> replay = cp =>
+            BattleSession.ContinueEndless(db, js.Deserialize<LevelDefinition>(template), cp);
+        foreach (int revision in new[] { 2, 3 })
+        {
+            var cp = load("rc" + revision + "-10-18");
+            string before = js.Serialize(cp);
+            var b = replay(cp);
+            Check(b != null && b.CurrentWave == 18 && b.DefeatedCount == 1250, "同号旧档恢复 RC" + revision);
+            Check(b.Endless.CombatRevision == revision && !b.EndlessCombatRevisionAmbiguous &&
+                b.LastCheckpoint.CombatRevision == 0, "唯一匹配，读取不迁移");
+            Check(EndlessDraft.Restore(b.Endless.Capture()).CombatRevision == revision, "牌池快照保留版本");
+            Check(EndlessCardPreview.Describe(b.Endless, 36).Contains("4.46") == (revision == 3) &&
+                EndlessCardPreview.Benefit(b.Endless, 132).Contains("+18%") == (revision == 3), "卡面不串版");
+            Check(js.Serialize(cp) == before, "续守不能改写旧档");
+            // 按原程序相同的购买顺序继续两波，不能在退出重放后切回新战斗逻辑。
+            for (int step = 0; step < 18000 && b.State == BattleState.Running && b.LastCheckpoint.Wave < 20; step++)
+            {
+                var d = b.Endless;
+                if (d.Pending >= 0) Check(b.EndlessAwaken(1), "续守觉醒");
+                else if (d.Offers.Count > 0 && d.Funds >= d.StudyPrice) Check(b.EndlessBuy(d.Offers[0]), "续守购买");
+                b.Tick(1f / 30); b.DrainEvents();
+            }
+            Check(b.LastCheckpoint.Wave == 20 && b.DefeatedCount == 1446 && b.CastleHealth == 30 &&
+                b.Endless.Funds == 200 && b.Endless.Offers.SequenceEqual(new[] { 66, 38, 30 }) &&
+                b.EndlessCasts[7] == (revision == 2 ? 127 : 0) &&
+                Math.Abs(b.Time - (revision == 2 ? 160.36667f : 156.6f)) < .001f, "原版两波战果 RC" + revision);
+            var cold = replay(js.Deserialize<EndlessCheckpoint>(js.Serialize(b.LastCheckpoint)));
+            Check(b.LastCheckpoint.CombatRevision == revision && cold != null &&
+                cold.Endless.CombatRevision == revision && !cold.EndlessCombatRevisionAmbiguous, "续打后只重放指定版本");
+            Check(cold != null && cold.EndlessDamage.SequenceEqual(b.EndlessDamage) &&
+                cold.EndlessCasts.SequenceEqual(b.EndlessCasts), "再冷启保留实际战斗统计");
+            cp.CombatRevision = 5 - revision;
+            Check(replay(cp) == null, "错误标记不可改用另一版");
+        }
+        var ambiguous = load("rc2-8-17");
+        var fallback = replay(ambiguous);
+        Check(fallback != null && fallback.EndlessCombatRevisionAmbiguous && fallback.Endless.CombatRevision == 3, "无证据时默认 RC3");
+        ambiguous.CombatRevision = 99;
+        Check(replay(ambiguous) == null, "不支持的战斗版本");
+        ambiguous.CombatRevision = 2;
+        ambiguous.Time += 1f / 30;
+        Check(replay(ambiguous) == null, "拒绝清波后伪造时刻");
+        for (int rules = 1; rules <= 6; rules++)
+        {
+            int seed = 1;
+            while (seed < 1000 && !new EndlessDraft(seed, 15, rules).Opening.Contains(0)) seed++;
+            var run = BattleSession.CreateEndless(db, js.Deserialize<LevelDefinition>(template), seed, 15, rules);
+            Check(run.HireEndlessOpening(0), "旧局招募");
+            run.Start();
+            NextCheckpoint(run, 0);
+            var first = run.LastCheckpoint;
+            Check(first.CombatRevision == (rules == 6 ? 3 : 0), "仅规则6写战斗版本");
+            var restored = replay(js.Deserialize<EndlessCheckpoint>(js.Serialize(first)));
+            Check(restored != null && restored.Endless.RulesVersion == rules && !restored.DispatchOpen, "旧局首次冷启");
+            NextCheckpoint(restored, 1);
+            NextCheckpoint(restored, 2);
+            var third = restored.LastCheckpoint;
+            var again = replay(js.Deserialize<EndlessCheckpoint>(js.Serialize(third)));
+            Check(again != null && again.CurrentWave == 3 && again.EndlessDamage.SequenceEqual(restored.EndlessDamage) &&
+                !again.DispatchOpen, "规则续打两波再冷启 " + rules);
+            if (rules < 6)
+            {
+                third.CombatRevision = 3;
+                Check(replay(third) == null, "旧规则不可套用规则6");
+                continue;
+            }
+            third.CombatRevision = 0;
+            first.CombatRevision = 2;
+            int calls = 0;
+            Func<BattleSession> paired = () => BattleSession.ContinueEndlessWithFactory(db,
+                () => { calls++; return js.Deserialize<LevelDefinition>(template); }, third, first);
+            var chosen = paired();
+            Check(calls == 2 && chosen != null && !chosen.EndlessCombatRevisionAmbiguous &&
+                chosen.Endless.CombatRevision == 2, "同局有效上一槽可消歧，最多重放两次");
+            first.Funds++;
+            Check(paired().EndlessCombatRevisionAmbiguous, "上一槽内容失真不可消歧");
+            first.Funds--; first.Seed++;
+            Check(paired().EndlessCombatRevisionAmbiguous, "其他局不可消歧");
+            first.Seed--; first.Commands[1].Arg++;
+            Check(paired().EndlessCombatRevisionAmbiguous, "同种子不同指令不可消歧");
+        }
+        Console.WriteLine("A OK RC2/RC3 +2 waves, rules 1-6 cold x2, ambiguity, invalid revisions");
+    }
+
     public static void Main(string[] args)
     {
         var js=new JavaScriptSerializer { MaxJsonLength=10000000 };
         var db=js.Deserialize<GameDatabase>(System.IO.File.ReadAllText("UnityGame/Assets/Resources/Game/database-meta.json"));
         string template=js.Serialize(db.FindLevel("huangjin"));
+        if (args.Length > 0 && args[0] == "--compat") { RevisionMatrix(js, db, template); return; }
         if(args.Length>0 && args[0]=="--long"){
             LongChecks(js,db,template,args.Length>1?int.Parse(args[1]):4,args.Length>2?float.Parse(args[2],System.Globalization.CultureInfo.InvariantCulture):900f);
             return;
@@ -4729,6 +4870,7 @@ internal static class EndlessTests
             catch(Exception ex){Console.WriteLine("single err "+ex.Message);Environment.ExitCode=1;}
             return;
         }
+        RevisionReplayChecks(js,db,template);
         MarketChecks();
         V12Checks(js,db,template);
         V11Checks(js,db,template);

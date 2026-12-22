@@ -101,7 +101,7 @@ namespace YanyiSandpan.Domain
         {
             int h = id / 9, k = id % 9;
             if (d.ShortTrack && id == 95) return "控场碎冰解冻时给周围补一层霜";
-            if (d.ShortTrack && id == 132 && d.Awaken[14] != 2) return "增益附带火签，命中签内敌军 +18%";
+            if (d.Rc3Rules && id == 132 && d.Awaken[14] != 2) return "增益附带火签，命中签内敌军 +18%";
             if (EndlessRoster.OverlapWithAwaken(d,h,k))
             {
                 if (id == 4) return "提速单刀击破 3 人，下刀快 0.42 秒";
@@ -125,6 +125,7 @@ namespace YanyiSandpan.Domain
         }
         public static string Seal(EndlessDraft d, int id)
         {
+            if (id == 36 && d.ShortTrack && !d.Rc3Rules) return "旧版";
             if (id%9 >= 3) return Skill(d,id).Substring(0,2);
             string name = Labels[id/9*3+id%9];
             if (Faster(id) || id == 27) return "提速";
@@ -135,6 +136,7 @@ namespace YanyiSandpan.Domain
         }
         public static string Benefit(EndlessDraft d, int id)
         {
+            if (id == 36 && d.ShortTrack && !d.Rc3Rules) return "冲骑周期保持不变";
             if (id%9 >= 3) return Skill(d,id).Substring(2);
             int level = d.Level(id), route = d.Awaken[id/9];
             float x = Value(id,level,route), y = Value(id,level+1,route);
@@ -163,42 +165,55 @@ namespace YanyiSandpan.Domain
         public static string Learned(EndlessDraft draft, int id)
         {
             int h = id / 9, k = id % 9;
-            if (k >= 3) return Benefit(draft, id);
-            if (draft.ShortTrack && id == 36) return "冲骑周期 " + (draft.Level(36) > 0 ? "4.46 秒" : "5.00 秒");
+            string suffix = "";
+            if (draft != null && draft.V13Rules && draft.Awaken[h] > 0)
+            {
+                var enh = EndlessRouteBuffs.Get(h, draft.Awaken[h]);
+                if (enh != null && enh.KeyCardSlot == k) suffix = " · 已触发" + enh.RouteTitle;
+            }
+            if (k >= 3) return Benefit(draft, id) + suffix;
+            if (draft.ShortTrack && id == 36) return "冲骑周期 " + (draft.Rc3Rules && draft.Level(36) > 0 ? "4.46 秒" : "5.00 秒") + suffix;
             string label = Labels[h * 3 + k];
-            return label.Replace("秒数", "持续") + " " + Format(Value(id, draft.Level(id), draft.Awaken[h]), label);
+            return label.Replace("秒数", "持续") + " " + Format(Value(id, draft.Level(id), draft.Awaken[h]), label) + suffix;
         }
         public static string Describe(EndlessDraft draft, int id)
         {
             int h = id/9, k = id%9, route = draft.Awaken[h];
+            string routeNote = "";
+            if (draft != null && draft.V13Rules && route > 0)
+            {
+                var enh = EndlessRouteBuffs.Get(h, route);
+                if (enh != null && enh.KeyCardSlot == k)
+                    routeNote = " · " + enh.RouteTitle + "：" + enh.EffectSummary;
+            }
             if (k < 3)
             {
-                if (draft.ShortTrack && id == 36) return "5.00 秒 → 4.46 秒";
+                if (draft.ShortTrack && id == 36) return (draft.Rc3Rules ? "5.00 秒 → 4.46 秒" : "旧局固定 5.00 秒") + routeNote;
                 int level = draft.Level(id);
                 string label = Labels[h*3+k];
-                return Format(Value(id,level,route),label) + " → " + Format(Value(id,level+1,route),label);
+                return Format(Value(id,level,route),label) + " → " + Format(Value(id,level+1,route),label) + routeNote;
             }
-            if (id == 4) return route == 1 ? "青龙过关 · 续刀威力再增 15%" : "只计击破，不计命中";
-            if (id == 7) return "敌人生命低于 30% 时";
-            if (id == 12) return route == 1 ? "主枪的 135% → 155%" : "主枪收招时 · 威力 85%";
-            if (id == 24) return "主火场落地时触发";
-            if (id == 102) return "普通兵上限 1 → 4";
-            if (id == 21 && route == 1) return "火浪宽度 105 → 150";
-            if (id == 48 && route == 1) return "满弓爆炸半径 155 → 185";
-            if (id == 30 && route == 1) return "二次收拢半径 110% → 130%";
-            if (id == 49) return "距黄忠超过 420 时";
-            if (id == 58) return "蓄力 +90% · 精锐或敌将 +45%";
-            if (draft.ShortTrack && id == 95) return "冻结结束解冻时";
-            if (draft.ShortTrack && id == 132 && draft.Awaken[14] != 2) return "爆弹命中火签内 +18%（前置解锁齐发）";
+            if (id == 4) return (route == 1 ? "青龙过关 · 续刀威力再增 15%" : "只计击破，不计命中") + routeNote;
+            if (id == 7) return "敌人生命低于 30% 时" + routeNote;
+            if (id == 12) return (route == 1 ? "主枪的 135% → 155%" : "主枪收招时 · 威力 85%") + routeNote;
+            if (id == 24) return "主火场落地时触发" + routeNote;
+            if (id == 102) return "普通兵上限 1 → 4" + routeNote;
+            if (id == 21 && route == 1) return "火浪宽度 105 → 150" + routeNote;
+            if (id == 48 && route == 1) return "满弓爆炸半径 155 → 185" + routeNote;
+            if (id == 30 && route == 1) return "二次收拢半径 110% → 130%" + routeNote;
+            if (id == 49) return "距黄忠超过 420 时" + routeNote;
+            if (id == 58) return "蓄力 +90% · 精锐或敌将 +45%" + routeNote;
+            if (draft.ShortTrack && id == 95) return "冻结结束解冻时" + routeNote;
+            if (draft.Rc3Rules && id == 132 && draft.Awaken[14] != 2) return "爆弹命中火签内 +18%（前置解锁齐发）" + routeNote;
             for (int child=3; child<9; child++)
                 if (EndlessRoster.Prerequisite(h,child)==k && !EndlessRoster.MeetsPrerequisite(draft,h,child))
-                    return "可解锁" + EndlessRoster.Get(h).Cards[child];
-            if (id == 23) return "落火间隔同时缩短 0.05 秒";
-            if (EndlessRoster.OverlapWithAwaken(draft,h,k)) return "强化觉醒 · " + EndlessRoster.Get(h).Ultimates[route-1];
+                    return "可解锁" + EndlessRoster.Get(h).Cards[child] + routeNote;
+            if (id == 23) return "落火间隔同时缩短 0.05 秒" + routeNote;
+            if (EndlessRoster.OverlapWithAwaken(draft,h,k)) return "强化觉醒 · " + EndlessRoster.Get(h).Ultimates[route-1] + routeNote;
             int need = EndlessRoster.Prerequisite(h,k);
             if (need >= 0) return "配合" + (draft.CardLevel(h,need)>0 ? EndlessRoster.Get(h).Cards[need] :
-                h == 5 && draft.CardLevel(h,7)>0 ? "分翎" : route>0 ? EndlessRoster.Get(h).Ultimates[route-1] : EndlessRoster.Get(h).Cards[need]) + "生效";
-            return Conditions[h*6+k-3];
+                h == 5 && draft.CardLevel(h,7)>0 ? "分翎" : route>0 ? EndlessRoster.Get(h).Ultimates[route-1] : EndlessRoster.Get(h).Cards[need]) + "生效" + routeNote;
+            return Conditions[h*6+k-3] + routeNote;
         }
     }
 }

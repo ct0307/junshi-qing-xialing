@@ -29,8 +29,7 @@ internal static class FactionTests
     }
     private static BattleSession Create(GameDatabase db, string[] roster, bool enabled)
     {
-        ConstructorInfo constructor = typeof(BattleSession).GetConstructor(new[] { typeof(GameDatabase), typeof(LevelDefinition), typeof(IEnumerable<string>), typeof(bool) });
-        return constructor == null ? new BattleSession(db, db.Levels[0], roster) : (BattleSession)constructor.Invoke(new object[] { db, db.Levels[0], roster, enabled });
+        return new BattleSession(db, db.Levels[0], roster, enabled);
     }
     private static BattleSession Combat(string id, int count, bool enabled)
     {

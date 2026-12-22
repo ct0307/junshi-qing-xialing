@@ -1857,15 +1857,15 @@ public static class UiStoryChecks
             RectTransform storyRect = (RectTransform)storyButton.transform;
             RectTransform toggleRect = (RectTransform)toggle.transform;
             Require(storyRect.parent == toggleRect.parent, "StoryResultRead 与竞速详情开关应同挂结算纸面");
-            Require(Mathf.Abs(storyRect.anchoredPosition.x - 714f) < .1f
-                && Mathf.Abs(storyRect.anchoredPosition.y + 28f) < .1f
-                && Mathf.Abs(storyRect.sizeDelta.x - 220f) < .1f
-                && Mathf.Abs(storyRect.sizeDelta.y - 76f) < .1f,
-                "StoryResultRead 应为纸面相对 (714,28,220,76)，实际 pos=" + storyRect.anchoredPosition + " size=" + storyRect.sizeDelta);
-            Require(Mathf.Abs(toggleRect.anchoredPosition.x - 970f) < .1f
-                && Mathf.Abs(toggleRect.sizeDelta.x - 230f) < .1f
-                && Mathf.Abs(toggleRect.sizeDelta.y - 76f) < .1f, "竞速详情开关应保持从 x=970 开始");
-            Require(storyRect.anchoredPosition.x + storyRect.sizeDelta.x <= 970f - 18f,
+            Require(Mathf.Abs(storyRect.anchoredPosition.x - 526f) < .1f
+                && Mathf.Abs(storyRect.anchoredPosition.y + 27f) < .1f
+                && Mathf.Abs(storyRect.sizeDelta.x - 178f) < .1f
+                && Mathf.Abs(storyRect.sizeDelta.y - 64f) < .1f,
+                "StoryResultRead 应为右栏相对 (526,27,178,64)，实际 pos=" + storyRect.anchoredPosition + " size=" + storyRect.sizeDelta);
+            Require(Mathf.Abs(toggleRect.anchoredPosition.x - 732f) < .1f
+                && Mathf.Abs(toggleRect.sizeDelta.x - 178f) < .1f
+                && Mathf.Abs(toggleRect.sizeDelta.y - 64f) < .1f, "竞速详情开关应保持从 x=732 开始");
+            Require(storyRect.anchoredPosition.x + storyRect.sizeDelta.x <= 732f - 18f,
                 "StoryResultRead 与竞速详情开关的扩展热区间隔不足");
             Vector4 storyPadding = storyButton.GetComponent<Image>().raycastPadding;
             Vector4 togglePadding = toggle.GetComponent<Image>().raycastPadding;
@@ -1874,8 +1874,8 @@ public static class UiStoryChecks
             Require(togglePadding.x < 0f, "竞速详情开关应保持扩大的可点击热区");
             Text title = scene.Root.GetComponentsInChildren<Text>(true).FirstOrDefault(t =>
                 t.gameObject.activeInHierarchy && t.text == "守关大捷");
-            Require(title != null && Mathf.Abs(title.rectTransform.sizeDelta.x - 540f) < .1f,
-                "有战报入口时标题宽应收至 540，实际=" + (title == null ? "<null>" : title.rectTransform.sizeDelta.x.ToString()));
+            Require(title != null && Mathf.Abs(title.rectTransform.sizeDelta.x - 400f) < .1f,
+                "有战报入口时标题宽应收至 400，实际=" + (title == null ? "<null>" : title.rectTransform.sizeDelta.x.ToString()));
 
             Text levelLine = scene.Root.GetComponentsInChildren<Text>(true).FirstOrDefault(t =>
                 t.gameObject.activeInHierarchy && !string.IsNullOrEmpty(t.text)
@@ -2340,8 +2340,8 @@ public static class UiStoryChecks
             Require(FindButton(scene.Root, "竞速详情开关") != null, "预览外关卡应保留原战报");
             Text title = scene.Root.GetComponentsInChildren<Text>(true).FirstOrDefault(t =>
                 t.gameObject.activeInHierarchy && t.text == "守关大捷");
-            Require(title != null && Mathf.Abs(title.rectTransform.sizeDelta.x - 790f) < .1f,
-                "无战报入口时标题应保持原宽 790");
+            Require(title != null && Mathf.Abs(title.rectTransform.sizeDelta.x - 560f) < .1f,
+                "无战报入口时标题应保持右栏原宽 560，实际=" + (title == null ? "<null>" : title.rectTransform.sizeDelta.x.ToString()));
             Require(scene.Flow.StoryLastNewLevelId == null && !scene.Flow.StoryOpen,
                 "预览外关卡不得记录或打开剧情");
         }

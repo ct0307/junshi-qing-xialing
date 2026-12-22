@@ -26,14 +26,26 @@ namespace YanyiSandpan.Presentation
 
         private void InkHeading(string title, float y)
         {
-            for (int side = -1; side <= 1; side += 2)
+            Sprite scrollSprite = ui.LoadSprite(UiSkin.BannerScrollTitle);
+            if (scrollSprite != null)
             {
-                float x = 960 + side * 290;
-                Line(popup, side < 0 ? x - 235 : x, y + 43, 235, 2, Bronze);
-                var bead = Line(popup, x, y + 35, 12, 12, gold);
-                bead.rectTransform.localRotation = Quaternion.Euler(0, 0, -45);
+                Image banner = ui.Box(popup, "标题卷轴横幅", 600, y - 16, 720, 120, Color.white, false);
+                banner.sprite = scrollSprite;
+                banner.preserveAspect = false;
+                banner.raycastTarget = false;
             }
-            Type(popup, title, 680, y, 560, 88, 53, silk);
+            else
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float x = 960 + side * 290;
+                    Line(popup, side < 0 ? x - 235 : x, y + 43, 235, 2, Bronze);
+                    var bead = Line(popup, x, y + 35, 12, 12, gold);
+                    bead.rectTransform.localRotation = Quaternion.Euler(0, 0, -45);
+                }
+            }
+            Text heading = Type(popup, title, 680, y, 560, 88, 53, silk);
+            BattleTypography.HeroTitle(heading, 53, false);
         }
 
         // 触摸热区保留在按钮根节点。九宫格图随按压变暗，不影响其中文字。
@@ -73,13 +85,22 @@ namespace YanyiSandpan.Presentation
 
         private void BuildInkHud(RectTransform host)
         {
-            // 沿用原画的雾墨渐变，让地图在两端都能透出来。
+            // 沿用原画的雾墨渐变，并在有 V3 器物顶栏皮时叠加轻量暗青铜饰条
             var upper = ui.Picture(host, UiSkin.HudHazeTopPath, 0, 0, 1920, 185);
             var lower = ui.Picture(host, UiSkin.HudHazeBottomPath, 0, 813, 1920, 267);
             upper.preserveAspect = lower.preserveAspect = false;
             upper.color = lower.color = new Color(1, 1, 1, .86f);
             StageBleed.Attach(upper, false);
             StageBleed.Attach(lower, false);
+            Sprite hudTopbar = ui.LoadSprite(UiSkin.HudTopbar9Slice);
+            if (hudTopbar != null)
+            {
+                Image topSkin = ui.Box(host, "顶栏器物饰条", 12, 6, 1896, 86, new Color(1f, 1f, 1f, .78f), false);
+                topSkin.sprite = hudTopbar;
+                topSkin.type = Image.Type.Sliced;
+                topSkin.pixelsPerUnitMultiplier = 1.25f;
+                topSkin.raycastTarget = false;
+            }
             Type(host, "无尽演武", 22, 14, 164, 68, 33, gold);
             Line(host, 199, 31, 1, 34, InkWash.Gold);
             waveText = Type(host, "", 216, 14, 170, 68, 33, silk);
@@ -94,7 +115,7 @@ namespace YanyiSandpan.Presentation
             purse = Type(host, "军功 0", 1090, 16, 190, 64, 30, gold, TextAnchor.MiddleLeft);
             purse.name = "军功余额文本";
             speedButton = Button(host, "同步 1×", 1292, 10, 171, 78,
-                () => { speed = 3 - speed; speedLabel.text = "同步 " + speed + "×"; }, false, 26);
+                () => { if (IsV2) CycleV2Speed(); else { speed = 3 - speed; speedLabel.text = "同步 " + speed + "×"; } }, false, 26);
             speedButton.Rect.name = "同步";
             speedLabel = speedButton.Label;
             FloatKey(speedButton, UiSkin.BtnJade9Slice, .63f, 8, 1);
@@ -106,14 +127,18 @@ namespace YanyiSandpan.Presentation
                 int seat = i;
                 var b = ui.Button(host, "", 24 + 224 * i, 954, 216, 103, () => SelectSeat(seat), Color.clear);
                 b.Rect.name = "将印_" + i;
-                FloatKey(b, UiSkin.BtnJade9Slice, .53f, 2, .32f);
+                string slotSkin = ui.LoadSprite(UiSkin.HudSlotTray9Slice) != null ? UiSkin.HudSlotTray9Slice : UiSkin.BtnJade9Slice;
+                FloatKey(b, slotSkin, slotSkin == UiSkin.HudSlotTray9Slice ? .90f : .53f, 2, .32f);
                 var mark = ui.Rect(b.Rect, "空阵位", 93, 19, 30, 30);
                 vacantMark[i] = mark;
                 Line(mark, 0, 14, 30, 2, InkWash.Gold);
                 Line(mark, 14, 0, 2, 30, InkWash.Gold);
                 seatButtons[i] = b.Button;
                 if (Session.AutoEndless) BindInspect(b.Rect, seat);
-                postPortrait[i] = ui.Box(b.Rect, "将印造型", 6, 6, 83, 83, Color.white, false);
+                Image slotPortFrame = ui.Box(b.Rect, "将印像槽", 10, 9, 68, 68, new Color(.03f, .10f, .10f, .92f), false);
+                slotPortFrame.gameObject.AddComponent<RectMask2D>();
+                UiSkin.DrawRectBorder(ui, slotPortFrame.rectTransform, "将印像边", 0, 0, 68, 68, 1.5f, Bronze);
+                postPortrait[i] = ui.Box(slotPortFrame.transform, "将印造型", 2, 2, 64, 64, Color.white, false);
                 postPortrait[i].preserveAspect = true;
                 b.Label.enabled = false;
                 badges[i] = Type(b.Rect, "", 83, 7, 126, 42, 23, silk);
@@ -124,13 +149,16 @@ namespace YanyiSandpan.Presentation
                 postDetail[i] = Type(b.Rect, "", 81, 46, 130, 36, 20, PaleJade);
                 rankTrack[i] = Line(b.Rect, 14, 87, 188, 4, Pine);
                 rankFill[i] = Line(b.Rect, 14, 87, 188, 4, gold);
+                BuildV2FocusStars(b.Rect, i);
             }
+            string hireSkin = ui.LoadSprite(UiSkin.HudBtnCrimson9Slice) != null ? UiSkin.HudBtnCrimson9Slice : UiSkin.BtnJade9Slice;
             hireButton = Button(host, "招募", 1162, 954, 229, 103, () => { if (draft.Pending < 0) Show(1); }, false, 29);
             hireLabel = hireButton.Label;
-            FloatKey(hireButton, UiSkin.BtnJade9Slice, .82f, 6, .34f);
+            FloatKey(hireButton, hireSkin, .92f, 6, .34f);
+            string trainSkin = ui.LoadSprite(UiSkin.HudBtnJade9Slice) != null ? UiSkin.HudBtnJade9Slice : UiSkin.BtnJade9Slice;
             trainButton = Button(host, "强化", 1403, 954, 237, 103, () => { if (draft.Pending < 0) Show(2); }, false, 29);
             trainLabel = trainButton.Label;
-            FloatKey(trainButton, UiSkin.BtnJade9Slice, .82f, 6, .34f);
+            FloatKey(trainButton, trainSkin, .88f, 6, .34f);
             FloatKey(Button(host, "战绩", 1652, 954, 228, 103, () => Show(5), false, 29), UiSkin.BtnInk9Slice, .48f, 6, 1);
             foreach (var label in host.GetComponentsInChildren<Text>(true))
                 if (label.enabled) InkShadow(label);
@@ -152,6 +180,8 @@ namespace YanyiSandpan.Presentation
             {
                 bool here = i < d.Roster.Count && i < Session.Heroes.Count;
                 seatButtons[i].interactable = here;
+                if (postPortrait[i].transform.parent != null && postPortrait[i].transform.parent.name == "将印像槽")
+                    postPortrait[i].transform.parent.gameObject.SetActive(here);
                 postPortrait[i].enabled = here;
                 rankTrack[i].enabled = rankFill[i].enabled = here;
                 vacantMark[i].gameObject.SetActive(!here);
@@ -164,21 +194,27 @@ namespace YanyiSandpan.Presentation
                     continue;
                 }
                 badges[i].rectTransform.anchoredPosition = new Vector2(83, -7);
-                int h = d.Roster[i], rank = d.HeroTotal(h), route = d.Awaken[h];
+                int h = d.V13Rules ? d.HeroAtSeat(i) : d.Roster[i];
+                if (h < 0) continue;
+                int rank = d.HeroTotal(h), route = d.Awaken[h];
                 var def = EndlessRoster.Get(h);
                 var look = officers[h];
-                postPortrait[i].sprite = look != null ? look.sprite : null;
+                Sprite bust = ui.LoadSprite(UiFactory.PortraitPath(def.Id));
+                postPortrait[i].sprite = bust != null ? bust : (look != null ? look.sprite : null);
                 postPortrait[i].enabled = postPortrait[i].sprite != null;
-                badges[i].text = def.Name + " " + rank + "阶";
-                bool glow = !ReduceFlash && glowHero == h && playTime < rankGlowUntil;
-                bool inspecting = heldSeat == i && inspection && inspection.gameObject.activeSelf;
+                badges[i].text = def.Name + (IsV2 && d.V2 != null ? (d.Awaken[h] > 0 ? " 精" + d.V2.Heroes[h].QualityBuyCount : " 招" + d.V2.Heroes[h].BasicCount + "/3") : (" " + rank + "阶"));
+                bool glow = (!ReduceFlash && glowHero == h && playTime < rankGlowUntil) || IsSynergyGlowingHero(h) || (IsV2 && playTime < v2SeatFlashUntil[i]);
+                int inspectH = heldHero >= 0 ? heldHero : (heldSeat >= 0 ? (d.V13Rules ? d.HeroAtSeat(heldSeat) : (heldSeat < d.Roster.Count ? d.Roster[heldSeat] : -1)) : -1);
+                bool inspecting = inspectH == h && inspection && inspection.gameObject.activeSelf;
                 badges[i].color = selectedSeat == i || glow || inspecting ? gold : silk;
                 rankFill[i].color = glow || inspecting ? Color.white : route > 0 ? gold : PaleJade;
-                postDetail[i].text = route > 0 ? def.Ultimates[route - 1] : "距觉醒 " + Math.Max(0, d.WakeRank - rank) + " 阶";
+                postDetail[i].text = route > 0 ? def.Ultimates[route - 1] : (IsV2 && d.V2 != null ? "立招 " + d.V2.Heroes[h].BasicCount + "/3" : "距觉醒 " + Math.Max(0, d.WakeRank - rank) + " 阶");
                 postDetail[i].color = route > 0 ? gold : PaleJade;
-                rankFill[i].rectTransform.sizeDelta = new Vector2(188f * rank / d.RankLimit, 4);
+                rankFill[i].rectTransform.sizeDelta = new Vector2(IsV2 && d.V2 != null ? (route > 0 ? 188f : 188f * d.V2.Heroes[h].BasicCount / 3f) : (188f * rank / d.RankLimit), 4);
                 seatButtons[i].transform.localScale = Vector3.one * (selectedSeat == i ? 1.03f : 1);
             }
+            UpdateV2FocusStars(d);
+            UpdateV13HudAndBanners(d);
         }
 
         private static readonly string[,] RouteFocus = {
@@ -192,6 +228,13 @@ namespace YanyiSandpan.Presentation
         private static readonly string[] SpecialtyNames = { "主刀", "返刺", "落火与灼烧", "怒吼", "冲骑", "满弓", "扇斩", "旋击", "反击", "影印结算", "碎冰", "冲阵", "火种灼烧", "跳袭", "爆炸" };
         private string Contribution(int h)
         {
+            if (IsV2 && Session != null)
+            {
+                double bossDmg = Session.EndlessBossDamage[h];
+                int crits = Session.EndlessV2Crits[h];
+                string bossStr = bossDmg >= 10000 ? (bossDmg / 10000.0).ToString("0.0") + "万" : Math.Round(bossDmg).ToString("N0");
+                return "破将 " + bossStr + " · 暴击 " + crits;
+            }
             if (h == 0) return "续刀 " + Session.GuanChains + "　龙震 " + Session.GuanShocks;
             if (h == 11) return "携兵 " + Session.SunCarried + "　冲撞 " + Session.SunImpacts;
             return SpecialtyNames[h] + "命中 " + Session.SpecialtyHits[h];
@@ -237,7 +280,7 @@ namespace YanyiSandpan.Presentation
             {
                 int hero = h;
                 var def = EndlessRoster.Get(h);
-                int rank = draft.HeroTotal(h), route = draft.Awaken[h];
+                int rank = IsV2 && draft.V2 != null ? (draft.V2.Heroes[h].BasicCount + draft.V2.Heroes[h].QualityBuyCount) : draft.HeroTotal(h), route = draft.Awaken[h];
                 float share = sum > 0 ? (float)(Session.EndlessDamage[h] / sum) : 0;
                 bool leader = peak > 0 && Session.EndlessDamage[h] == peak;
                 var entry = ui.Button(sheet, "", 60, 94 + row * 79, 1500, 76, null,
@@ -253,8 +296,7 @@ namespace YanyiSandpan.Presentation
                     detail.text = def.Name + (hero == 0 ? "　主刀 " : "　出手 ") + Session.EndlessCasts[hero] + " 次　　" + CardsOf(hero);
                     GameAudio.Button();
                 });
-                ui.Circle(entry.Rect, "将印底", 8, 5, 66, 66, leader ? new Color(.72f,.51f,.23f,.22f) : new Color(.22f,.44f,.41f,.24f));
-                Portrait(entry.Rect, h, originalLook[h] ? 0 : route, 2, -2, 80);
+                BustPortrait(entry.Rect, h, originalLook[h] ? 0 : route, 10, 6, 64);
                 Type(entry.Rect, def.Name, 88, 6, 110, 64, 28, silk, TextAnchor.MiddleLeft);
                 Type(entry.Rect, rank + "阶", 196, 7, 80, 62, 22, Mist);
                 Type(entry.Rect, route == 0 ? "未觉醒" : def.Ultimates[route-1], 283, 7, 168, 62, 23, route == 0 ? Mist : gold, TextAnchor.MiddleLeft);
@@ -272,8 +314,9 @@ namespace YanyiSandpan.Presentation
             }
             Line(sheet, 60, 495, 1500, 1, Bronze);
             int best = (int)records.BestTime;
+            DrawV13ReportDetails(sheet, lost);
             Type(popup, string.Format("历史最佳　　第 {0} 波　　 最长生存 {1:00}:{2:00}　　 最多击破 {3:N0}",
-                records.BestWave, best / 60, best % 60, records.BestKills), 0, 967, 1920, 52, 23, Mist);
+                records.BestWave, best / 60, best % 60, records.BestKills), 0, 990, 1920, 44, 21, Mist);
         }
     }
 }

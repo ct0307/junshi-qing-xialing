@@ -390,6 +390,37 @@ public static class YanyiBuild
     public static void BuildWindowsReleaseRC3() { BuildRelease(BuildTarget.StandaloneWindows64, "RC3"); }
     public static void BuildAndroidReleaseRC3() { BuildRelease(BuildTarget.Android, "RC3"); }
 
+    public static void BuildWindowsReleaseRC8() { BuildRelease(BuildTarget.StandaloneWindows64, "RC8"); }
+    public static void BuildAndroidReleaseRC8() { BuildRelease(BuildTarget.Android, "RC8"); }
+
+    public static void BuildWindowsEndlessV13() { BuildRelease(BuildTarget.StandaloneWindows64, "V13"); }
+    public static void BuildAndroidEndlessV13() { BuildRelease(BuildTarget.Android, "V13"); }
+
+    public static void BuildWindowsEndlessV2() { BuildEndlessV2(BuildTarget.StandaloneWindows64); }
+    public static void BuildAndroidEndlessV2() { BuildEndlessV2(BuildTarget.Android); }
+
+    private static void BuildEndlessV2(BuildTarget target)
+    {
+        GameDatabase database = ValidateMobileContent();
+        ValidateStoryContent();
+        bool android = target == BuildTarget.Android;
+        string batch = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        string folder = Path.Combine("Builds/EndlessV2", batch, android ? "Android" : "Windows");
+        if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException("拒绝覆盖历史包 " + folder);
+        Debug.Log("无尽演武 V2 独立构建开始：" + folder);
+        if (android)
+        {
+            BuildAndroidTo(folder, true, true, 10005);
+        }
+        else
+        {
+            VerifyProject();
+            Directory.CreateDirectory(folder);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            BuildAndCheck(Path.Combine(folder, "YanyiSandpan.exe"), BuildTarget.StandaloneWindows64);
+        }
+    }
+
     private static void BuildRelease(BuildTarget target, string candidate)
     {
         GameDatabase database = ValidateMobileContent();
@@ -399,15 +430,22 @@ public static class YanyiBuild
             catalog.ChapterCount != 5 || database.Levels.Count != 5 || database.Heroes.Count != 44 ||
             database.TacticCards.Count != 28 || EndlessRoster.Heroes.Length != 15)
             throw new InvalidOperationException(candidate + " 要求完整五章、五关、44 将、28 军策及无尽十五将。");
+        if (candidate == "RC8")
+        {
+            var draft = new EndlessDraft(1, EndlessRoster.MaxPool, EndlessStage.NewRunRules);
+            if (draft.RulesVersion != 8 || draft.CombatRevision != 10 || draft.ConfigVersion != "v2.0-rc8")
+                throw new InvalidOperationException("RC8 无尽新局须使用规则 8 修订 10，配置 v2.0-rc8。");
+            Debug.Log("RC8 无尽新局验证通过：规则 8 修订 10，配置 " + draft.ConfigVersion);
+        }
         bool android = target == BuildTarget.Android;
         string batch = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
-        string folder = Path.Combine("Builds/ReleaseV1" + candidate, batch, android ? "Android" : "Windows");
+        string folder = Path.Combine(candidate == "V13" ? "Builds/EndlessV13" : "Builds/ReleaseV1" + candidate, batch, android ? "Android" : "Windows");
         if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException("拒绝覆盖候选包 " + folder);
         Debug.Log("V1.0 " + candidate + " 全量校验通过，普通帅帐、完整归津志、无尽演武。");
         if (android)
         {
             // 沿用动态 uGUI 的裁剪保护，不写全局 SDK 路径。
-            int versionCode = candidate == "RC3" ? 10002 : candidate == "RC2" ? 10001 : 10000;
+            int versionCode = candidate == "RC8" ? 10006 : candidate == "V13" ? 10004 : candidate == "RC3" ? 10002 : candidate == "RC2" ? 10001 : 10000;
             BuildAndroidTo(folder, reviewBuild: true, story: true, versionCode: versionCode);
             return;
         }

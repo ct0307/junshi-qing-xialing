@@ -250,9 +250,11 @@ namespace YanyiSandpan.Presentation
             }
             if (commandSealGlow != null)
             {
-                commandSealGlow.gameObject.SetActive(ready && !aiming);
-                if (ready && !aiming)
+                bool showGlow = ready && !aiming;
+                commandSealGlow.gameObject.SetActive(showGlow);
+                if (showGlow)
                 {
+                    UiPulseEffect.Attach(commandSealGlow.gameObject, 0.94f, 1.12f, 3.8f);
                     float pulse = .74f + .26f * Mathf.Sin(uiClock * 5f);
                     commandSealGlow.color = new Color(1f, 1f, 1f, pulse);
                 }

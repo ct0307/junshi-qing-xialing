@@ -30,7 +30,7 @@ internal static class CombatDiagnosticsTests
     private static IEnumerable<CombatDiagnosticEntry> Entries(BattleSession b) { for (int i = 0; i < b.Diagnostics.Count; i++) yield return b.Diagnostics[i]; }
     private static List<BattleEvent> Fire(BattleSession b) { b.Heroes[0].NextAttackAt = 0; b.Tick(.04f); if (b.Heroes[0].ChargeUntil > 0) b.Tick(1.1f); return b.DrainEvents(); }
     private static float Direct(BattleSession b, EnemyUnit enemy, float amount, int seq)
-    { return (float)typeof(BattleSession).GetMethod("DirectDamage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(b, new object[] { b.Heroes[0], enemy, amount, new FactionCastContext { SequenceId = seq }, FactionDamageKind.SkillDirect }); }
+    { return (float)typeof(BattleSession).GetMethod("DirectDamage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(b, new object[] { b.Heroes[0], enemy, amount, new FactionCastContext { SequenceId = seq }, FactionDamageKind.SkillDirect, 0f }); }
     private static bool SameSnapshotValue(object left, object right)
     {
         if (left == null || right == null) return left == right;

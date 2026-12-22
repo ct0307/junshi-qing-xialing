@@ -42,7 +42,7 @@ namespace YanyiSandpan.Presentation
                 Envelope env = JsonUtility.FromJson<Envelope>(raw);
                 if (env == null || string.IsNullOrEmpty(env.Payload) || CheckSumOf(env.Payload) != env.Checksum) { corrupt = true; return null; }
                 EndlessCheckpoint cp = JsonUtility.FromJson<EndlessCheckpoint>(env.Payload);
-                if (cp == null || cp.Version != 1) { corrupt = true; return null; }
+                if (cp == null || cp.Version < 1) { corrupt = true; return null; }
                 return env;
             }
             catch { corrupt = true; return null; }
@@ -84,6 +84,17 @@ namespace YanyiSandpan.Presentation
             status = (c0 || c1) ? "fallback" : "ok";
             lastLoadedLatestSlot = pick == a ? 0 : 1;
             var current = JsonUtility.FromJson<EndlessCheckpoint>(pick.Payload);
+            // 完整但无法解释的版本不能当坏槽跳过，否则会用旧局覆盖未来版本。
+            if (current.Version > 1 || current.DraftRules > EndlessDraft.V2RulesVersion ||
+                (current.CombatRevision != 0 && !EndlessDraft.IsValidCombatRevision(current.DraftRules, current.CombatRevision)) ||
+                (current.DraftRules == EndlessDraft.V13RulesVersion && (!EndlessDraft.IsValidCombatRevision(EndlessDraft.V13RulesVersion, current.CombatRevision) ||
+                (!string.IsNullOrEmpty(current.ConfigVersion) && current.ConfigVersion != EndlessDraft.ConfigVersionFor(EndlessDraft.V13RulesVersion, current.CombatRevision)))) ||
+                (current.DraftRules == EndlessDraft.V2RulesVersion && (!EndlessDraft.IsValidCombatRevision(EndlessDraft.V2RulesVersion, current.CombatRevision) ||
+                (!string.IsNullOrEmpty(current.ConfigVersion) && current.ConfigVersion != EndlessDraft.ConfigVersionFor(EndlessDraft.V2RulesVersion, current.CombatRevision)))))
+            {
+                status = "unsupported";
+                return current;
+            }
             if (current.Ended) return current;
             var records = LoadRecords();
             if (records.HasRun && records.LastRunId == RunId(current.Seed))
@@ -95,9 +106,15 @@ namespace YanyiSandpan.Presentation
             if (other != null && other.Stamp < pick.Stamp)
             {
                 var candidate = JsonUtility.FromJson<EndlessCheckpoint>(other.Payload);
-                if (!candidate.Ended && candidate.Seed == current.Seed && candidate.PoolSize == current.PoolSize &&
+                if (!candidate.Ended && candidate.Version == current.Version &&
+                    (current.CombatRevision == 0 || candidate.CombatRevision == 0 || candidate.CombatRevision == current.CombatRevision) &&
+                    candidate.Seed == current.Seed && candidate.PoolSize == current.PoolSize &&
                     candidate.DraftRules == current.DraftRules && candidate.Serial <= current.Serial)
+                {
+                    // 仅在反序列化的副本上沿用本局已确认的版本，原始槽保留到清波后。
+                    if (candidate.CombatRevision == 0) candidate.CombatRevision = current.CombatRevision;
                     previous = candidate;
+                }
             }
             return current;
         }

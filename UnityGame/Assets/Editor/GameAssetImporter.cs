@@ -21,7 +21,14 @@ public class GameAssetImporter : AssetPostprocessor
         importer.ReadTextureSettings(settings);
         settings.spriteMeshType = SpriteMeshType.FullRect;
         importer.SetTextureSettings(settings);
-        if (assetPath.IndexOf("9slice", System.StringComparison.OrdinalIgnoreCase) >= 0)
+        if (assetPath.EndsWith("/hud_topbar_9slice.png", System.StringComparison.OrdinalIgnoreCase))
+            importer.spriteBorder = new Vector4(44, 18, 44, 18);
+        else if (assetPath.EndsWith("/hud_btn_crimson_9slice.png", System.StringComparison.OrdinalIgnoreCase)
+            || assetPath.EndsWith("/hud_btn_jade_9slice.png", System.StringComparison.OrdinalIgnoreCase))
+            importer.spriteBorder = new Vector4(34, 18, 34, 18);
+        else if (assetPath.EndsWith("/hud_slot_tray_9slice.png", System.StringComparison.OrdinalIgnoreCase))
+            importer.spriteBorder = new Vector4(46, 18, 46, 18);
+        else if (assetPath.IndexOf("9slice", System.StringComparison.OrdinalIgnoreCase) >= 0)
             importer.spriteBorder = new Vector4(24, 24, 24, 24);
     }
 }

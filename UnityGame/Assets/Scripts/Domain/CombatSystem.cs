@@ -618,8 +618,13 @@ namespace YanyiSandpan.Domain
         private void Kill(EnemyUnit enemy, HeroUnit killer = null)
         {
             if (!Enemies.Remove(enemy)) return;
+            if (IsV2Rc7)
+            {
+                Rc7EnemyRemoved(enemy, true);
+                Rc7HeroOnEnemyKilled(enemy, killer);
+            }
             if (Trio != null) Trio.Earn(enemy.Definition.IsBoss ? 100 : enemy.Definition.Id == "elite" ? 5 : 2);
-            else if (Endless != null) Endless.Earn(enemy.Definition.IsBoss ? 100 : enemy.Definition.Id == "elite" ? 5 : 2);
+            else if (Endless != null && !enemy.Rc7Summoned) Endless.Earn(Endless.V2Rules ? V2ResolveKillGold(enemy.Definition) : (enemy.Definition.IsBoss ? 100 : enemy.Definition.Id == "elite" ? 5 : 2));
             OnWaveEnemyResolved(enemy.SpawnWave, false);
             if (!IsDrill) RegisterBossDefeat(enemy);
             Gold += enemy.Definition.GoldReward;

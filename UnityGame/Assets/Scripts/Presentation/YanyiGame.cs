@@ -16,6 +16,7 @@ namespace YanyiSandpan.Presentation
         private Image bleedPaper;
         private Image bleedMountains;
         private Image bleedHubTent;
+        private UiSceneCurtain sceneCurtain;
         private GameFlow flow;
         private TrioStage trio;
         private EndlessStage endless;
@@ -48,7 +49,8 @@ namespace YanyiSandpan.Presentation
 #if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR && !YANYI_TRIO
             checkStoryPreview = Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-checkStoryPreview") >= 0;
             checkEndlessRc1 = Application.isBatchMode && (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkEndlessRC1") >= 0 ||
-                Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC1") >= 0);
+                Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC1") >= 0 ||
+                Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC8") >= 0);
             if (checkEndlessRc1)
             {
                 var scratch = new Dictionary<string, string>();
@@ -93,6 +95,7 @@ namespace YanyiSandpan.Presentation
             bleedHubTent = CreateEnvelopeBleed(background.transform, "出血帅帐全景", UiSkin.HubCommandTentBg, Color.white);
             if (bleedHubTent != null) bleedHubTent.gameObject.SetActive(false);
             logicalRoot = ui.Rect(canvas.transform, "1920逻辑画布", 0, 0, 1920, 1080);
+            sceneCurtain = UiSceneCurtain.Attach(ui, canvas.transform);
             if (UnityEngine.Object.FindAnyObjectByType<EventSystem>() == null)
                 new GameObject("触控事件", typeof(EventSystem), typeof(StandaloneInputModule)).transform.SetParent(transform);
             FitSafeArea();
@@ -168,7 +171,7 @@ namespace YanyiSandpan.Presentation
                 }
 #endif
 #endif
-                flow.PageChanged += SyncBleedBackdrop;
+                flow.PageChanged += HandlePageChanged;
                 SyncBleedBackdrop(flow.PageKind);
 #if YANYI_STORY_V1 && UNITY_STANDALONE_WIN && !UNITY_EDITOR
                 if (checkEndlessRc1) RunEndlessSmoke();
@@ -203,6 +206,12 @@ namespace YanyiSandpan.Presentation
             return image;
         }
 
+        private void HandlePageChanged(string pageKind)
+        {
+            SyncBleedBackdrop(pageKind);
+            if (sceneCurtain != null) sceneCurtain.Trigger();
+        }
+
         private void SyncBleedBackdrop(string pageKind)
         {
             if (bleedPaper != null) bleedPaper.gameObject.SetActive(true);
@@ -223,12 +232,13 @@ namespace YanyiSandpan.Presentation
         private void RunEndlessSmoke()
         {
             PressSmokeButton("启动进入大厅");
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC1") >= 0)
+            bool rc8 = Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC8") >= 0;
+            if (rc8 || Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC1") >= 0)
             {
                 if (Application.version != "1.0.0" || !flow.StoryEnabled || flow.StoryContent.PreviewOnly ||
                     flow.StoryContent.ChapterCount != 5 || flow.CampaignLevels.Count != 5 ||
                     activeDatabase.Heroes.Count != 44 || activeDatabase.TacticCards.Count != 28)
-                    throw new InvalidOperationException("RC1 版本或全量内容不符");
+                    throw new InvalidOperationException("整合版版本或全量内容不符");
                 PressSmokeButton("StoryHub");
                 if (!flow.StoryOpen || flow.StoryPageId != "prologue") throw new InvalidOperationException("归津志序章未开启");
                 flow.HandleBack();
@@ -236,7 +246,7 @@ namespace YanyiSandpan.Presentation
                 CheckHubPage("大厅山河舆图", "Levels");
                 CheckHubPage("主菜单军功簿", "MetaAchievements");
                 CheckHubPage("主菜单军略", "MetaDoctrine");
-                Debug.Log("RC1 实包通过：1.0.0、归津志整卷、五关、44 将、28 军策、军功簿、军略阵图");
+                Debug.Log("整合实包通过：1.0.0、归津志整卷、五关、44 将、28 军策、军功簿、军略阵图");
             }
             PressSmokeButton("无尽演武");
             if (endless == null || !endless.InLobby || !flow.StoryEnabled) throw new InvalidOperationException("正式版入口或剧情加载失败");
@@ -252,6 +262,29 @@ namespace YanyiSandpan.Presentation
                 throw new InvalidOperationException("战场仍有可点击的帅帐按钮");
             var session = endless.Session;
             var draft = session.Endless;
+            if (rc8)
+            {
+                if (!session.AutoEndless || draft.RulesVersion != 8 || draft.CombatRevision != 10 ||
+                    draft.ConfigVersion != "v2.0-rc8" || endless.V2LoadedSignatureSpriteCount != 45)
+                    throw new InvalidOperationException("实包未启用 RC8 或武将特效不完整");
+                PressSmokeButton("同步");
+                if (endless.V2SpeedFactor != 1.5f) throw new InvalidOperationException("倍速切换失败");
+                PressSmokeButton("暂停");
+                PressSmokeButton("继续守关");
+                PressSmokeButton("暂停");
+                PressSmokeButton("重新选将");
+                PressSmokeButton("确认重开");
+                if (endless.Mode != 1 || endless.Session.Endless.Funds != 140) throw new InvalidOperationException("实包重开失败");
+                PressSmokeButton("返回帅帐");
+                if (endless != null || flow.PageKind != "Main") throw new InvalidOperationException("实包返回失败");
+                CheckHubPage("主菜单名将录", "MetaRoster");
+                PressSmokeButton("无尽演武");
+                if (endless == null || !endless.InLobby) throw new InvalidOperationException("实包无法再进无尽");
+                PressSmokeButton("返回帅帐");
+                Debug.Log("Release RC8 player OK: story5, campaign5, roster44, tactics28, rules8 rev10, vfx45, battle, pause, restart, return");
+                Application.Quit(0);
+                return;
+            }
             if (!session.AutoEndless || draft.RulesVersion != 6) throw new InvalidOperationException("实包未启用新规则");
             PressSmokeButton("同步");
             int steps = session.SimulationSteps;
@@ -310,11 +343,13 @@ namespace YanyiSandpan.Presentation
             // 仅内存自检固定种子，玩家仍由舞台随机开局。
             int seed = storage != null ? 680 : 0;
             endless = new EndlessStage(ui, logicalRoot, activeDatabase, storage ?? EndlessStorage.PlayerPrefsStore(), CloseEndlessV1, false, seed);
+            if (sceneCurtain != null) sceneCurtain.Trigger();
         }
         private void CloseEndlessV1()
         {
             if (endless != null) { endless.Dispose(); endless = null; }
             if (flow != null) flow.ShowMainMenu();
+            if (sceneCurtain != null) sceneCurtain.Trigger();
         }
         private void Update()
         {
@@ -338,7 +373,7 @@ namespace YanyiSandpan.Presentation
         {
             endlessAppUnfocused = !focused;
             if (!focused && trio != null) trio.Suspend();
-            if (endless != null) endless.SetAppSuspended(endlessAppPaused || endlessAppUnfocused);
+            if (endless != null && !endless.IsEndlessV2) endless.SetAppSuspended(endlessAppPaused || endlessAppUnfocused);
             if (flow != null) flow.SetApplicationFocused(focused);
             GameAudio.SetApplicationFocused(focused);
         }

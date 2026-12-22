@@ -218,7 +218,8 @@ namespace YanyiSandpan.Presentation
 
                     if (snap.Claimed)
                     {
-                        UiSkin.MeritStamp(ui, card, 704, 48, 96, "已领");
+                        RectTransform mStamp = UiSkin.MeritStamp(ui, card, 704, 48, 96, "已领");
+                        UiStampSlam.Attach(mStamp.gameObject, 0.04f, 0.20f);
                     }
                     else
                     {

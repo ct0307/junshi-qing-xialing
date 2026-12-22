@@ -33,11 +33,15 @@ namespace YanyiSandpan.Presentation
         {
             UiButton button = AppTheme.Button(ui, root, label, x, y, w, h, action, BattlePalette.Danger, size);
             BattleTypography.Display(button.Label, size);
-            button.Label.gameObject.AddComponent<Shadow>().effectColor = new Color(.18f, .04f, .02f, .8f);
-            Image shade = AppTheme.Box(ui, button.Rect, "朱砂渐染", 4, 4, w - 8, h - 8, new Color(.25f,.035f,.015f,.46f));
-            shade.gameObject.AddComponent<InkWash>();
-            shade.transform.SetSiblingIndex(0);
-            UiSkin.DrawRectBorder(ui, button.Rect, "描金", 6, 6, w - 12, h - 12, 1, InkWash.Gold);
+            if (button.Rect.Find("器物漆金面") == null)
+            {
+                Image shade = AppTheme.Box(ui, button.Rect, "朱砂渐染", 4, 4, w - 8, h - 8, new Color(.25f,.035f,.015f,.46f));
+                shade.gameObject.AddComponent<InkWash>();
+                shade.transform.SetSiblingIndex(0);
+                UiSkin.DrawRectBorder(ui, button.Rect, "描金", 6, 6, w - 12, h - 12, 1, InkWash.Gold);
+            }
+            if (button.Label.GetComponent<Shadow>() == null)
+                button.Label.gameObject.AddComponent<Shadow>().effectColor = new Color(.18f, .04f, .02f, .8f);
             return button;
         }
 
@@ -304,7 +308,11 @@ namespace YanyiSandpan.Presentation
                 EnemyDefinition enemy = database.Enemies.Find(e => e.IsBoss && e.CharacterId == id);
                 float h = row - (count > 1 ? 12 : 0);
                 Image card = AppTheme.Box(ui, root, "敌将情报", 1160, 164 + i * row, 716, h, InkWash.Ink);
-                UiSkin.DrawRectBorder(ui, card.rectTransform, "军报边", 0, 0, 716, h, 1, BattlePalette.Copper);
+                // 极淡暗赤顶部氛围与左侧朱砂竖饰条
+                AppTheme.Box(ui, card.transform, "敌将顶渐层1", 4, 2, 710, Mathf.Min(72f, h * .28f), new Color(.42f, .09f, .07f, .18f), false);
+                AppTheme.Box(ui, card.transform, "敌将顶渐层2", 4, Mathf.Min(72f, h * .28f), 710, Mathf.Min(42f, h * .16f), new Color(.42f, .09f, .07f, .07f), false);
+                AppTheme.Box(ui, card.transform, "敌将朱砂竖条", 0, 0, 4, h, BattlePalette.Danger, false);
+                UiSkin.DrawRectBorder(ui, card.rectTransform, "军报边", 0, 0, 716, h, 1.5f, BattlePalette.Copper);
                 float size = Mathf.Min(244, h - 32);
                 if (count == 1)
                 {
@@ -314,13 +322,26 @@ namespace YanyiSandpan.Presentation
                 }
                 float x = 36 + size, y = (h - 168) / 2;
                 ui.Picture(card.transform, UiFactory.PortraitPath(id), 16, (h - size) / 2, size, size);
-                AppTheme.Title(ui, card.transform, hero == null ? id : hero.Name, x, y, 156, 56, 36, InkWash.Silk);
+                AppTheme.Title(ui, card.transform, hero == null ? id : hero.Name, x, y, 156, 56, 38, InkWash.Silk);
                 if (enemy != null)
                 {
-                    DrawAttributePill(card.transform, FormatBossActualHealth(level, enemy), x + 144, y + 9, 255, 40, DeepInk, InkWash.Gold);
+                    DrawAttributePill(card.transform, FormatBossActualHealth(level, enemy), x + 144, y + 9, 255, 40, new Color(.06f, .13f, .13f, .96f), InkWash.Gold);
                     DrawAttributePill(card.transform, "抵城 -" + enemy.CastleDamage + "防", x, y + 64, 132, 38,
-                        new Color(.45f,.16f,.1f,.62f), InkWash.Silk);
-                    AppTheme.Label(ui, card.transform, BossSkill(enemy.Skill), x, y + 112, 700 - x, 76, 21, InkWash.Silk, TextAnchor.UpperLeft);
+                        new Color(.45f,.16f,.1f,.68f), InkWash.Silk);
+                    string skillIconPath = BossSkillIconPath(enemy.Skill);
+                    Sprite skillSprite = ui.LoadSprite(skillIconPath);
+                    float skillTextX = x;
+                    if (skillSprite != null)
+                    {
+                        Image sBg = AppTheme.Box(ui, card.transform, "敌将技微标底", x, y + 114, 24, 24, new Color(.11f, .18f, .18f, .92f), false);
+                        UiSkin.DrawRectBorder(ui, sBg.rectTransform, "微标边", 0, 0, 24, 24, 1f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .45f));
+                        Image sIcon = ui.Box(sBg.transform, "敌将技微标", 2, 2, 20, 20, Color.white, false);
+                        sIcon.sprite = skillSprite;
+                        sIcon.preserveAspect = true;
+                        sIcon.raycastTarget = false;
+                        skillTextX = x + 32f;
+                    }
+                    AppTheme.Label(ui, card.transform, BossSkill(enemy.Skill), skillTextX, y + 112, 700 - skillTextX, 76, 21, InkWash.Silk, TextAnchor.UpperLeft);
                 }
             }
             MetaBattleBonus intelBonus = game.Meta != null ? game.Meta.BuildBattleBonus() : null;
@@ -334,6 +355,8 @@ namespace YanyiSandpan.Presentation
             AppTheme.Label(ui, supply.transform, "城防上限 " + effCastleMax, 506, 14, 200, 48, 24, InkWash.Silk);
             AppTheme.Label(ui, supply.transform, "本关敌将不可入阵，守完 " + level.Waves.Count + " 波且城防仍存即通关。", 24, 68, 668, 40, 22, InkWash.Silk);
             UiButton go = Primary(root, "前往选将  ›", 1160, 950, 716, 90, () => game.ShowRoster(level), 34);
+            string hudCrimson = ui.LoadSprite(UiSkin.HudBtnCrimson9Slice) != null ? UiSkin.HudBtnCrimson9Slice : UiSkin.BtnCrimson9Slice;
+            UiSkin.ApplyButtonSkin(ui, go, hudCrimson, 1.25f);
             UiFactory.ExpandHitArea(go.Background, 10);
         }
 
@@ -412,6 +435,15 @@ namespace YanyiSandpan.Presentation
                 ui.Border(gate, BattlePalette.CopperInner, 2f);
                 AppTheme.Label(ui, gate.transform, "城", 0, 0, 44, 44, 21, BattlePalette.Silk, TextAnchor.MiddleCenter);
             }
+        }
+
+        private void RosterFilterSkin(UiButton button, bool active)
+        {
+            // 筛选和阶数都使用真实皮肤切换，不能只改变被九宫格遮住的底色。
+            Image face = UiSkin.ApplyButtonSkin(ui, button, active ? UiSkin.BtnMist9Slice : UiSkin.BtnInk9Slice);
+            if (face != null) button.Button.targetGraphic = face;
+            else button.Background.color = active ? InkWash.Gold : DeepInk;
+            button.Label.color = active ? DeepInk : InkWash.Silk;
         }
 
         public void Roster(RectTransform root, LevelDefinition level, IList<string> previousRoster = null)
@@ -528,8 +560,7 @@ namespace YanyiSandpan.Presentation
                 foreach (KeyValuePair<int, UiButton> tier in tiers)
                 {
                     bool active = tier.Key == inspectedLevel;
-                    tier.Value.Background.color = active ? InkWash.Gold : DeepInk;
-                    tier.Value.Label.color = active ? DeepInk : InkWash.Silk;
+                    RosterFilterSkin(tier.Value, active);
                 }
                 if (inspected == null) return;
                 Reveal(inspectedPortrait, ui.LoadSprite(UiFactory.PortraitPath(inspected.Id)));
@@ -629,9 +660,7 @@ namespace YanyiSandpan.Presentation
                 foreach (KeyValuePair<string, UiButton> pair in filterButtons)
                 {
                     bool active = pair.Key == activeFilter;
-                    Color baseCol = pair.Key == "all" ? BattlePalette.Jade : BattlePalette.FactionColor(pair.Key);
-                    pair.Value.Background.color = active ? baseCol : InkWash.Ink;
-                    pair.Value.Label.color = active ? InkWash.Gold : InkWash.Silk;
+                    RosterFilterSkin(pair.Value, active);
                 }
             };
 
@@ -785,7 +814,7 @@ namespace YanyiSandpan.Presentation
                         if (selected.Count < 10 && !level.BossHeroIds.Contains(hero.Id)) selected.Add(hero.Id);
                 hint.text = "已采用推荐阵容，可继续调整。";
                 refresh();
-            }, BattlePalette.Mist, 26);
+            }, BattlePalette.Jade, 26);
             UiFactory.ExpandHitArea(recBtn.Background, 8);
 
             UiButton clearBtn = AppTheme.Button(ui, root, "清空阵容", 1118, 146, 200, 64, () =>
@@ -794,10 +823,8 @@ namespace YanyiSandpan.Presentation
                 hint.text = "已清空，请至少选择一名守将。";
                 GameAudio.Button();
                 refresh();
-            }, BattlePalette.Mist, 26);
+            }, InkWash.Ink, 26);
             UiFactory.ExpandHitArea(clearBtn.Background, 8);
-            recBtn.Background.color = BattlePalette.Jade;
-            clearBtn.Background.color = InkWash.Ink;
             recBtn.Label.color = clearBtn.Label.color = InkWash.Silk;
 
             begin = Primary(root, "进入沙盘  ›", 1350, 950, 526, 90, () => game.BeginRosterBattle(level, selected), 34);
@@ -855,6 +882,19 @@ namespace YanyiSandpan.Presentation
 
         private static string FactionTitle(string id)
         { return id == "wei" ? "魏" : id == "shu" ? "蜀" : id == "wu" ? "吴" : id == "qun" ? "群" : "未属"; }
+
+        private static string BossSkillIconPath(string skill)
+        {
+            switch (skill)
+            {
+                case "guard": return UiSkin.StatusIconShield;
+                case "charge":
+                case "rage": return UiSkin.StatusIconArmor;
+                case "disrupt": return UiSkin.StatusIconStun;
+                case "summon": return UiSkin.StatusIconEdict;
+                default: return UiSkin.StatusIconArmor;
+            }
+        }
 
         private static string BossSkill(string skill)
         {

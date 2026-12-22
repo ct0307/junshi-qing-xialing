@@ -69,9 +69,9 @@ namespace YanyiSandpan.Presentation
 
         private sealed class Troop
         {
-            public RectTransform Root, Layer; public Image Figure, Bar, Foot, BossTrack, LostHealth; public Text Warn, Health; public RawImage Mark;
+            public RectTransform Root, Layer; public Image Figure, Bar, Foot, BossTrack, LostHealth, Rc7Shield; public Text Warn, Health; public RawImage Mark;
             public float Travel, LastTravel, LastFrame, SlideUntil;
-            public float LastX, Dir, Red, Out, Scale, PauseUntil, HitPush, HitDuration; public bool HitFire; public EnemyUnit Unit;
+            public float LastX, Dir, Red, Out, Scale, PauseUntil, HitPush, HitDuration, HitUntil; public bool HitFire; public EnemyUnit Unit;
             public Vector2 HitDir;
         }
         // F1 补修：只读取帧观测流。直接监听 AdvanceView 已 DrainEvents 的同一份事件，
@@ -136,6 +136,7 @@ namespace YanyiSandpan.Presentation
             Array.Clear(castAt, 0, castAt.Length); Array.Clear(face, 0, face.Length);
             Array.Clear(heroPauseUntil, 0, heroPauseUntil.Length);
             ResetFeelPose();
+            ResetV2Feel();
             feedback.Reset(); viewShake = Vector2.zero;
             if (view) view.anchoredPosition = Vector2.zero;
         }
@@ -154,7 +155,7 @@ namespace YanyiSandpan.Presentation
             foreach (var pair in troops)
             {
                 Troop s = pair.Value;
-                s.PauseUntil = 0f; s.Red = 0f; s.HitDuration = 0f; s.HitPush = 0f;
+                s.PauseUntil = 0f; s.Red = 0f; s.HitUntil = 0f; s.HitDuration = 0f; s.HitPush = 0f;
                 s.HitFire = false; s.HitDir = Vector2.zero;
                 if (s.Figure != null) { s.Figure.material = null; s.Figure.color = Color.white; }
             }
@@ -391,19 +392,21 @@ namespace YanyiSandpan.Presentation
             int idx = Session.Endless != null ? Session.Endless.Roster.IndexOf(h) : -1;
             if (idx < 0 || idx >= Session.Heroes.Count) return;
             var p = Spot(Session.Heroes[idx].Position);
-            for (int i = 0; i < 4; i++) ui.Circle(army, "脚下暗影", p.x - 63 + i * 6, p.y - 10 + i * 2, 126 - i * 12, 28 - i * 4, new Color(.09f, .059f, .02f, .16f));
-            var aura = ui.Picture(army, UiSkin.HeroAuraGlow, 0, 0, 320, 276);
+            RectTransform heroParent = heroLayer != null ? heroLayer : army;
+            for (int i = 0; i < 4; i++) ui.Circle(heroParent, "脚下暗影", p.x - 63 + i * 6, p.y - 10 + i * 2, 126 - i * 12, 28 - i * 4, new Color(.09f, .059f, .02f, .16f));
+            var aura = ui.Picture(heroParent, UiSkin.HeroAuraGlow, 0, 0, 320, 276);
             Pivot(aura.rectTransform, .5f, .5f); aura.color = new Color(1, 1, 1, 0); officerAura[h] = aura;
-            var figure = ui.Picture(army, "Game/Characters/" + EndlessRoster.Get(h).Id, 0, 0, 226, 226);
-            if (Session.AutoEndless && draft.Awaken[h] > 0) figure.sprite = Look(h, draft.Awaken[h]);
+            var figure = ui.Picture(heroParent, "Game/Characters/" + EndlessRoster.Get(h).Id, 0, 0, 226, 226);
+            figure.preserveAspect = true;
+            if (IsV2 || (Session.AutoEndless && draft.Awaken[h] > 0)) figure.sprite = Look(h, draft.Awaken[h]);
             Pivot(figure.rectTransform, .5f, .14f); Position(figure.rectTransform, p);
             officers[h] = figure; ResetHeroPose(h); face[h] = 1;
             if (Session.AutoEndless)
             {
-                // 独立热区不随攻击动作翻转或震动。
+                // 独立热区不随攻击动作翻转或震动；节点名保留兼容旧检查，回调按 heroId 绑定。
                 var area = ui.Box(stable, "查阅武将_" + idx, p.x - 105, p.y - 190, 210, 212, Color.clear, false);
                 area.raycastTarget = true;
-                BindInspect(area.rectTransform, idx);
+                BindInspectHero(area.rectTransform, h);
             }
         }
         private void HeroesView(float now)
@@ -413,6 +416,16 @@ namespace YanyiSandpan.Presentation
             {
                 int h = d.Roster[i]; if (officers[h] == null) continue;
                 var rt = officers[h].rectTransform; float t = playTime - castAt[h]; var p = Spot(Session.Heroes[i].Position);
+                if (IsV2)
+                {
+                    UpdateV2HeroStance(h, p, rt, officerAura[h], now);
+                    continue;
+                }
+                if (IsV2)
+                {
+                    UpdateV2HeroStance(h, p, rt, officerAura[h], now);
+                    continue;
+                }
                 if (!LegacyTrioFeel && IsTrioHero(h))
                 {
                     if (playTime >= heroPauseUntil[h]) TrioHeroPose(playTime, h, p, rt);
@@ -446,7 +459,8 @@ namespace YanyiSandpan.Presentation
             if (freeTroops.Count > 0) s = freeTroops.Pop();
             else
             {
-                s = new Troop(); s.Root = ui.Rect(army, "敌军", 0, 0, 1, 1);
+                RectTransform troopParent = troopLayer != null ? troopLayer : army;
+                s = new Troop(); s.Root = ui.Rect(troopParent, "敌军", 0, 0, 1, 1);
                 s.Foot = ui.Circle(s.Root, "足影", -29, -7, 58, 16, new Color(.1f, .065f, .02f, .43f));
                 s.Layer = ui.Rect(s.Root, "兵将图", 0, 0, 1, 1);
                 s.Figure = ui.Box(s.Layer, "兵", 0, 0, 100, 100, Color.white, false);
@@ -465,10 +479,24 @@ namespace YanyiSandpan.Presentation
             }
             s.PauseUntil = 0f; s.Layer.anchoredPosition = Vector2.zero; s.Root.gameObject.SetActive(true); s.Root.SetAsLastSibling(); s.Unit = e;
             s.Scale = e.Definition.IsBoss ? 178 : e.Definition.Id == "elite" ? 116 : 92;
+            float pivot = .09f;
+            if (IsRc6 && e.Definition.IsBoss)
+            {
+                switch (e.Definition.CharacterId)
+                {
+                    case "lv_bu": case "cao_cao": s.Scale = 225; pivot = .14f; break;
+                    case "gao_shun": s.Scale = 200; pivot = .11f; break;
+                    case "yan_liang": s.Scale = 182; pivot = .11f; break;
+                    case "zhang_liao": case "guan_yu": case "sima_yi": s.Scale = 184; pivot = .14f; break;
+                }
+                if (EndlessV2Enemies.IsDeputy(e.Definition.Id)) s.Scale *= .91f;
+            }
+            Pivot(s.Figure.rectTransform, .5f, pivot);
+            s.Foot.color = IsRc6 && e.Definition.IsBoss ? new Color(.86f,.12f,.04f,.8f) : new Color(.1f,.065f,.02f,.43f);
             s.Figure.rectTransform.sizeDelta = Vector2.one * s.Scale;
             s.Figure.sprite = ui.LoadSprite(e.Definition.SpriteId);
             s.Figure.color = Color.white; s.Figure.material = null;
-            s.Red = s.Out = s.HitPush = s.HitDuration = 0; s.HitFire = false; s.HitDir = Vector2.zero;
+            s.Red = s.Out = s.HitUntil = s.HitPush = s.HitDuration = 0; s.HitFire = false; s.HitDir = Vector2.zero;
             s.LastX = e.Position.X; s.Dir = 1;
             s.Travel = s.LastTravel = BattleSession.RouteDistanceOf(e);
             s.LastFrame = playTime; s.SlideUntil = 0;
@@ -508,8 +536,14 @@ namespace YanyiSandpan.Presentation
             s.Mark.rectTransform.anchoredPosition = new Vector2(s.Scale * .34f, s.Scale * .55f);
             s.Mark.color = new Color(.72f, .90f, 1f, .96f);
         }
+        private static string BossLife(float value)
+        {
+            return value >= 10000 ? (value / 10000f).ToString("0.#") + "万" : Mathf.CeilToInt(value).ToString();
+        }
+
         private void Soldiers(float now)
         {
+            Text previousLabel = null;
             bossFeet.Clear();
             foreach (var e in Session.Enemies) GetSoldier(e);
             retired.Clear();
@@ -545,7 +579,7 @@ namespace YanyiSandpan.Presentation
                 Vector2 pos = Spot(boss || s.Travel == travel ? e.Position : Session.SoldierPositionAt(e, s.Travel));
                 if (Mathf.Abs(pos.x - s.LastX) > .1f) s.Dir = Mathf.Sign(pos.x - s.LastX);
                 s.LastX = pos.x;
-                if (!boss) pos.y += (e.Id % 5 - 2) * 8.5f;
+                if (!boss) pos.y += IsV2 ? e.V2LaneOffset : (e.Id % 5 - 2) * 8.5f;
                 float hit = s.HitDuration > 0f ? Mathf.Clamp01((s.Red - playTime) / s.HitDuration) : 0f;
                 Position(s.Root, pos);
                 UpdateZhaoMark(s, boss);
@@ -559,18 +593,34 @@ namespace YanyiSandpan.Presentation
                     if (boss) force = Vector2.ClampMagnitude(force, 2f);
                     rt.anchoredPosition = new Vector2(done ? 0f : force.x,
                         -force.y + Mathf.Abs(Mathf.Sin(now * 13 + e.Id)) * 3 + death * 6);
-                    rt.localScale = new Vector3(s.Dir, 1, 1);
+                    bool whiteHit = Application.isPlaying && playTime < s.HitUntil && !s.HitFire;
+                    float bounce = whiteHit ? 1f + 0.08f * Mathf.Clamp01((s.HitUntil - playTime) / 0.085f) : 1f;
+                    rt.localScale = new Vector3(s.Dir * bounce, bounce, 1);
                     rt.localRotation = Quaternion.Euler(0, 0, s.Dir * (s.HitFire ? 0f : hit * 8 + death * 36 + Mathf.Sin(now * 12 + e.Id) * 2));
-                    s.Figure.material = hit > .52f && !s.HitFire ? flash : null;
+                    Material hitMat = whiteHit ? (UiVisualEffects.GetHitFlashMaterial() ?? flash) : (hit > .52f && !s.HitFire ? flash : null);
+                    if (s.Figure.material != hitMat) s.Figure.material = hitMat;
                 }
                 // 受击结束（含持续火伤）一律恢复正常色，不残留火伤色调。
                 s.Figure.color = hit <= 0f ? new Color(1, 1, 1, 1 - death)
                     : s.HitFire ? new Color(1, .88f - hit * .12f, .82f - hit * .18f, 1 - death)
                     : new Color(1, 1 - hit * .36f, 1 - hit * .5f, 1 - death);
-                s.Bar.enabled = !done && (boss || e.Health < e.MaxHealth);
+                bool shielded = IsRc6 && (e.V2Shield > 0 || e.V2GuardUntil > now);
+                s.Bar.enabled = !done && (boss || shielded || e.Health < e.MaxHealth);
+                s.Bar.color = shielded && !IsRc7 ? new Color(.22f,.8f,1f) : new Color(.831f,.263f,.153f);
                 float ratio = e.MaxHealth > 0 ? Mathf.Clamp01(e.Health / e.MaxHealth) : 0;
                 s.Bar.rectTransform.anchoredPosition = boss ? new Vector2(2, -2) : new Vector2(-21, s.Scale * .82f);
                 s.Bar.rectTransform.sizeDelta = new Vector2((boss ? 160 : 42) * ratio, boss ? 22 : 4);
+                if (IsRc7)
+                {
+                    if (s.Rc7Shield == null && e.V2Shield > 0)
+                        s.Rc7Shield = ui.Box(s.Bar.rectTransform.parent, "护盾条", 0, 0, 0, 4, UiFactory.Hex("63CBFF"), false);
+                    if (s.Rc7Shield != null)
+                    {
+                        s.Rc7Shield.enabled = !done && e.V2Shield > 0;
+                        s.Rc7Shield.rectTransform.anchoredPosition = s.Bar.rectTransform.anchoredPosition + new Vector2(0, boss ? 9f : 7f);
+                        s.Rc7Shield.rectTransform.sizeDelta = new Vector2((boss ? 160f : 42f) * Mathf.Clamp01(e.V2Shield / e.MaxHealth), 4f);
+                    }
+                }
                 // 只有存活首领才重建预警文字；已判定死亡或漏城的当帧不得把刚撤掉的节点再打开。
                 if (boss && !done)
                 {
@@ -581,8 +631,29 @@ namespace YanyiSandpan.Presentation
                     Position(s.Warn.rectTransform, new Vector2(Mathf.Clamp(pos.x, 84, 1836) - 88, pos.y + 6));
                     s.Warn.gameObject.SetActive(true);
                     s.Warn.text = e.Definition.Name + (e.WarningUntil > now ? "  蓄势！" : "");
+                    if (IsRc6)
+                    {
+                        s.Root.SetAsLastSibling();
+                        s.Warn.text = IsRc7 ? e.Definition.Name + (e.Rc7LivesRemaining > 0 ? " · 命结 " + e.Rc7LivesRemaining : "") :
+                            e.Definition.Name + " · " + e.Definition.Skill + (e.WarningUntil > now ? "！" : shielded ? "盾" : "");
+                        // 两将接近时把血槽向两侧分开，靠边时整体平移。
+                        if (previousLabel != null)
+                        {
+                            Vector2 a = previousLabel.rectTransform.anchoredPosition;
+                            Vector2 b = s.Warn.rectTransform.anchoredPosition;
+                            if (Mathf.Abs(a.x-b.x)<184 && Mathf.Abs(a.y-b.y)<64)
+                            {
+                                float x = Mathf.Clamp((a.x+b.x)*.5f, 96, 1648);
+                                float dir = a.x <= b.x ? 1 : -1;
+                                previousLabel.rectTransform.anchoredPosition = new Vector2(x-92*dir,a.y);
+                                s.Warn.rectTransform.anchoredPosition = new Vector2(x+92*dir,b.y);
+                            }
+                        }
+                        previousLabel = s.Warn;
+                    }
                     s.Warn.color = e.WarningUntil > now ? UiFactory.Hex("FFAE71") : silk;
-                    s.Health.text = Mathf.CeilToInt(e.Health) + " / " + Mathf.CeilToInt(e.MaxHealth);
+                    s.Health.text = IsRc6 ? BossLife(e.Health) + " / " + BossLife(e.MaxHealth)
+                        : Mathf.CeilToInt(e.Health) + " / " + Mathf.CeilToInt(e.MaxHealth);
                 }
                 else ClearWarn(s);
             }
@@ -767,6 +838,7 @@ namespace YanyiSandpan.Presentation
                     {
                         float duration = fireTick ? .05f : .12f;
                         s.Red = playTime + duration; s.HitDuration = duration;
+                        if (!fireTick) s.HitUntil = playTime + 0.085f;
                         s.HitPush = fireTick ? 0f : 3.2f; s.HitFire = fireTick;
                         s.HitDir = fireTick ? Vector2.zero : dir;
                         if (r.Decoration) s.PauseUntil = Mathf.Max(s.PauseUntil, playTime + .022f);
@@ -804,7 +876,11 @@ namespace YanyiSandpan.Presentation
                     if (r.Announce && wordEnd < playTime && !(combo && r.ComboCount >= 2)) Announce(ComboTitle(r.ComboTier) + "  " + r.ComboCount + " 人");
                 }
             }
-            else if (r.Type == "leak") Announce("城防  −" + (int)r.Amount);
+            else if (r.Type == "leak")
+            {
+                Announce("城防  −" + (int)r.Amount);
+                if (vignette != null && Application.isPlaying) vignette.Flash(0.42f);
+            }
             else if (r.Type == "wave")
             {
                 streak = 0; streakTier = 0;
@@ -815,10 +891,21 @@ namespace YanyiSandpan.Presentation
                 alertUntil = playTime + 1.42f;
                 if (!string.IsNullOrEmpty(r.Label)) Announce(r.Label);
                 else if (r.Kind == "boss_warning") Announce("敌将预警");
+                if (bossBanner != null && Application.isPlaying && r.Kind == "boss_spawn")
+                {
+                    EnemyUnit bossUnit = Session.Enemies.Find(en => en.Definition.IsBoss);
+                    string bossName = bossUnit != null ? bossUnit.Definition.Name : (!string.IsNullOrEmpty(r.Label) ? r.Label : "首领");
+                    string bossSprite = bossUnit != null ? bossUnit.Definition.SpriteId : "";
+                    bossBanner.Show(ui, bossName, bossSprite);
+                }
             }
             else if (r.Type == "bomb_blast" && !ReduceFlash)
             {
                 flashPower = Mathf.Max(flashPower, .18f);
+            }
+            else if (r.Type == "synergy")
+            {
+                OnSynergyVisual(r);
             }
             else if (r.Type == "mark" || r.Type == "mark_break" || r.Type == "mark_expire")
             {
@@ -841,10 +928,11 @@ namespace YanyiSandpan.Presentation
         private void AdvanceView(float dt, int factor)
         {
             int wave = Session.CurrentWave;
-            float tempo = !draft.ShortTrack || wave >= 6 ? 1f : wave <= 3 ? .75f : wave == 4 ? 5f/6f : 11f/12f;
-            SetPoseRate(factor * tempo);
+            float tempo = IsV2 ? 1f : (!draft.ShortTrack || wave >= 6 ? 1f : wave <= 3 ? .75f : wave == 4 ? 5f/6f : 11f/12f);
+            float effectiveRate = IsV2 ? V2SpeedFactor : factor * tempo;
+            SetPoseRate(effectiveRate);
             float delta = dt * playbackRate;
-            effectFactor = Mathf.Max(1, factor);
+            effectFactor = Mathf.Max(1, Mathf.RoundToInt(effectiveRate));
             // 规则时钟不因受击顿挫停步：每帧只调用一次 Tick，内部仍按 30 Hz 累积。
             Session.Tick(delta);
             TickCalls++;
@@ -857,7 +945,15 @@ namespace YanyiSandpan.Presentation
                 foreach (var ev in events)
                     if (ev != null) frameObservations.Add(new EndlessFrameObservation
                     { DisplayFrame = DisplayFrame, SimStep = SimStep, SimTime = Session.Time, Event = ev });
-            if (FeedbackEnabled)
+            if (IsV2)
+            {
+                foreach (var ev in events) HandleV2Event(ev);
+                UpdateV2SpriteFx();
+                UpdateV2FireZonesView();
+                UpdateV2DamageNumbers();
+                UpdateV2Pillars();
+            }
+            else if (FeedbackEnabled)
             {
                 if (AuditEnabled) RawEventCount += events.Count;
                 FrameActionLabels = null;
@@ -870,9 +966,9 @@ namespace YanyiSandpan.Presentation
                     bool trio = !LegacyTrioFeel && r.HeroIndex >= 0 && r.HeroIndex <= 2;
                     if (r.Type == "action" && (trio || r.HeroIndex == 3 || r.HeroIndex == 11)) PlayTelegraph(r.Source);
                     else if (r.Type == "hit") { if (r.PlayCue && AllowSignatureCue(r)) PlayEventAudio(r.Source); }
-                    else if (r.Type == "mark" || r.Type == "mark_break" || r.Type == "mark_expire") { /* 枪印通知不产生主光或主音 */ }
+                    else if (r.Type == "mark" || r.Type == "mark_break" || r.Type == "mark_expire" || r.Type == "synergy") { /* 枪印与联动通知不产生普通主光或主音 */ }
                     else if (r.Type != "bomb_preview" && AllowSignatureCue(r)) PlayEventAudio(r.Source);
-                    OnEventVisual(r.Source);
+                    if (r.Type != "synergy") OnEventVisual(r.Source);
                 }
                 foreach (var r in requests) ApplyRequest(r);
                 feedback.Advance(Session.Time);
@@ -895,7 +991,9 @@ namespace YanyiSandpan.Presentation
             flashOverlay.color = new Color(1, .92f, .7f, Mathf.Clamp01(flashPower) * cap);
             flashOverlay.rectTransform.SetAsLastSibling();
             Soldiers(now); HeroesView(now); Zones(now); Paint(playTime);
+            UpdateRc7Readouts();
             UpdateReadouts();
+            UpdateSynergyVisual();
             if (Session.EndlessFocus.HasValue && mode == 0)
             {
                 if (!focusMark) { focusMark = NewInk(stable != null ? stable : air, 0); focusMark.uvRect = Cell(0); }
@@ -913,7 +1011,7 @@ namespace YanyiSandpan.Presentation
                 {
                     int tier = ComboTier(streak); float weight = Mathf.Clamp01(streak / 40f);
                     combo.text = (tier > 0 ? ComboTitle(tier) : "连破") + " ×" + streak;
-                    combo.color = Color.Lerp(UiFactory.Hex("F7DFAC"), UiFactory.Hex("FFD166"), weight);
+                    combo.color = Color.Lerp(Color.white, UiFactory.Hex("FFE69E"), weight);
                     combo.rectTransform.localScale = Vector3.one * (1f + .06f * weight + .025f * Mathf.Sin(playTime * 17f));
                 }
                 else { combo.text = ""; combo.rectTransform.localScale = Vector3.one; }

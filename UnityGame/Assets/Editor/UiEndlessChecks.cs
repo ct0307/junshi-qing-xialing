@@ -166,7 +166,7 @@ public static partial class UiEndlessChecks
         var store = new EndlessStorage((k, f) => mem.ContainsKey(k) ? mem[k] : f, (k, v) => mem[k] = v, () => {});
         string status;
         using (var scene = new UiRefinementChecks.Scene(db))
-        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680))
+        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680, 6))
         {
             PressHub(scene, "新开一局");
             PressHub(scene, "招募_" + stage.Session.Endless.Opening[0]);
@@ -174,11 +174,36 @@ public static partial class UiEndlessChecks
             CheckV11(stage.Session.CheckpointSerial >= 2, "未生成断点");
         }
         var cp = store.LoadCheckpoint(out status);
+        CheckV11(cp.DraftRules == 6 && cp.CombatRevision == 3, "规则6旧局未标记战斗版本");
+        cp.CombatRevision = 99;
+        store.SaveCheckpoint(cp);
+        string futureKey = EndlessStorage.Prefix + "slot" + mem[EndlessStorage.Prefix + "active"];
+        string futureRaw = mem[futureKey];
+        using (var scene = new UiRefinementChecks.Scene(db))
+        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680, EndlessDraft.V13RulesVersion))
+        {
+            PressHub(scene, "继续守关");
+            CheckV11(stage.InLobby && mem[futureKey] == futureRaw &&
+                scene.Root.GetComponentsInChildren<Text>().Any(t => t.text.Contains("版本不受支持")), "未知版本不得退回旧槽");
+        }
+        cp.CombatRevision = 0;
+        store.SaveCheckpoint(cp);
+        using (var scene = new UiRefinementChecks.Scene(db))
+        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680, EndlessDraft.V13RulesVersion))
+        {
+            PressHub(scene, "继续守关");
+            CheckV11(!stage.InLobby && store.LoadCheckpoint(out status).CombatRevision == 0, "旧局读取阶段改档");
+            for (int i = 0; i < 5000 && stage.Session.CheckpointSerial == cp.Serial; i++) stage.Step(1f / 30);
+            var next = store.LoadCheckpoint(out status);
+            CheckV11(next.Wave == cp.Wave + 1 && next.CombatRevision == stage.Session.Endless.CombatRevision, "清波后未写战斗版本");
+        }
+        cp.CombatRevision = 3;
+        store.SaveCheckpoint(cp);
         int funds = cp.Funds;
         cp.Funds++;
         store.SaveCheckpoint(cp);
         using (var scene = new UiRefinementChecks.Scene(db))
-        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680))
+        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680, EndlessDraft.V13RulesVersion))
         {
             PressHub(scene, "继续守关");
             CheckV11(!stage.InLobby && stage.Session.Endless.Funds == funds &&
@@ -188,7 +213,7 @@ public static partial class UiEndlessChecks
         store.SaveCheckpoint(cp);
         store.SaveCheckpoint(cp);
         using (var scene = new UiRefinementChecks.Scene(db))
-        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680))
+        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680, EndlessDraft.V13RulesVersion))
         {
             PressHub(scene, "继续守关");
             CheckV11(stage.InLobby && scene.Root.GetComponentsInChildren<Text>().Any(t => t.text.Contains("续守失败")), "双槽回放失败缺提示");
@@ -196,14 +221,75 @@ public static partial class UiEndlessChecks
         cp.Funds = funds;
         store.SaveCheckpoint(cp);
         var records = new EndlessRecords();
-        records.Apply(EndlessStorage.RunId(cp.Seed), cp.Wave, cp.Time, cp.Kills);
+        CheckV11(records.Apply(EndlessStorage.RunId(cp.Seed), cp.Wave, cp.Time, cp.Kills), "首次结算未计入");
         store.SaveRecords(records);
+        var loadedRecords = store.LoadRecords();
+        CheckV11(!loadedRecords.Apply(EndlessStorage.RunId(cp.Seed), cp.Wave + 1, cp.Time + 1, cp.Kills + 1) &&
+            loadedRecords.Runs == 1 && loadedRecords.BestWave == cp.Wave, "重启后重复结算");
         CheckV11(store.LoadCheckpoint(out status).Ended, "结算写入中断后复活");
         store.MarkFinished(cp);
         mem[EndlessStorage.Prefix + "slot" + mem[EndlessStorage.Prefix + "active"]] = "broken";
         store.SaveRecords(new EndlessRecords());
         CheckV11(store.LoadCheckpoint(out status).Ended, "终局备份未生效");
         Debug.Log("RC2 通过：战役三项确认、取消和返回，同局回退、双槽失败提示、结算中断、终局备份");
+    }
+
+    private static void CheckV13Flow(GameDatabase db)
+    {
+        var mem = new Dictionary<string, string>();
+        var store = new EndlessStorage((k, f) => mem.ContainsKey(k) ? mem[k] : f, (k, v) => mem[k] = v, () => { });
+        string outDir = Environment.GetEnvironmentVariable("YANYI_V11_OUTPUT");
+        if (string.IsNullOrEmpty(outDir)) outDir = Path.Combine(Application.dataPath, "../Logs/v13-ui");
+        else outDir = Path.Combine(Path.GetDirectoryName(outDir) ?? outDir, "v13-ui");
+        Directory.CreateDirectory(outDir);
+
+        using (var scene = new UiRefinementChecks.Scene(db))
+        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680, EndlessDraft.V13RulesVersion))
+        {
+            PressHub(scene, "新开一局");
+            CheckV11(stage.Session.Endless.RulesVersion == 7 && stage.Session.Endless.CombatRevision == EndlessDraft.V13CombatRevision,
+                "V1.3 新局默认未进入规则 7 Rev 2");
+            int h0 = stage.Session.Endless.Opening[0];
+            CheckV11(scene.Root.GetComponentsInChildren<Button>(true).Any(b => b.name == "看阵位_" + h0),
+                "招募卡缺少独立看阵位按钮");
+            PressHub(scene, "看阵位_" + h0);
+            CheckV11(stage.Mode == 10, "点击看阵位未进入预览模式");
+            PressHub(scene, "取消预览");
+            CheckV11(stage.Mode == 1 && stage.Session.Endless.Opening.Contains(h0) && !stage.Session.Endless.SeatSwapUsed,
+                "取消预览应保留候选与换位机会");
+
+            PressHub(scene, "招募_" + h0);
+            for (int i = 0; i < 6000 && stage.Session.Endless.Funds < stage.Session.Endless.Price; i++) stage.Step(1f / 30);
+            PressHub(scene, "招募");
+            int h1 = stage.Session.Endless.Opening[0];
+            PressHub(scene, "看阵位_" + h1);
+            CheckV11(stage.Mode == 10, "第2席进入阵位预览");
+            PressHub(scene, "试换_0");
+            CheckV11(scene.Root.GetComponentsInChildren<Text>().Any(t => t.text.Contains("移至") && t.text.Contains("消耗")),
+                "试换预览未显示两将去向与实价");
+            // 截取 1920x1080 / 1920x1200 / 2400x1080 三尺寸阵位预览截图
+            Shot(scene, outDir, "v13-preview-swap-1920x1080", 1920, 1080);
+            Shot(scene, outDir, "v13-preview-swap-1920x1200", 1920, 1200);
+            Shot(scene, outDir, "v13-preview-swap-2400x1080", 2400, 1080);
+            PressHub(scene, "确认入阵");
+            CheckV11(stage.Mode == 0 && stage.Session.Endless.SeatSwapUsed, "换位入阵未提交");
+            CheckV11(stage.Session.Endless.Roster[0] == h0 && stage.Session.Endless.Roster[1] == h1, "换位后应保留招募顺序");
+            CheckV11(stage.Session.Endless.PhysicalSeatOf(h1) == 0 && stage.Session.Endless.PhysicalSeatOf(h0) == 1, "物理席位未互换");
+
+            int serialBefore = stage.Session.CheckpointSerial;
+            for (int i = 0; i < 6000 && stage.Session.CheckpointSerial <= serialBefore; i++) stage.Step(1f / 30);
+            Shot(scene, outDir, "v13-battle-1920x1080", 1920, 1080);
+        }
+        string status;
+        var cp7 = store.LoadCheckpoint(out status);
+        CheckV11(cp7 != null && cp7.DraftRules == 7 && cp7.CombatRevision == EndlessDraft.V13CombatRevision && cp7.SeatSwapUsed, "R7 断点保存失败");
+        using (var scene = new UiRefinementChecks.Scene(db))
+        using (var stage = new EndlessStage(new UiFactory(), scene.Root, db, store, null, false, 680, EndlessDraft.V13RulesVersion))
+        {
+            PressHub(scene, "继续守关");
+            CheckV11(!stage.InLobby && stage.Session.V13Rules && stage.Session.Endless.SeatSwapUsed, "R7 UI 冷启续守失败");
+        }
+        Debug.Log("V1.3 通过：规则 7 默认入口、看阵位/取消/试换/三尺寸截图、换位原子成交与冷启续守");
     }
 
     public static void Run()
@@ -213,6 +299,7 @@ public static partial class UiEndlessChecks
         {
             BattleView.SuppressStratagemHintPersistence = BattleView.SuppressOnboardingPersistence = true;
             CheckReleaseRecovery(JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text));
+            CheckV13Flow(JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text));
         }
         finally
         {

@@ -67,6 +67,10 @@ namespace YanyiSandpan.Presentation
         private readonly Image range;
         private readonly Image nextRange;
         private readonly Image selection;
+        private readonly BattleBossBanner bossBanner;
+        private readonly UiVignetteFlash vignette;
+        private readonly HashSet<int> announcedBossIds = new HashSet<int>();
+        private int lastCastleHealth = -1;
         private int displayedHeroCount = -1;
         private bool drillFast;
         private Text drillStats;
@@ -208,17 +212,38 @@ namespace YanyiSandpan.Presentation
             labelLayer = ui.Rect(ground, "战场名签", 0, 0, 1920, 1080);
             if (reliefMode)
             {
-                // 顶部柔和多段渐隐墨晕直接覆在画卷上沿，彻底去掉生硬实心黑带与横切铜线。
+                // 顶部柔和多段渐隐墨晕直接覆在画卷上沿，并按需叠加 V3 暗青铜 HUD 顶栏饰条。
                 Image topHaze = ui.Box(root, "上方信息栏", 0, 0, 1920, 172, Color.white, false);
                 Sprite topHazeSprite = ui.LoadSprite(UiSkin.HudHazeTopPath);
                 if (topHazeSprite != null) { topHaze.sprite = topHazeSprite; topHaze.preserveAspect = false; }
                 else topHaze.color = InkWash.Glass;
                 StageBleed.Attach(topHaze, false);
+                Sprite hudTopbarSprite = ui.LoadSprite(UiSkin.HudTopbar9Slice);
+                if (hudTopbarSprite != null)
+                {
+                    Image topBarSkin = ui.Box(root, "顶栏器物饰条", 8, 4, 1904, 74, new Color(1f, 1f, 1f, .76f), false);
+                    topBarSkin.sprite = hudTopbarSprite;
+                    topBarSkin.type = Image.Type.Sliced;
+                    topBarSkin.pixelsPerUnitMultiplier = 1.25f;
+                    topBarSkin.raycastTarget = false;
+                    StageBleed.Attach(topBarSkin, false);
+                }
 
                 // HUD_SafeArea：左右两组控件分别贴向左/右安全区边缘，中间组保持居中，不挡战场。
                 RectTransform hudSafe = ui.Rect(root, "HUD_SafeArea", 0, 0, 1920, 1080);
                 RectTransform hudL = StageShift.Create(ui, hudSafe, "HUD_左上", true).GetComponent<RectTransform>();
                 RectTransform hudR = StageShift.Create(ui, hudSafe, "HUD_右上", false).GetComponent<RectTransform>();
+                // 三大微胶囊视觉分组：左（关名+军饷+城防）/ 中（用时+波次）/ 右（军策+倍速+暂停）
+                Sprite capSprite = ui.LoadSprite(UiSkin.PillCapsule9Slice);
+                Action<Transform, string, float, float, float, float> addHudPill = (p, nm, px, py, pw, ph) =>
+                {
+                    Image pill = ui.Box(p, nm, px, py, pw, ph, new Color(.03f, .09f, .08f, .46f), false);
+                    if (capSprite != null) { pill.sprite = capSprite; pill.type = Image.Type.Sliced; pill.pixelsPerUnitMultiplier = 1.15f; pill.color = new Color(1f, 1f, 1f, .48f); }
+                    pill.raycastTarget = false;
+                };
+                addHudPill(hudL, "HUD左胶囊", 12, 8, 756, 66);
+                addHudPill(root, "HUD中胶囊", 772, 8, 250, 66);
+                addHudPill(hudR, "HUD右胶囊", 1348, 8, 558, 66);
                 Color softDivider = new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .38f);
                 ui.Box(hudL, "军饷分隔", 360, 22, 1, 36, softDivider, false);
                 ui.Box(hudL, "城防分隔", 572, 22, 1, 36, softDivider, false);
@@ -244,21 +269,19 @@ namespace YanyiSandpan.Presentation
                 phaseText = ui.Label(hudL, "布阵", 274, 18, 76, 46, 18, InkWash.Jade);
                 phaseText.gameObject.name = "战斗阶段";
                 UiSkin.Icon(ui, hudL, UiSkin.IconGoldPath, 370, 26, 30, InkWash.Gold, "军饷图标");
-                goldText = ui.Label(hudL, "", 406, 12, 76, 56, 28, InkWash.Silk);
+                goldText = ui.Label(hudL, "", 406, 8, 92, 54, 30, InkWash.Silk);
                 goldText.gameObject.name = "军饷数值";
-                goldText.fontStyle = FontStyle.Bold;
-                goldText.gameObject.AddComponent<Shadow>().effectColor = new Color(.03f, .08f, .08f, .82f);
-                incomeText = ui.Label(hudL, "", 488, 18, 76, 46, 17, InkWash.Gold);
+                BattleTypography.Numeric(goldText, 30, InkWash.Silk);
+                incomeText = ui.Label(hudL, "", 488, 38, 82, 28, 14, InkWash.Gold);
                 incomeText.gameObject.name = "军饷实秒收入";
                 castleIcon = UiSkin.Icon(ui, hudL, UiSkin.IconCastlePath, 582, 26, 30, InkWash.Jade, "城防图标");
-                castleText = ui.Label(hudL, "", 618, 10, 94, 46, 25, InkWash.Silk);
+                castleText = ui.Label(hudL, "", 618, 6, 98, 48, 28, InkWash.Silk);
                 castleText.gameObject.name = "城防数值";
-                castleText.fontStyle = FontStyle.Bold;
-                castleText.gameObject.AddComponent<Shadow>().effectColor = new Color(.03f, .08f, .08f, .82f);
+                BattleTypography.Numeric(castleText, 28, InkWash.Silk);
                 castleStateText = ui.Label(hudL, "", 718, 12, 50, 24, 15, InkWash.Alert);
                 castleStateText.gameObject.name = "城防状态";
-                ui.Box(hudL, "城防槽", 618, 60, 94, 3, new Color(.32f, .39f, .36f, .65f), false);
-                castleFill = ui.Box(hudL, "城防", 618, 60, 94, 3, BattlePalette.FactionShu, false);
+                ui.Box(hudL, "城防槽", 618, 59, 94, 5, new Color(.32f, .39f, .36f, .65f), false);
+                castleFill = ui.Box(hudL, "城防", 618, 59, 94, 5, BattlePalette.FactionShu, false);
                 lossText = ui.Label(hudL, "", 718, 40, 50, 26, 19, InkWash.Alert);
                 lossText.gameObject.name = "城防损失";
                 elapsedText = ui.Label(root, "00:00", 784, 14, 82, 54, 24, InkWash.Silk);
@@ -305,7 +328,20 @@ namespace YanyiSandpan.Presentation
                 }, BattlePalette.Danger, 25, false);
                 BattleTypography.Flat(pauseButton.Background);
                 int beforeRim = pauseButton.Rect.childCount;
-                UiSkin.ButtonRim(ui, pauseButton, true);
+                if (ui.LoadSprite(UiSkin.HudBtnCrimson9Slice) != null)
+                {
+                    UiSkin.ApplyButtonSkin(ui, pauseButton, UiSkin.HudBtnCrimson9Slice, 1.25f);
+                    if (pauseButton.Label != null && pauseButton.Label.GetComponent<Shadow>() == null)
+                    {
+                        Shadow sh = pauseButton.Label.gameObject.AddComponent<Shadow>();
+                        sh.effectColor = new Color(.10f, .03f, .02f, .72f);
+                        sh.effectDistance = new Vector2(1.5f, -1.5f);
+                    }
+                }
+                else
+                {
+                    UiSkin.ButtonRim(ui, pauseButton, true);
+                }
                 var rims = new List<GameObject>();
                 for (int rIdx = beforeRim; rIdx < pauseButton.Rect.childCount; rIdx++)
                     rims.Add(pauseButton.Rect.GetChild(rIdx).gameObject);
@@ -338,6 +374,8 @@ namespace YanyiSandpan.Presentation
                         if (Session.Heroes.Count == roster.Count && game != null) game.AdjustRoster();
                         else AutoDeployRemainingRoster();
                     }, BattlePalette.Jade, 25, false);
+                if (ui.LoadSprite(UiSkin.HudBtnJade9Slice) != null)
+                    UiSkin.ApplyButtonSkin(ui, actionButton, UiSkin.HudBtnJade9Slice, 1.25f);
                 detailButton = AppTheme.Button(ui, expandedDockRoot, "详情", 1562, 994, 86, 72, ShowHeroDetails, InkWash.Glass, 21);
                 detailButton.Rect.name = "武将详情";
                 detailButton.Label.color = InkWash.Gold;
@@ -454,6 +492,9 @@ namespace YanyiSandpan.Presentation
             BuildStratagemUi(ground);
             BuildReliefQuickRosterAndPopup();
             if (IsDrill) BuildDrillHud();
+            bossBanner = BattleBossBanner.Attach(ui, root);
+            vignette = UiVignetteFlash.Attach(ui, root);
+            lastCastleHealth = Session.CastleHealth;
             RefreshHud();
             SetNotice(IsDrill ? "十将自动迎敌 · 按住战场集火" : GetTutorialHint() ?? (reliefMode ? "点选或拖动下方武将到阵台，备战免费。" : "先选武将，再点空位部署；准备好后点击右上开战。"));
         }
@@ -881,6 +922,8 @@ namespace YanyiSandpan.Presentation
                     view = enemyPool.Count > 0 ? enemyPool.Pop() : new UnitView(ui, unitLayer, true, groundScale, labelLayer, reliefMode);
                     view.SetDefinition(enemy.Definition.SpriteId, enemy.Definition.IsBoss ? enemy.Definition.Name : "", enemy.Definition.IsBoss ? 195 : (IsDrill ? 91 : 112), enemy.Definition.IsBoss);
                     enemyViews.Add(enemy.Id, view);
+                    if (enemy.Definition.IsBoss && announcedBossIds.Add(enemy.Id) && bossBanner != null && Application.isPlaying)
+                        bossBanner.Show(ui, enemy.Definition.Name, enemy.Definition.SpriteId);
                 }
                 Point2 display = enemy.Position;
                 // 无尽小兵错开三列，避免密集波次重叠成一条线。
@@ -921,6 +964,14 @@ namespace YanyiSandpan.Presentation
             goldText.text = Session.Gold.ToString();
             incomeText.text = "+" + (level.IncomePerSecond * Session.Speed).ToString("0.##") + "/实秒";
             int maxCastle = Math.Max(1, Session.EffectiveCastleMaxHealth);
+            if (vignette != null && Application.isPlaying)
+            {
+                if (lastCastleHealth >= 0 && Session.CastleHealth < lastCastleHealth)
+                    vignette.Flash(0.42f);
+                float castleRatio = (float)Session.CastleHealth / maxCastle;
+                vignette.SetLowHealth(Session.CastleHealth > 0 && castleRatio <= 0.30f);
+            }
+            lastCastleHealth = Session.CastleHealth;
             bool lowCastle = Session.CastleHealth > 0 && Session.CastleHealth <= maxCastle / 2;
             castleText.text = Session.CastleHealth + " / " + maxCastle;
             castleStateText.text = lowCastle ? "低城防" : "";

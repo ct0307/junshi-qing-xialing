@@ -412,14 +412,23 @@ namespace YanyiSandpan.Presentation
             CloseModal(); modalKind = "MarchRules";
             modal = ui.Rect(root, "倍率规则遮罩", 0, 0, 1920, 1080);
             Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .72f), false); shade.raycastTarget = true; StageBleed.Attach(shade, true);
-            RectTransform panel = AppTheme.Box(ui, modal, "倍率规则纸面", 460, 130, 1000, 820, BattlePalette.Silk).rectTransform;
-            UiSkin.DoubleFrame(ui, panel, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
-            Image rulesTop = ui.Box(panel, "规则墨顶", 2, 2, 996, 114, Color.white, false);
+            Image rulesShadow = AppTheme.Box(ui, modal, "倍率规则投影", 468, 140, 1000, 820, new Color(0f, 0f, 0f, .42f), false);
+            rulesShadow.raycastTarget = false;
+            RectTransform panel = UiSkin.OrnatePanel(ui, modal, "倍率规则纸面", 460, 130, 1000, 820, true, 2.45f, true);
+            Sprite rulesGrain = ui.LoadSprite("Game/UiSkin/paper_grain");
+            if (rulesGrain != null)
+            {
+                Image grain = ui.Box(panel, "倍率宣纸肌理", 8, 8, 984, 804, new Color(1f, 1f, 1f, .14f), false);
+                grain.sprite = rulesGrain; grain.preserveAspect = false; grain.raycastTarget = false;
+            }
+            UiPanelReveal.Attach(panel.gameObject, 0.94f, 0.16f);
+            Image rulesTop = ui.Box(panel, "规则墨顶", 6, 6, 988, 110, Color.white, false);
             Sprite rulesWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
             if (rulesWash != null) { rulesTop.sprite = rulesWash; rulesTop.preserveAspect = false; }
             else rulesTop.color = InkWash.Ink;
             ui.Box(panel, "规则顶玉条", 48, 106, 904, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
-            AppTheme.Title(ui, panel, "进军倍率 · 以压力换时间", 55, 18, 890, 75, 40, InkWash.Silk);
+            Text rulesTitle = AppTheme.Title(ui, panel, "进军倍率 · 以压力换时间", 55, 18, 890, 75, 40, InkWash.Silk);
+            BattleTypography.HeroTitle(rulesTitle, 40, false);
             AppTheme.Label(ui, panel, "当前选择 " + session.Speed.ToString("0") + "× · 同关同规则共用一个竞速榜。", 55, 125, 890, 65, 27);
             AppTheme.Label(ui, panel, "提速会加快敌军移动、出兵、波间等待与计时军饷。\n我方攻击与技能速度不变，来敌更密，守关压力更高。", 55, 205, 890, 112, 28);
             AppTheme.Label(ui, panel, "竞速资格", 55, 344, 890, 50, 30, BattlePalette.Jade);
@@ -454,16 +463,32 @@ namespace YanyiSandpan.Presentation
             modal = ui.Rect(root, "弹窗遮罩", 0, 0, 1920, 1080);
             Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .64f), false);
             shade.raycastTarget = true; StageBleed.Attach(shade, true);
-            Image box = AppTheme.Box(ui, modal, "弹窗", 560, height > 470 ? 210 : 290, 800, height, BattlePalette.Silk);
-            UiSkin.DoubleFrame(ui, box.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
-            Image modalTop = ui.Box(box.transform, "弹窗墨顶", 2, 2, 796, 112, Color.white, false);
+            float py = height > 470 ? 210 : 290;
+            Image modalShadow = AppTheme.Box(ui, modal, "弹窗投影", 568, py + 10, 800, height, new Color(0f, 0f, 0f, .42f), false);
+            modalShadow.raycastTarget = false;
+            RectTransform box = UiSkin.OrnatePanel(ui, modal, "弹窗", 560, py, 800, height, true, 2.45f, true);
+            Sprite modalGrain = ui.LoadSprite("Game/UiSkin/paper_grain");
+            if (modalGrain != null)
+            {
+                Image grain = ui.Box(box, "弹窗宣纸肌理", 8, 8, 784, height - 16, new Color(1f, 1f, 1f, .16f), false);
+                grain.sprite = modalGrain; grain.preserveAspect = false; grain.raycastTarget = false;
+            }
+            UiPanelReveal.Attach(box.gameObject, 0.94f, 0.16f);
+            Image modalTop = ui.Box(box, "弹窗墨顶", 6, 6, 788, 108, Color.white, false);
             Sprite modalWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
             if (modalWash != null) { modalTop.sprite = modalWash; modalTop.preserveAspect = false; }
             else modalTop.color = InkWash.Ink;
-            ui.Box(box.transform, "弹窗顶玉条", 48, 104, 704, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
-            AppTheme.Title(ui, box.transform, title, 60, 16, 680, 76, 46, InkWash.Silk, TextAnchor.MiddleCenter);
-            AppTheme.Label(ui, box.transform, message, 60, 118, 680, 108, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
-            return box.rectTransform;
+            ui.Box(box, "弹窗顶玉条", 48, 104, 704, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float dx = 400 + side * 195;
+                ui.Box(box, "弹窗菱饰", dx - 4, 50, 8, 8, InkWash.Gold, false).rectTransform.localRotation = Quaternion.Euler(0, 0, -45);
+                ui.Box(box, "弹窗金线", side < 0 ? dx - 92 : dx + 10, 53, 82, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .65f), false);
+            }
+            Text modalTitle = AppTheme.Title(ui, box, title, 60, 16, 680, 76, 44, InkWash.Silk, TextAnchor.MiddleCenter);
+            BattleTypography.HeroTitle(modalTitle, 44, false);
+            AppTheme.Label(ui, box, message, 60, 118, 680, 108, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
+            return box;
         }
 
         private void CloseModal() { CloseAudioSettings(); Remove(modal); modal = null; modalKind = null; pauseMarchControls = null; }

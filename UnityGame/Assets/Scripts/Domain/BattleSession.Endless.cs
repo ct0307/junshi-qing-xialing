@@ -15,6 +15,10 @@ namespace YanyiSandpan.Domain
         private bool LegacyEndlessRules { get { return Endless != null && Endless.RulesVersion < 2; } }
         // 版本 3 起启用本轮技能收尾与命中反馈所需的无尽规则；旧局仍按各自规则版本回放。
         private bool CloseoutRules { get { return Endless != null && Endless.RulesVersion >= 3; } }
+        // 仅规则 6 的 RC3（CombatRevision=3）启用本轮战斗修正；RC2（CombatRevision=2）按旧行为回放与续打。
+        private bool EndlessRc3Rules { get { return Endless != null && Endless.Rc3Rules; } }
+        // 无标记规则 6 断点若 RC2/RC3 均通过且无法由同局上一断点消歧，默认按 RC3 续守并置位供主控记录。
+        public bool EndlessCombatRevisionAmbiguous { get; private set; }
         // 命令头区分 RC1 与未带此标记的旧演武回放，不改旧存档字段。
         private const int EndlessRc1Header = 9;
         private bool endlessRc1;
@@ -99,8 +103,12 @@ namespace YanyiSandpan.Domain
         public bool EndlessAwaken(int choice)
         {
             if (Endless == null || Endless.Pending < 0) return false;
+            int heroId = Endless.Pending;
             if (!Endless.ChooseAwaken(choice)) return false;
-            LogEndlessCommand(5, choice); return true;
+            LogEndlessCommand(5, choice);
+            if (V2Rules) OnV2Awakened(heroId, choice);
+            if (IsV2Rc7) Rc7OnAwakened();
+            return true;
         }
         private bool PendingBlock() { return Endless.Pending >= 0; }
         // ---------- 仅供规则 4、5 的历史断点与命令重放 ----------
@@ -193,12 +201,26 @@ namespace YanyiSandpan.Domain
             LastCheckpoint = new EndlessCheckpoint
             {
                 Version = 1, Seed = Endless.Seed, PoolSize = Endless.PoolSize, DraftRules = Endless.RulesVersion, Wave = CurrentWave, Time = Time,
+                CombatRevision = Endless.CombatRevision,
+                ConfigVersion = Endless.ConfigVersion,
+                SeatOrder = Endless.V13Rules ? (int[])Endless.SeatOrder.Clone() : null,
+                SeatSwapUsed = Endless.V13Rules && Endless.SeatSwapUsed,
+                RecruitSerial = Endless.V13Rules ? Endless.RecruitSerial : 0,
                 Castle = CastleHealth, Funds = Endless.Funds, Kills = DefeatedCount, Serial = CheckpointSerial,
                 Roster = Endless.Roster.ToArray(), Offers = Endless.Offers.ToArray(),
                 Commands = endlessJournal.ToArray(),
                 // 席位存 seat+1：0 恰好表示旧档缺省的无调度，与 -1 的内部无席位状态对应。
                 DispatchWindow = dispatchWindow, DispatchSeat = dispatchSeat + 1, DispatchPref = dispatchPref,
-                DispatchUntilWave = dispatchUntilWave, DispatchSkipped = dispatchSkipped
+                DispatchUntilWave = dispatchUntilWave, DispatchSkipped = dispatchSkipped,
+                V2ShopTier = Endless.V2Rules && Endless.V2 != null ? Endless.V2.ShopTier : 0,
+                V2FreeRefreshes = Endless.V2Rules && Endless.V2 != null ? Endless.V2.FreeRefreshes : 0,
+                V2FocusHero = Endless.V2Rules && Endless.V2 != null ? Endless.V2.FocusHero : 0,
+                V2LockedSlot = Endless.V2Rules && Endless.V2 != null ? Endless.V2.LockedSlot : 0,
+                V2PityGold = Endless.V2Rules && Endless.V2 != null ? Endless.V2.PityGold : 0,
+                V2PityRed = Endless.V2Rules && Endless.V2 != null ? Endless.V2.PityRed : 0,
+                V2TotalBuys = Endless.V2Rules && Endless.V2 != null ? Endless.V2.TotalBuys : 0,
+                V2MythicCycleMask = Endless.V2Rules && Endless.V2 != null ? Endless.V2.MythicCycleMask : 0,
+                Rc7State = IsV2Rc7 ? CaptureRc7State() : null
             };
         }
         private bool ApplyEndlessCommand(EndlessCommand cmd)
@@ -216,8 +238,25 @@ namespace YanyiSandpan.Domain
                 case 7: ClearEndlessFocus(true); return true;
                 case 8: ClearEndlessFocus(false); return true;
                 case 12: return HireEndlessChoice(cmd.Arg & 15, cmd.Arg >> 4);
+                case SwapRecruitCommandType:
+                {
+                    if (!V13Rules) return false;
+                    int sh, sbatch, sswap, sserial;
+                    DecodeSwapRecruit(cmd.Arg, out sh, out sbatch, out sswap, out sserial);
+                    if (EncodeSwapRecruit(sh, sbatch, sswap, sserial) != cmd.Arg) return false;
+                    return HireEndlessChoiceWithSwap(sh, sbatch, sswap, sserial);
+                }
                 case 10: return ApplyEndlessDispatch(cmd.Arg & 15, cmd.Arg >> 4);
                 case 11: return SkipEndlessDispatch(cmd.Arg);
+                case 14: return V2Rules && SetEndlessV2FocusHero(cmd.Arg - 1);
+                case 15: return V2Rules && ToggleEndlessV2Lock(cmd.Arg);
+                case 16: return V2Rules && BuyEndlessV2Offer(cmd.Arg);
+                case 17: return V2Rules && RefreshEndlessV2Offers();
+                case Rc7CaptainCommand: return SetRc7Captain(cmd.Arg);
+                case Rc7TeachingCommand: return ClaimRc7Teaching(cmd.Arg);
+                case Rc7UpgradeCommand: return cmd.Arg >= 0 && cmd.Arg <= 1023 &&
+                    ChooseRc7Upgrade(cmd.Arg & 3, ((cmd.Arg >> 2) & 15) - 1, ((cmd.Arg >> 6) & 15) - 1);
+                case Rc7FocusCommand: return SetRc7FocusEnemy(cmd.Arg);
                 case EndlessRc1Header: return cmd.Time == 0 && cmd.Arg == 1;
             }
             return false;
@@ -225,44 +264,134 @@ namespace YanyiSandpan.Domain
         // 同种子连续运行与清波冷启使用同一固定步序列，验证两波候选、伤害、军功与城防一致。
         public static BattleSession ContinueEndless(GameDatabase db, LevelDefinition copy, EndlessCheckpoint cp)
         {
+            return ContinueEndless(db, copy, cp, null);
+        }
+        // 纯领域调用方只需提供一份关卡副本。两次初始化的波表相同，动态状态各自归会话所有。
+        public static BattleSession ContinueEndless(GameDatabase db, LevelDefinition copy, EndlessCheckpoint cp, EndlessCheckpoint previous)
+        {
+            return ContinueEndlessWithFactory(db, delegate { return copy; }, cp, previous);
+        }
+        // 实机续守按候选分别克隆关卡。同一轮回放顺便比对上一槽，最多重放两次。
+        public static BattleSession ContinueEndlessWithFactory(GameDatabase db, Func<LevelDefinition> copyFactory, EndlessCheckpoint cp, EndlessCheckpoint previous)
+        {
+            bool hasHeader, match3, match2;
+            int rules;
+            if (db == null || copyFactory == null || !ValidateCheckpointHeader(cp, out hasHeader, out rules)) return null;
+            if (rules != 6 || cp.CombatRevision != 0)
+                return ReplayEndlessCandidate(db, copyFactory(), cp, hasHeader, rules, cp.CombatRevision, null, out match3);
+            if (!IsSameRunEarlierCheckpoint(cp, previous)) previous = null;
+            var s3 = ReplayEndlessCandidate(db, copyFactory(), cp, true, rules, EndlessDraft.CurrentCombatRevision, previous, out match3);
+            var s2 = ReplayEndlessCandidate(db, copyFactory(), cp, true, rules, EndlessDraft.LegacyCombatRevision, previous, out match2);
+            if (s3 == null) return s2;
+            if (s2 == null) return s3;
+            if (match2 != match3) return match2 ? s2 : s3;
+            s3.EndlessCombatRevisionAmbiguous = true;
+            return s3;
+        }
+        private static bool ValidateCheckpointHeader(EndlessCheckpoint cp, out bool hasRc1Header, out int draftRules)
+        {
+            hasRc1Header = false;
+            draftRules = 0;
             if (cp == null || cp.Version != 1 || cp.Ended || cp.Roster == null || cp.Roster.Length == 0 ||
                 cp.Roster.Length > EndlessRoster.MaxSeats || cp.PoolSize < 3 || cp.PoolSize > EndlessRoster.MaxPool ||
-                float.IsNaN(cp.Time) || float.IsInfinity(cp.Time) || cp.Time < 0) return null;
-            bool hasRc1Header = cp.Commands != null && cp.Commands.Length > 0 && cp.Commands[0] != null &&
+                float.IsNaN(cp.Time) || float.IsInfinity(cp.Time) || cp.Time < 0) return false;
+            hasRc1Header = cp.Commands != null && cp.Commands.Length > 0 && cp.Commands[0] != null &&
                 cp.Commands[0].Type == EndlessRc1Header && cp.Commands[0].Time == 0 && cp.Commands[0].Arg == 1;
             // 旧 RC1 断点没有抽将规则版本，按原顺序回放；DraftRules 同时标记旧局战斗规则版本，续守沿用原值。
-            if (cp.DraftRules > 6 || cp.DraftRules < 0 || (cp.DraftRules >= 5 && (!hasRc1Header || cp.Offers == null))) return null;
-            int draftRules = hasRc1Header && cp.DraftRules > 0 ? cp.DraftRules : 1;
-            var s = CreateEndless(db, copy, cp.Seed, cp.PoolSize, draftRules);
+            if (cp.DraftRules > EndlessDraft.V2RulesVersion || cp.DraftRules < 0 || (cp.DraftRules >= 5 && (!hasRc1Header || cp.Offers == null))) return false;
+            draftRules = hasRc1Header && cp.DraftRules > 0 ? cp.DraftRules : 1;
+            if (draftRules == EndlessDraft.V2RulesVersion)
+            {
+                if (!EndlessDraft.IsValidCombatRevision(EndlessDraft.V2RulesVersion, cp.CombatRevision)) return false;
+                string expectedConfig = EndlessDraft.ConfigVersionFor(EndlessDraft.V2RulesVersion, cp.CombatRevision);
+                if (string.IsNullOrEmpty(cp.ConfigVersion) || cp.ConfigVersion != expectedConfig) return false;
+                if (cp.V2ShopTier < 1 || cp.V2ShopTier > 5) return false;
+                if (cp.V2FreeRefreshes < 0 || cp.V2FreeRefreshes > EndlessV2Defs.MaxFreeRefreshes) return false;
+                if (cp.V2FocusHero < -1 || cp.V2FocusHero >= EndlessRoster.MaxPool) return false;
+                if (cp.V2LockedSlot < -1 || cp.V2LockedSlot > 2) return false;
+                if (cp.V2PityGold < 0 || cp.V2PityRed < 0 || cp.V2TotalBuys < 0) return false;
+                if (cp.V2MythicCycleMask < 0 || cp.V2MythicCycleMask >= (1 << EndlessRoster.MaxPool)) return false;
+                if (cp.CombatRevision >= EndlessDraft.V2CombatRevisionRc7 && cp.Rc7State == null) return false;
+            }
+            else if (draftRules == EndlessDraft.V13RulesVersion)
+            {
+                if (!EndlessDraft.IsValidCombatRevision(EndlessDraft.V13RulesVersion, cp.CombatRevision)) return false;
+                string expectedConfig = EndlessDraft.ConfigVersionFor(EndlessDraft.V13RulesVersion, cp.CombatRevision);
+                if (string.IsNullOrEmpty(cp.ConfigVersion) || cp.ConfigVersion != expectedConfig) return false;
+                if (cp.SeatOrder == null || cp.SeatOrder.Length != EndlessRoster.MaxSeats || !EndlessDraft.ValidateSeatOrder(cp.Roster, cp.SeatOrder)) return false;
+                if (cp.RecruitSerial <= 0) return false;
+            }
+            else if (draftRules == 6)
+            {
+                if (cp.CombatRevision != 0 && !EndlessDraft.IsValidCombatRevision(6, cp.CombatRevision)) return false;
+            }
+            else if (cp.CombatRevision != 0)
+            {
+                return false;
+            }
+            return true;
+        }
+        private static bool IsSameRunEarlierCheckpoint(EndlessCheckpoint current, EndlessCheckpoint previous)
+        {
+            bool prevHasRc1;
+            int prevRules;
+            if (!ValidateCheckpointHeader(previous, out prevHasRc1, out prevRules)) return false;
+            if (prevRules != 6 || previous.Seed != current.Seed || previous.PoolSize != current.PoolSize ||
+                previous.DraftRules != current.DraftRules) return false;
+            if (previous.Wave >= current.Wave || previous.Time >= current.Time) return false;
+            if (previous.Serial > 0 && current.Serial > 0 && previous.Serial >= current.Serial) return false;
+            if (previous.Roster.Length > current.Roster.Length || previous.Kills > current.Kills) return false;
+            for (int i = 0; i < previous.Roster.Length; i++)
+                if (previous.Roster[i] != current.Roster[i]) return false;
+            int prevCmdCount = previous.Commands != null ? previous.Commands.Length : 0;
+            int curCmdCount = current.Commands != null ? current.Commands.Length : 0;
+            if (prevCmdCount > curCmdCount) return false;
+            for (int i = 0; i < prevCmdCount; i++)
+            {
+                var a = previous.Commands[i];
+                var b = current.Commands[i];
+                if (a == null || b == null || a.Type != b.Type || a.Arg != b.Arg || Math.Abs(a.Time - b.Time) > 0.0002f)
+                    return false;
+            }
+            return true;
+        }
+        // 上一槽必须恰好落在同一串指令的清波点。只观察已发生的清波，不为上一槽额外推进时间。
+        private static BattleSession ReplayEndlessCandidate(GameDatabase db, LevelDefinition copy, EndlessCheckpoint cp, bool hasRc1Header,
+            int draftRules, int combatRevision, EndlessCheckpoint previous, out bool matchedPrevious)
+        {
+            matchedPrevious = false;
+            if (copy == null) return null;
+            var s = CreateEndlessWithRevision(db, copy, cp.Seed, cp.PoolSize, draftRules, combatRevision);
             s.EndlessReplaying = true;
             s.endlessJournal.Clear();
             s.endlessRc1 = hasRc1Header;
             s.Start();
-            if (cp.Commands != null)
+            var commands = cp.Commands ?? new EndlessCommand[0];
+            for (int index = 0; index <= commands.Length; index++)
             {
-                foreach (var cmd in cp.Commands)
+                bool atEnd = index == commands.Length;
+                var cmd = atEnd ? null : commands[index];
+                if (!atEnd && (cmd == null || (cmd.Type == EndlessRc1Header && index != 0) ||
+                    !(cmd.Time >= s.Time - .0002f && cmd.Time <= cp.Time + .0002f))) return null;
+                float until = atEnd ? cp.Time : cmd.Time;
+                int guard = 0;
+                while (s.Time + (atEnd ? .0002f : .0001f) < until && s.State == BattleState.Running && guard++ < 200000)
                 {
-                    if (cmd == null || (cmd.Type == EndlessRc1Header && cmd != cp.Commands[0]) || !(cmd.Time >= s.Time - .0002f && cmd.Time <= cp.Time + .0002f)) return null;
-                    int guard = 0;
-                    while (s.Time + 0.0001f < cmd.Time && s.State == BattleState.Running && guard++ < 200000) s.Tick(1f / 30f);
-                    if (s.State != BattleState.Running || !s.ApplyEndlessCommand(cmd)) return null;
-                    s.DrainEvents();
+                    if (s.Rc7BlocksNextStep()) return null;
+                    s.Tick(1f / 30f);
+                    if (previous != null && index == previous.Commands.Length && s.LastCheckpoint != null &&
+                        s.LastCheckpoint.Wave == previous.Wave && s.LastCheckpoint.Time == s.Time &&
+                        (previous.CombatRevision == 0 || previous.CombatRevision == combatRevision))
+                        matchedPrevious = s.MatchesEndlessCheckpoint(previous);
                 }
+                if (s.State != BattleState.Running || Math.Abs(s.Time - until) > .02f) return null;
+                if (atEnd) break;
+                if (!s.ApplyEndlessCommand(cmd)) return null;
+                s.DrainEvents();
             }
-            int steps = 0;
-            while (s.Time + 0.0002f < cp.Time && s.State == BattleState.Running && steps++ < 200000) s.Tick(1f / 30f);
-            if (s.State != BattleState.Running || s.CastleHealth != cp.Castle || s.CurrentWave != cp.Wave || Math.Abs(s.Time - cp.Time) > .02f) return null;
-            if (s.Endless.Funds != cp.Funds || s.Endless.Roster.Count != cp.Roster.Length) return null;
-            for (int i = 0; i < cp.Roster.Length; i++) if (s.Endless.Roster[i] != cp.Roster[i]) return null;
-            if (cp.Offers != null)
-            {
-                if (s.Endless.Offers.Count != cp.Offers.Length) return null;
-                for (int i = 0; i < cp.Offers.Length; i++) if (s.Endless.Offers[i] != cp.Offers[i]) return null;
-            }
-            if (s.DefeatedCount != cp.Kills) return null;
-            // 调度状态由同一指令重放推导；与断点不一致时拒绝续守，避免重复付款或重开已跳过的机会。
-            if (cp.DispatchWindow != s.dispatchWindow || cp.DispatchSeat != s.dispatchSeat + 1 || cp.DispatchPref != s.dispatchPref ||
-                cp.DispatchUntilWave != s.dispatchUntilWave || cp.DispatchSkipped != s.dispatchSkipped) return null;
+            if (draftRules >= 6 && (s.LastCheckpoint == null || s.LastCheckpoint.Time != s.Time ||
+                s.LastCheckpoint.Wave != cp.Wave || (cp.Serial != 0 && cp.Serial != s.CheckpointSerial))) return null;
+            if (!s.MatchesEndlessCheckpoint(cp)) return null;
             s.DrainEvents();
             s.EndlessReplaying = false;
             s.resumedHistory = s.HasDispatchHistory;
@@ -272,6 +401,49 @@ namespace YanyiSandpan.Domain
             s.ClearEndlessFocus(false);
             s.LastCheckpoint = cp;
             return s;
+        }
+        private bool MatchesEndlessCheckpoint(EndlessCheckpoint cp)
+        {
+            if (CastleHealth != cp.Castle || CurrentWave != cp.Wave || Math.Abs(Time - cp.Time) > .02f ||
+                DefeatedCount != cp.Kills || Endless.Funds != cp.Funds || Endless.Roster.Count != cp.Roster.Length) return false;
+            for (int i = 0; i < cp.Roster.Length; i++) if (Endless.Roster[i] != cp.Roster[i]) return false;
+            if (cp.Offers != null)
+            {
+                if (Endless.Offers.Count != cp.Offers.Length) return false;
+                for (int i = 0; i < cp.Offers.Length; i++) if (Endless.Offers[i] != cp.Offers[i]) return false;
+            }
+            if (Endless.V2Rules && Endless.V2 != null)
+            {
+                if (cp.CombatRevision != Endless.CombatRevision) return false;
+                if (string.IsNullOrEmpty(cp.ConfigVersion) || cp.ConfigVersion != Endless.ConfigVersion) return false;
+                if (cp.V2ShopTier != Endless.V2.ShopTier ||
+                    cp.V2FreeRefreshes != Endless.V2.FreeRefreshes ||
+                    cp.V2FocusHero != Endless.V2.FocusHero ||
+                    cp.V2LockedSlot != Endless.V2.LockedSlot ||
+                    cp.V2PityGold != Endless.V2.PityGold ||
+                    cp.V2PityRed != Endless.V2.PityRed ||
+                    cp.V2TotalBuys != Endless.V2.TotalBuys ||
+                    cp.V2MythicCycleMask != Endless.V2.MythicCycleMask) return false;
+                if (IsV2Rc7)
+                {
+                    int[] state = CaptureRc7State();
+                    if (cp.Rc7State == null || state.Length != cp.Rc7State.Length) return false;
+                    for (int i = 0; i < state.Length; i++) if (state[i] != cp.Rc7State[i]) return false;
+                }
+            }
+            // 规则 7 额外校验物理席位映射、换位状态与候选批次。
+            if (Endless.V13Rules)
+            {
+                if (cp.CombatRevision != Endless.CombatRevision) return false;
+                if (string.IsNullOrEmpty(cp.ConfigVersion) || cp.ConfigVersion != Endless.ConfigVersion) return false;
+                if (cp.SeatSwapUsed != Endless.SeatSwapUsed) return false;
+                if (cp.RecruitSerial <= 0 || cp.RecruitSerial != Endless.RecruitSerial) return false;
+                if (cp.SeatOrder == null || cp.SeatOrder.Length != Endless.SeatOrder.Length) return false;
+                for (int i = 0; i < cp.SeatOrder.Length; i++) if (cp.SeatOrder[i] != Endless.SeatOrder[i]) return false;
+            }
+            // 隐藏的调度状态也必须一致，避免重开已跳过的机会或重复付款。
+            return cp.DispatchWindow == dispatchWindow && cp.DispatchSeat == dispatchSeat + 1 && cp.DispatchPref == dispatchPref &&
+                cp.DispatchUntilWave == dispatchUntilWave && cp.DispatchSkipped == dispatchSkipped;
         }
         public readonly int[] EndlessKills = new int[EndlessRoster.MaxPool];
         public readonly double[] EndlessDamage = new double[EndlessRoster.MaxPool];
@@ -289,7 +461,7 @@ namespace YanyiSandpan.Domain
             public float RootPower, RootRadius;
             public Point2 RootAt;
             public bool Charged, NoWarn, Marked, Proc, MainHand, Chased, FixedCenter, FlagRider, Elite;
-            public HashSet<int> Shared, Visited;
+            public HashSet<int> Shared, Visited, PrimaryTargets;
             public Dictionary<int, int> SharedCounts;
             public RouteDefinition SweepRoute;
             public float SweepFrom, SweepTo;
@@ -308,7 +480,7 @@ namespace YanyiSandpan.Domain
         }
         private sealed class EndlessShadow
         {
-            public int Hero, EnemyId; public Point2 At; public float End, Base, Recorded; public bool Sub, Splash, Transferred, Weighted, Coalition;
+            public int Hero, EnemyId; public Point2 At; public float End, Base, Recorded; public bool Sub, Splash, Transferred, Weighted, Coalition, GoldenAllyUsed;
             public HashSet<int> Sources;
         }
         private sealed class EndlessFrost
@@ -355,7 +527,7 @@ namespace YanyiSandpan.Domain
         private readonly HashSet<int> xiahouSeen = new HashSet<int>();
         private readonly Dictionary<int, float> ganBells = new Dictionary<int, float>();
         private float zhangFeiRage, zhangFeiHoldAt, dianTimer, xiahouShieldUntil, endlessBurnAt;
-        private int dianStacks, dianMainHits, dianGateTarget, dianGateHits, xiahouCharges, xiahouMarkId, huangShots, zhangLiaoExtra, zhangLiaoNoWarn, endlessDepth;
+        private int dianStacks, dianMainHits, dianGateTarget, dianGateHits, xiahouCharges, xiahouMarkId, xiahouSlamMarkId, xiahouSlamHitMask, huangShots, zhangLiaoExtra, zhangLiaoNoWarn, endlessDepth;
         private bool xiLiangFlag, zhangLiaoRotated, ganAwPaid;
         private int ganAwCharge, dragonCharge;
         // 由重放自然还原，避免在断点中重复累计。
@@ -372,11 +544,21 @@ namespace YanyiSandpan.Domain
         // 第四版起仅对实际命中者挂咬定，并启用临阵调度。旧局由断点携带原规则版本。
         public static BattleSession CreateEndless(GameDatabase db, LevelDefinition copy, int seed, int poolSize = EndlessRoster.MaxPool, int draftRules = 6)
         {
+            if (draftRules < 0 || draftRules > EndlessDraft.V2RulesVersion) throw new ArgumentOutOfRangeException("draftRules");
+            int effectiveRules = draftRules == 0 ? 1 : draftRules;
+            int combatRevision = EndlessDraft.DefaultCombatRevision(effectiveRules);
+            return CreateEndlessWithRevision(db, copy, seed, poolSize, effectiveRules, combatRevision);
+        }
+        private static BattleSession CreateEndlessWithRevision(GameDatabase db, LevelDefinition copy, int seed, int poolSize, int draftRules, int combatRevision)
+        {
             if (copy == db.FindLevel("huangjin")) throw new ArgumentException("需要关卡副本");
             BuildDrill(copy); copy.TacticDraft.Enabled = false;
             string[] baseRoster = { "guan_yu", "zhao_yun", "zhou_yu", "zhang_fei", "ma_chao" };
             var s = new BattleSession(db, copy, baseRoster);
-            s.Endless = new EndlessDraft(seed, poolSize, draftRules);
+            s.Endless = new EndlessDraft(seed, poolSize, draftRules, combatRevision);
+            s.Rc7SpecialWavesEnabled = s.IsV2Rc7;
+            if (draftRules == EndlessDraft.V13RulesVersion) s.V13Config = EndlessV13Config.ForRevision(combatRevision);
+            if (draftRules == EndlessDraft.V2RulesVersion) copy.WavePacing.CountdownSeconds = EndlessV2Defs.WaveRestSeconds;
             s.endlessRc1 = true;
             s.LogEndlessCommand(EndlessRc1Header, 1);
             s.IsDrill = true;
@@ -414,14 +596,14 @@ namespace YanyiSandpan.Domain
             {
                 int h = draft.Roster[i];
                 if (h < 0 || h >= draft.PoolSize) return false;
-                Heroes.Add(new HeroUnit { Definition = database.FindHero(EndlessRoster.Get(h).Id), Position = endlessPosts[i], SlotId = i + 1 });
+                Heroes.Add(new HeroUnit { Definition = database.FindHero(EndlessRoster.Get(h).Id), Position = endlessPosts[draft.V13Rules ? Math.Max(0, draft.PhysicalSeatOf(h)) : i], SlotId = (draft.V13Rules ? Math.Max(0, draft.PhysicalSeatOf(h)) : i) + 1 });
                 readyEndless[h] = Time + .18f;
             }
             return true;
         }
         private void AddEndlessHero(int h)
         {
-            int seat = Endless.Roster.Count - 1;
+            int seat = Endless.V13Rules ? Math.Max(0, Endless.PhysicalSeatOf(h)) : Endless.Roster.Count - 1;
             Heroes.Add(new HeroUnit { Definition = database.FindHero(EndlessRoster.Get(h).Id), Position = endlessPosts[Math.Min(seat, endlessPosts.Length - 1)], SlotId = seat + 1 });
             readyEndless[h] = Time + .18f;
         }
@@ -438,14 +620,34 @@ namespace YanyiSandpan.Domain
         private int EC(int h, int k) { return Endless == null ? 0 : Endless.CardLevel(h, k); }
         private int Aw(int h) { return Endless == null ? 0 : Endless.Awaken[h]; }
         private float EndlessScale(int h) { return 1f + (Endless.ShortTrack ? .245f : .055f) * Endless.HeroTotal(h); }
-        private float BasePower(int h) { return 66f * EndlessScale(h) * (Aw(h) > 0 ? 1.3f : 1f); }
+        private float BasePower(int h)
+        {
+            float mul = V13Rev2 && V13Config != null ? V13Config.GetHeroPowerScale(h) : 1f;
+            return 66f * EndlessScale(h) * (Aw(h) > 0 ? 1.3f : 1f) * mul;
+        }
         private void TuneEndlessWave(WaveDefinition wave)
         {
-            float growth = .0017f;
-            if (CurrentWave > 18) growth = .0035f;
+            if (Endless.V13Rules && V13Config != null && V13Config.EnableWaveThemes)
+            {
+                int displayWave = CurrentWave + 1;
+                float growth = .0017f;
+                if (displayWave > 18) growth = .0035f;
+                foreach (var g in wave.Groups)
+                {
+                    float hp = .78f + Math.Min(.72f, displayWave * .05f) + growth * displayWave * displayWave;
+                    if (displayWave > 18 && g.EnemyId.StartsWith("boss_", StringComparison.Ordinal)) hp *= .78f;
+                    if (displayWave > 18 && g.EnemyId == "elite") hp *= .86f;
+                    float early = displayWave <= 6 ? .34f + .09f * displayWave : 1f;
+                    g.HealthScale *= hp * early;
+                    g.SpeedScale *= displayWave <= 6 ? .85f : .94f;
+                }
+                return;
+            }
+            float legacyGrowth = .0017f;
+            if (CurrentWave > 18) legacyGrowth = .0035f;
             foreach (var g in wave.Groups)
             {
-                float hp = .78f + Math.Min(.72f, CurrentWave * .05f) + growth * CurrentWave * CurrentWave;
+                float hp = .78f + Math.Min(.72f, CurrentWave * .05f) + legacyGrowth * CurrentWave * CurrentWave;
                 if (CurrentWave > 18 && g.EnemyId.StartsWith("boss_", StringComparison.Ordinal)) hp *= .78f;
                 if (CurrentWave > 18 && g.EnemyId == "elite") hp *= .86f;
                 // 开局六波给单人主将留出成长窗口；共享 DrillWave 数值不被改写。
@@ -533,6 +735,7 @@ namespace YanyiSandpan.Domain
                 return;
             }
             // 位移按道路里程回写：向前最多到 97%，向后才回退；原本已过线的敌人不被 90% 上限拉回。
+            if (IsV2Rc6 && Rc6ResistsControl(e)) delta *= .55f;
             float next = e.Travelled + delta;
             if (delta > 0f) next = Math.Min(next, Math.Max(e.Travelled, e.RouteLength * .97f));
             e.Travelled = Math.Max(0f, next);
@@ -541,14 +744,32 @@ namespace YanyiSandpan.Domain
         private void EndlessSlow(EnemyUnit e, float dur, float factor)
         {
             if (e == null || e.Health <= 0) return;
+            if (V2Rules && Endless != null && Endless.CombatRevision >= EndlessDraft.V2CombatRevisionRc4)
+            {
+                dur = Math.Min(1.1f, dur);
+                factor = Math.Max(0.70f, factor);
+            }
+            if (IsV2Rc6 && Rc6ResistsControl(e)) dur *= .6f;
             if (e.Definition.IsBoss) { dur *= .45f; factor = Math.Max(.72f, factor); }
+            if (IsV2Rc7) Rc7ObserveControl(e, ref dur);
             if (Time < e.SlowUntil && e.SlowFactor < factor) return;
             e.SlowUntil = Math.Max(e.SlowUntil, Time + dur); e.SlowFactor = factor;
+        }
+        private void V2ApplyFreeze(EnemyUnit e, float dur, float factor)
+        {
+            if (e == null || e.Health <= 0) return;
+            if (IsV2Rc6 && Rc6ResistsControl(e)) dur *= .6f;
+            if (e.Definition.IsBoss) { dur *= 0.55f; factor = Math.Max(0.45f, factor); }
+            if (IsV2Rc7) Rc7ObserveControl(e, ref dur);
+            e.SlowUntil = Time + dur;
+            e.SlowFactor = Math.Min(e.SlowFactor, factor);
         }
         private void EndlessStun(EnemyUnit e, float dur)
         {
             if (e == null || e.Health <= 0) return;
             if (e.Definition.IsBoss) { EndlessSlow(e, dur, .7f); return; }
+            if (IsV2Rc6 && Rc6ResistsControl(e)) dur *= .6f;
+            if (IsV2Rc7) Rc7ObserveControl(e, ref dur);
             e.StunUntil = Math.Max(e.StunUntil, Time + dur);
         }
         private void RecordShadows(int sourceHero, EnemyUnit e, float actual)
@@ -570,7 +791,23 @@ namespace YanyiSandpan.Domain
                         sh.Sources.Add(sourceHero);
                         if (!sh.Coalition && sh.Sources.Count >= 2) { weight += .2f; sh.Coalition = true; }
                     }
-                    if (Aw(9) == 1 && Time >= sh.End - 1f) weight *= 2f;
+                    if (Aw(9) == 1 && Time >= sh.End - 1f)
+                    {
+                        if (V13Rev2)
+                        {
+                            weight *= 2f;
+                            if (V13RouteActive(9, 1) && sourceHero != 9 && !sh.GoldenAllyUsed)
+                            { weight += .2f; sh.GoldenAllyUsed = true; }
+                        }
+                        else
+                        {
+                            if (V13RouteActive(9, 1) && sourceHero != 9)
+                            {
+                                if (!sh.GoldenAllyUsed) { weight += .2f; sh.GoldenAllyUsed = true; }
+                            }
+                            else weight *= 2f;
+                        }
+                    }
                 }
                 sh.Recorded += actual * weight;
             }
@@ -644,7 +881,8 @@ namespace YanyiSandpan.Domain
             if (e.Health <= 0 && endlessKilled.Add(e.Id))
             {
                 EndlessKills[h]++;
-                OnEndlessKill(h, e, tag);
+                if (V13Rules) V13OnEnemyKilled(e.Definition);
+                if (!inSynergyResolve) OnEndlessKill(h, e, tag);
             }
         }
         private void OnEndlessKill(int h, EnemyUnit e, string tag)
@@ -675,6 +913,11 @@ namespace YanyiSandpan.Domain
                     }
                     readyEndless[6] = Math.Min(readyEndless[6], Time + .45f);
                 }
+                else if (V13HeroFixes && EC(6, 6) == 0 && e != null && e.Id == zhangLiaoExtra && !zhangLiaoNoRotateReduced)
+                {
+                    zhangLiaoNoRotateReduced = true;
+                    readyEndless[6] = Math.Max(Time, readyEndless[6] - .4f);
+                }
                 if (e != null)
                 {
                     // 宿主倒下：该敌身上其余根的枪印立即回收，不冒充真实碎印。
@@ -699,7 +942,8 @@ namespace YanyiSandpan.Domain
                     if (endlessSeeds.TryGetValue(e.Id, out seed))
                     {
                         endlessSeeds.Remove(e.Id);
-                        if (seed.Stacks >= 3 && Aw(12) == 2)
+                        if (V13HeroFixes) HandleLuXunSeedDeath(e.Id, seed, e.Position);
+                        else if (seed.Stacks >= 3 && Aw(12) == 2)
                         {
                             // 满薪宿主死亡时不再把层数带进下一跳，直接在死亡位置双爆。
                             AddCircle(12, "blast", "夷陵伏火", e.Position, 130, seed.Power, .02f, .14f);
@@ -817,7 +1061,7 @@ namespace YanyiSandpan.Domain
                 if (d < distance || (d == distance && best != null && candidate.Id < best.Id))
                 { best = candidate; distance = d; }
             }
-            if (best == null && Endless.ShortTrack)
+            if (best == null && EndlessRc3Rules)
             {
                 distance = float.MaxValue;
                 foreach (EnemyUnit candidate in Enemies)
@@ -855,9 +1099,12 @@ namespace YanyiSandpan.Domain
         }
         private void AdvanceEndless()
         {
+            if (V2Rules) { AdvanceEndlessV2(); return; }
+            if (V13Rules) V13AdvanceStep();
             // 每个模拟步先回收已失效目标的印记；暂停不进 Tick，有效印不受影响。
             PruneZhaoMarks();
             AdvanceEndlessStates();
+            if (V13Rules) V13TryTriggerTigerAssist();
             for (int i = 0; i < Endless.Roster.Count; i++)
             {
                 int h = Endless.Roster[i];
@@ -888,6 +1135,18 @@ namespace YanyiSandpan.Domain
                 if (a.Hero == 13 && a.Kind == "leap" && a.TargetEnemyId > 0 && a.Extra == a.TargetEnemyId &&
                     !Enemies.Exists(x => x.Id == a.TargetEnemyId && x.Health > 0))
                 {
+                    if (V13HeroFixes && a.Visited != null)
+                    {
+                        EnemyUnit retry = NextGanStation(a.From, a.Visited, EC(13, 3) > 0, Growth(13, 0));
+                        if (retry != null)
+                        {
+                            a.Visited.Add(retry.Id);
+                            a.TargetEnemyId = retry.Id; a.Extra = retry.Id;
+                            a.From = retry.Position; a.To = retry.Position;
+                            a.Elite = retry.Definition.IsBoss || retry.Definition.Id == "elite";
+                            continue;
+                        }
+                    }
                     endlessActions.Remove(a);
                     continue;
                 }
@@ -898,7 +1157,7 @@ namespace YanyiSandpan.Domain
                     {
                         EnemyUnit mark = Enemies.Find(e => e.Id == a.TargetEnemyId && e.Health > 0);
                         if (mark == null) mark = EndlessOverlordTarget(a.To, a.TargetEnemyId);
-                        Point2 place = mark != null ? mark.Position : (Endless.ShortTrack ? a.To : EndlessUnit(11).Position);
+                        Point2 place = mark != null ? mark.Position : (EndlessRc3Rules ? a.To : EndlessUnit(11).Position);
                         a.TargetEnemyId = mark != null ? mark.Id : 0;
                         a.To = place;
                         if (a.Kind == "overlord_land") a.From = place;
@@ -922,6 +1181,12 @@ namespace YanyiSandpan.Domain
                     {
                         if (a.Extra == 3 && EC(11, 7) > 0)
                             AddCircle(11, "land", "三叠", mark.Position, 88, a.Power * .5f, .03f, .11f);
+                        if (V13RouteActive(11, 2) && a.Extra >= 1 && a.Extra <= 3)
+                        {
+                            if (a.Extra == 1) { sunCeTripleTargetId = mark.Id; sunCeTripleHits = 1; }
+                            else if (mark.Id == sunCeTripleTargetId && (mark.Definition.IsBoss || mark.Definition.Id == "elite")) sunCeTripleHits++;
+                            else { sunCeTripleTargetId = 0; sunCeTripleHits = 0; }
+                        }
                         AttackEndless(a, 11, mark, a.Power, true, "overlord_thrust");
                     }
                 }
@@ -945,7 +1210,7 @@ namespace YanyiSandpan.Domain
                     {
                         EnemyUnit mark = Enemies.Find(e => e.Id == a.TargetEnemyId && e.Health > 0);
                         if (mark == null) mark = EndlessOverlordTarget(a.To, a.TargetEnemyId);
-                        Point2 place = mark != null ? mark.Position : (Endless.ShortTrack ? a.To : EndlessUnit(11).Position);
+                        Point2 place = mark != null ? mark.Position : (EndlessRc3Rules ? a.To : EndlessUnit(11).Position);
                         a.TargetEnemyId = mark != null ? mark.Id : 0;
                         a.To = place;
                         if (a.Kind == "overlord_land") a.From = place;
@@ -969,6 +1234,12 @@ namespace YanyiSandpan.Domain
                     {
                         if (a.Extra == 3 && EC(11, 7) > 0)
                             AddCircle(11, "land", "三叠", mark.Position, 88, a.Power * .5f, .03f, .11f);
+                        if (V13RouteActive(11, 2) && a.Extra >= 1 && a.Extra <= 3)
+                        {
+                            if (a.Extra == 1) { sunCeTripleTargetId = mark.Id; sunCeTripleHits = 1; }
+                            else if (mark.Id == sunCeTripleTargetId && (mark.Definition.IsBoss || mark.Definition.Id == "elite")) sunCeTripleHits++;
+                            else { sunCeTripleTargetId = 0; sunCeTripleHits = 0; }
+                        }
                         AttackEndless(a, 11, mark, a.Power, true, "overlord_thrust");
                     }
                 }
@@ -1005,6 +1276,16 @@ namespace YanyiSandpan.Domain
         {
             int h = a.Hero;
             var targets = Enemies.ToArray();
+            if (V13RouteActive(13, 2) && h == 13 && a.Kind == "cut" && a.Label == "截江" && ganNingBellHit)
+            {
+                a.Width *= 1.20f;
+                ganNingBellHit = false;
+            }
+            if (V13Rev2 && V13RouteActive(6, 2) && h == 6 && a.Kind == "slash" && a.Phase == "zhangliao_sweep")
+            {
+                int rr = a.RootSequence == 0 ? a.Sequence : a.RootSequence;
+                if (rr == zhangLiaoChaseRoot && zhangLiaoChaseStrongIds.Count >= 2) a.Width *= 1.20f;
+            }
             int seen = 0;
             if (a.MaxHits > 0)
             {
@@ -1062,12 +1343,53 @@ namespace YanyiSandpan.Domain
                 if (h == 2 && a.Kind == "surge") dousedUntilEndless[e.Id] = Time + 2.8f;
                 a.LastHit = e.Position;
                 AttackEndless(a, h, e, power, a.Kind != "shadow" && a.Kind != "shadowburst" && a.Kind != "shatter" && a.Kind != "shatter_ring" && a.Kind != "thunder" && a.Kind != "bleed" && a.Kind != "bloodsplash", a.Kind);
+                if (V13Rules && !inSynergyResolve)
+                {
+                    int rSeq = a.RootSequence == 0 ? a.Sequence : a.RootSequence;
+                    if (h == 0 && (a.ActionKey == "guan.cut" || a.Kind == "cut" || (a.Kind == "dragon" && a.Chain == 0))) V13OnGuanYuMainHit(rSeq, e);
+                    else if (h == 1 && a.Kind == "pierce" && a.Extra == 0) V13OnZhaoYunMainHit(rSeq, e);
+                    else if (h == 5 && (a.Kind == "arrow" || a.Kind == "volley") && a.Extra == 0) V13OnHuangZhongMainArrow(rSeq, e);
+                    else if (h == 13 && a.Kind == "leap" && a.TargetEnemyId > 0 && a.Extra == a.TargetEnemyId) V13OnGanNingLeapHit(rSeq, e);
+                    else if (h == 6 && a.Kind == "fan" && a.Extra == 1 && V13RouteActive(6, 2) && (e.Definition.IsBoss || e.Definition.Id == "elite"))
+                    {
+                        int rr = a.RootSequence == 0 ? a.Sequence : a.RootSequence;
+                        if (rr != zhangLiaoChaseRoot) { zhangLiaoChaseRoot = rr; zhangLiaoChaseStrongIds.Clear(); }
+                        zhangLiaoChaseStrongIds.Add(e.Id);
+                    }
+                    else if (h == 4 && a.Kind == "charge" && a.Label == "回环" && e.Definition.Armor > 0 && V13RouteActive(4, 2))
+                        maChaoMeetBonusIds.Add(e.Id);
+                    else if (h == 13 && a.Kind == "land" && a.Label == "回程" && V13RouteActive(13, 2))
+                    {
+                        float bell;
+                        if (ganBells.TryGetValue(e.Id, out bell) && bell > Time)
+                        {
+                            int rr = a.RootSequence == 0 ? a.Sequence : a.RootSequence;
+                            if (rr != ganNingBellRoot) { ganNingBellRoot = rr; ganNingBellHit = true; }
+                        }
+                    }
+                    else if (h == 8 && V13Rev2 && V13RouteActive(8, 2) && a.TargetEnemyId > 0 && e.Id == a.TargetEnemyId && e.Id == xiahouSlamMarkId)
+                    {
+                        if (a.Phase == "slam1") xiahouSlamHitMask |= 1;
+                        else if (a.Phase == "slam2") xiahouSlamHitMask |= 2;
+                    }
+                }
                 if (h == 3 && a.Extra != 4 && !a.Proc && EC(3, 8) > 0 && (e.Definition.IsBoss || e.Definition.Id == "elite"))
                 {
                     a.Proc = true;
                     zhangFeiRage = Math.Min(7f, zhangFeiRage + 1.5f);
                 }
-                if (h == 3 && a.Kind == "echo" && a.Extra == 2) PullToward(e, a.From, 52f + 8f * EC(3, 3));
+                if (h == 3 && a.Kind == "echo" && a.Extra == 2)
+                {
+                    PullToward(e, a.From, 52f + 8f * EC(3, 3));
+                    if (V13RouteActive(3, 1) && !e.Definition.IsBoss)
+                    {
+                        // 二次收拢对最靠近城门的普通兵额外拉近 25 像素（不越过中心）。
+                        bool isClosest = true;
+                        foreach (var o in Enemies)
+                            if (o.Health > 0 && !o.Definition.IsBoss && a.Hit.Contains(o.Id) && FrontScore(o) > FrontScore(e)) { isClosest = false; break; }
+                        if (isClosest) PullToward(e, a.From, 25f);
+                    }
+                }
                 if (h == 7 && Aw(7) == 2 && a.MainHand && dianGateTarget == e.Id)
                 {
                     dianGateHits++;
@@ -1076,14 +1398,16 @@ namespace YanyiSandpan.Domain
                         dianGateHits = 0;
                         float gatePower = a.Power * .28f * (EC(7, 7) > 0 ? 1.3f : 1f);
                         AddCircle(7, "bleed", "辕门撕伤", e.Position, 30, gatePower, .02f, .12f);
-                        AddCircle(7, "bleed", "辕门挂伤", e.Position, 30, gatePower * .8f, .24f, .12f);
+                        var g2 = AddCircle(7, "bleed", "辕门挂伤", e.Position, 30, gatePower * .8f * (V13RouteActive(7, 2) && !V13Rev2 ? 1.25f : 1f), .24f, .12f);
+                        if (V13RouteActive(7, 2)) { g2.TargetEnemyId = e.Id; if (V13Rev2) g2.Phase = "dian_gate2"; }
                     }
                 }
                 // 长坂回龙：返刺命中带印活敌就在该敌位置溅射，不依赖击杀；回马枪同时保留额外返刺威力。
                 if (h == 1 && a.Kind == "return" && a.Marked && a.Extra < 3)
                 {
                     a.Extra++;
-                    var splash = AddCircle(1, "blast", "枪印溅射", e.Position, 108, power * .45f, .02f, .14f);
+                    float spR = (V13RouteActive(1, 1) && a.Extra == 1) ? 108f * 1.20f : 108f;
+                    var splash = AddCircle(1, "blast", "枪印溅射", e.Position, spR, power * .45f, .02f, .14f);
                     splash.RootSequence = a.RootSequence == 0 ? a.Sequence : a.RootSequence;
                     splash.ActionKey = "zhao.mark_splash"; splash.ActionRoot = a.ActionRoot != 0 ? a.ActionRoot : splash.RootSequence;
                 }
@@ -1111,6 +1435,10 @@ namespace YanyiSandpan.Domain
                 if (EC(0, 7) > 0 && e.Health < .3f * e.MaxHealth) power *= 2f;
                 if (a.Hit.Count == 1 && EC(0, 8) > 0) power *= 1.8f;
                 if (Aw(0) == 1 && e.Definition.IsBoss) power *= 1.6f;
+                if (V13RouteActive(0, 2) && a.Kind == "duel" && (e.Definition.IsBoss || e.Definition.Id == "elite"))
+                {
+                    if (!V13Rev2 || (a.PrimaryTargets != null && a.PrimaryTargets.Contains(e.Id))) power *= 1.20f;
+                }
             }
             else if (h == 1)
             {
@@ -1121,20 +1449,32 @@ namespace YanyiSandpan.Domain
                     power *= EC(1, 8) > 0 ? 1.9f : 1.45f;
                 }
                 if (Aw(1) == 1 && a.Kind == "return" && e.Definition.IsBoss) power *= 1.5f;
+                if (V13RouteActive(1, 2) && a.ActionKey == "zhao.final" && e.Id == zhaoProbeStrongId) power *= 1.15f;
             }
             else if (h == 2)
             {
                 if (a.Kind == "surge") power *= 1.5f;
                 if (EC(2, 4) > 0 && !e.Definition.IsBoss && a.Kind == "fire") EndlessSlow(e, .5f, .62f);
+                if (V13RouteActive(2, 2) && a.ActionKey == "zhou.wildfire")
+                {
+                    var overlapSet = V13Rev2 ? a.PrimaryTargets : a.Shared;
+                    if (overlapSet != null && overlapSet.Contains(e.Id)) power *= 1.20f;
+                }
             }
             else if (h == 3)
             {
                 if (EC(3, 2) > 0) power *= Growth(3, 2);
+                if (V13RouteActive(3, 2) && a.Kind == "echo" && a.Extra == 1 && a.Segment == 3 && a.SharedCounts != null)
+                {
+                    int cnt;
+                    if (a.SharedCounts.TryGetValue(e.Id, out cnt) && cnt == 1) power *= 1.20f;
+                }
             }
             else if (h == 4)
             {
                 if (EC(4, 7) > 0 && e.Definition.Armor > 0) power *= 1.35f;
                 if (EC(4, 2) > 0) power *= Growth(4, 2);
+                if (V13RouteActive(4, 2) && a.Kind == "tremor" && a.Label == "铁骑相遇" && maChaoMeetBonusIds.Remove(e.Id)) power *= 1.25f;
             }
             else if (h == 5)
             {
@@ -1149,16 +1489,21 @@ namespace YanyiSandpan.Domain
                     else if (e.Definition.Id == "elite" || e.Definition.IsBoss) power *= 1.45f;
                 }
                 if (EC(6, 2) > 0 && a.Kind == "fan") power *= Growth(6, 2);
+                if (V13RouteActive(6, 1) && a.Phase == "ambush" && e.Definition.IsBoss && e.WarningUntil > Time) power *= 1.25f;
             }
             else if (h == 7)
             {
                 if (EC(7, 2) > 0) power *= Growth(7, 2);
-
+                if (V13Rev2 && V13RouteActive(7, 2) && a.Phase == "dian_gate2" && e.Id == a.TargetEnemyId) power *= 1.25f;
             }
             else if (h == 8)
             {
                 if (EC(8, 7) > 0 && (e.Definition.IsBoss || e.Definition.Id == "elite" || e.Id == xiahouMarkId)) power *= 1.5f;
                 if (EC(8, 2) > 0) power *= Growth(8, 2);
+                if (V13RouteActive(8, 2) && a.Phase == "slam3" && e.Id == a.TargetEnemyId)
+                {
+                    if (!V13Rev2 || (e.Id == xiahouSlamMarkId && (xiahouSlamHitMask & 3) == 3)) power *= 1.25f;
+                }
             }
             else if (h == 9)
             {
@@ -1167,27 +1512,36 @@ namespace YanyiSandpan.Domain
             else if (h == 10)
             {
                 if (EC(10, 2) > 0 && a.Kind == "shatter") power *= Growth(10, 2);
+                if (V13RouteActive(10, 2) && a.Phase == "first_icicle" && (e.Definition.Id == "elite" || e.Definition.IsBoss)) power *= 1.15f;
             }
             else if (h == 11)
             {
                 if (EC(11, 2) > 0 && (a.Kind == "land" || a.Kind == "overlord_land")) power *= Growth(11, 2);
                 if (EC(11, 8) > 0 && (a.Kind == "land" || a.Kind == "overlord_land") && e.Definition.Armor > 0) power *= 1.4f;
-                // 迎头只在真实携兵碰撞时加成，不能对普通冲线无条件增幅。
+                if (V13RouteActive(11, 1) && (a.Kind == "land" || a.Kind == "overlord_land" || (V13Rev2 && a.Kind == "blast" && (a.Label == "横江破阵" || a.Label == "迎头"))))
+                {
+                    float until;
+                    if (sunCeLandingVulnUntil.TryGetValue(e.Id, out until) && until > Time) power *= 1.20f;
+                }
+                if (V13RouteActive(11, 2) && a.Kind == "overlord_land" && sunCeTripleHits >= 3 && e.Id == sunCeTripleTargetId) power *= 1.25f;
             }
             else if (h == 12)
             {
                 if (EC(12, 4) > 0 && e.Health < .5f * e.MaxHealth) power *= 1.25f;
                 if (EC(12, 8) > 0) power *= 1.35f;
+                if (V13RouteActive(12, 2) && a.Phase == "luxun_second" && e.Id == a.TargetEnemyId) power *= 1.25f;
             }
             else if (h == 13)
             {
                 if (EC(13, 1) > 0) power *= Growth(13, 1);
                 float bell;
                 if (EC(13, 6) > 0 && ganBells.TryGetValue(e.Id, out bell) && bell > Time) power *= 1.2f;
+                if (V13RouteActive(13, 1) && a.Phase == "gan_finisher" && (e.Definition.IsBoss || e.Definition.Id == "elite")) power *= 1.25f;
             }
             else if (h == 14)
             {
                 if (EC(14, 1) > 0) power *= Growth(14, 1);
+                if (V13RouteActive(14, 1) && a.Phase == "sx_chase1" && e.Health < .5f * e.MaxHealth) power *= 1.20f;
             }
             return power;
         }
@@ -1219,10 +1573,14 @@ namespace YanyiSandpan.Domain
                         if (Endless.ShortTrack && a.ActionKey == "guan.cut")
                         {
                             if (a.Kills >= 3) dragonCharge = 0;
-                            else if (a.Hit.Count >= 3 && ++dragonCharge == 3)
+                            else if (a.Hit.Count >= 3)
                             {
-                                dragonCharge = 0;
-                                guarantee = true;
+                                dragonCharge += (V13RouteActive(0, 1) && a.Hit.Count >= 5) ? 2 : 1;
+                                if (dragonCharge >= 3)
+                                {
+                                    dragonCharge = 0;
+                                    guarantee = true;
+                                }
                             }
                         }
                         if ((guarantee || total >= 3) && a.Chain < 2)
@@ -1320,9 +1678,10 @@ namespace YanyiSandpan.Domain
                 if (EC(1, 5) > 0 && a.Kind == "pierce" && a.Extra == 0)
                 {
                     // 探路只做一次显式折向，不依赖击杀，也不能再触发自己。
-                    EnemyUnit next = PickNextEnemy(a.Hit, false);
+                    EnemyUnit next = V13RouteActive(1, 2) ? (EndlessOverlordTarget(a.From, -1) ?? PickNextEnemy(a.Hit, false)) : PickNextEnemy(a.Hit, false);
                     if (next != null)
                     {
+                        if (V13RouteActive(1, 2) && (next.Definition.IsBoss || next.Definition.Id == "elite")) zhaoProbeStrongId = next.Id;
                         var turn = AddLine(1, "pierce", "探路", a.From, EndlessAlong(a.From, next.Position, 1.25f), a.Width, a.Power * .6f, .24f, .16f);
                         turn.MaxHits = 2; turn.Extra = 1;
                         turn.RootSequence = root; turn.ActionKey = "zhao.probe"; turn.ActionRoot = root;
@@ -1359,7 +1718,20 @@ namespace YanyiSandpan.Domain
                         }
                     }
                 }
-                if (a.Kind == "fire" || a.Kind == "surge") { if (EC(2, 4) > 0) foreach (var e in Enemies.ToArray()) if (e.Health > 0 && EndlessDistLine(e.Position, a.From, a.To) <= a.Width * .5f + 20) EndlessSlow(e, .6f, .65f); }
+                if (a.Kind == "fire" || a.Kind == "surge")
+                {
+                    if (EC(2, 4) > 0)
+                    {
+                        foreach (var e in Enemies.ToArray())
+                        {
+                            if (e.Health <= 0 || EndlessDistLine(e.Position, a.From, a.To) > a.Width * .5f + 20) continue;
+                            float dur = .6f;
+                            if (V13RouteActive(2, 1) && a.Kind == "surge" && !e.Definition.IsBoss && zhouSurgeSlowed.Add(e.Id))
+                                dur += .25f;
+                            EndlessSlow(e, dur, .65f);
+                        }
+                    }
+                }
             }
             else if (h == 3)
             {
@@ -1428,6 +1800,8 @@ namespace YanyiSandpan.Domain
             }
             else if (h == 4)
             {
+                if (V13Rules && !inSynergyResolve && h == 4 && a.Kind == "charge" && a.Extra == 0)
+                    V13OnMaChaoMainHit(a.RootSequence == 0 ? a.Sequence : a.RootSequence, a.Hit, a.To);
                 if (a.Kind == "charge")
                 {
                     if (Aw(4) == 1 && a.FlagRider && xiLiangFlag)
@@ -1518,7 +1892,9 @@ namespace YanyiSandpan.Domain
                     {
                         // 满弓第五个实际命中处爆开；不足五人时才在终点爆。穿杨只扩爆圈，不虚增命中上限。
                         Point2 burst = a.Hit.Count >= 5 ? a.LastHit : a.To;
-                        AddCircle(5, "blast", "百步", burst, 155 + 30 * EC(5, 3), a.Power * .9f, .1f, .16f);
+                        float br = 155 + 30 * EC(5, 3);
+                        if (V13RouteActive(5, 1) && a.Hit.Count >= 5) br *= 1.15f;
+                        AddCircle(5, "blast", "百步", burst, br, a.Power * .9f, .1f, .16f);
                     }
                     if (Aw(5) == 2 && a.Kind == "volley")
                     {
@@ -1531,6 +1907,7 @@ namespace YanyiSandpan.Domain
                             {
                                 int hitCount; counts.TryGetValue(lead.Id, out hitCount); counts[lead.Id] = hitCount + 1;
                                 float decay = EC(5, 8) > 0 ? Math.Max(.35f, .75f - .07f * hitCount) : Math.Max(.25f, .62f - .08f * hitCount);
+                                if (V13RouteActive(5, 2) && k < 2) decay *= 1.20f;
                                 AddCircle(5, "arrow", "归心", lead.Position, 42, a.Power * decay, .08f + k * .05f, .12f).Extra = 1;
                             }
                         }
@@ -1541,7 +1918,11 @@ namespace YanyiSandpan.Domain
             {
                 if (a.Kind == "fan" && a.Extra == 0)
                 {
-                    if (EC(6, 3) > 0) AddCircle(6, "blast", "袭营", a.From, a.Radius * .9f, a.Power * .5f, .12f, .14f);
+                    if (EC(6, 3) > 0)
+                    {
+                        var amb = AddCircle(6, "blast", "袭营", a.From, a.Radius * .9f, a.Power * .5f, .12f, .14f);
+                        if (V13RouteActive(6, 1)) amb.Phase = "ambush";
+                    }
                     if (EC(6, 7) > 0)
                     {
                         EnemyUnit flag = Enemies.Find(x => x.Id == a.TargetEnemyId);
@@ -1587,14 +1968,22 @@ namespace YanyiSandpan.Domain
                             int c = ty.CompareTo(tx);
                             return c != 0 ? c : y.Travelled.CompareTo(x.Travelled);
                         });
+                        int rr = a.RootSequence == 0 ? a.Sequence : a.RootSequence;
                         for (int n = 0; n < picks.Count && n < 2; n++)
                         {
                             var extraFan = AddCircle(6, "fan", "破阵", picks[n].Position, 105, a.Power * (.7f - .12f * (n + 1)), .2f + .16f * (n + 1), .14f);
                             extraFan.Extra = 1;
+                            if (V13Rev2) extraFan.RootSequence = rr;
                         }
                         EnemyUnit lead = EndlessTarget(6);
                         // 八百破阵已含末击扫尾；买乱阵后扩大扫尾覆盖，每次根施法仍只扫尾一次。
-                        if (lead != null) AddLine(6, "slash", "乱阵", lead.Position, RoutePoint(lead, -230), 96 + (EC(6, 8) > 0 ? 32 : 0), a.Power * .65f, .72f, .14f);
+                        if (lead != null)
+                        {
+                            float sw = 96 + (EC(6, 8) > 0 ? 32 : 0);
+                            if (!V13Rev2 && V13RouteActive(6, 2) && rr == zhangLiaoChaseRoot && zhangLiaoChaseStrongIds.Count >= 2) sw *= 1.20f;
+                            var sweep = AddLine(6, "slash", "乱阵", lead.Position, RoutePoint(lead, -230), sw, a.Power * .65f, .72f, .14f);
+                            if (V13Rev2) { sweep.RootSequence = rr; sweep.Phase = "zhangliao_sweep"; }
+                        }
                     }
                 }
             }
@@ -1634,7 +2023,26 @@ namespace YanyiSandpan.Domain
                     if (Aw(8) == 2 && tracked != null)
                     {
                         if (EC(8, 7) > 0) { tracked.ArmorBreakUntil = Time + 2.5f; tracked.ArmorBreakRatio = .32f; }
-                        for (int k = 1; k <= 3; k++) AddCircle(8, "counter", "独眼", tracked.Position, 90, a.Power * .62f, .14f * k, .13f).Extra = 1;
+                        bool isListed = listed != null;
+                        if (V13Rev2 && V13RouteActive(8, 2))
+                        {
+                            xiahouSlamMarkId = isListed ? listed.Id : 0;
+                            xiahouSlamHitMask = 0;
+                        }
+                        for (int k = 1; k <= 3; k++)
+                        {
+                            var sl = AddCircle(8, "counter", "独眼", tracked.Position, 90, a.Power * .62f, .14f * k, .13f);
+                            sl.Extra = 1;
+                            if (V13RouteActive(8, 2))
+                            {
+                                if (V13Rev2)
+                                {
+                                    if (isListed) { sl.Phase = "slam" + k; sl.TargetEnemyId = listed.Id; }
+                                }
+                                else if (k == 3)
+                                { sl.Phase = "slam3"; sl.TargetEnemyId = tracked.Id; }
+                            }
+                        }
                     }
                 }
             }
@@ -1685,7 +2093,8 @@ namespace YanyiSandpan.Domain
                         {
                             float rootPower = a.RootPower > 0f ? a.RootPower : a.Power;
                             float rate = .16f + (EC(13, 4) > 0 ? .06f : 0f);
-                            AddCircle(13, "blast", "百骑劫营", a.From, 105, rootPower * rate * ganAwCharge, .05f, .15f);
+                            var fin = AddCircle(13, "blast", "百骑劫营", a.From, 105, rootPower * rate * ganAwCharge, .05f, .15f);
+                            if (V13RouteActive(13, 1) && a.Visited != null && a.Visited.Count >= 3) fin.Phase = "gan_finisher";
                             ganAwPaid = true;
                         }
                     }
@@ -1769,10 +2178,11 @@ namespace YanyiSandpan.Domain
                     HeroUnit liao = EndlessUnit(6);
                     if (liao != null && Point2.Distance(e.Position, liao.Position) > Growth(6, 0)) continue;
                 }
-                if (Endless.ShortTrack && h == 7 && !focus.HasValue)
+                if (EndlessRc3Rules && h == 7 && !focus.HasValue)
                 {
                     HeroUnit wei = EndlessUnit(7);
-                    if (wei != null && Point2.Distance(e.Position, wei.Position) > 175f) continue;
+                    float maxDist = V13HeroFixes ? DianWeiRadius() : 175f;
+                    if (wei != null && Point2.Distance(e.Position, wei.Position) > maxDist) continue;
                 }
                 float dv = EndlessDefaultScore(h, e, focus);
                 // 追击没有强敌时保留原先武将的选敌顺序。
@@ -1904,12 +2314,13 @@ namespace YanyiSandpan.Domain
                 Point2 a = EndlessClamp(new Point2(aim.X + dir.X * 85, aim.Y + dir.Y * 85)), b = EndlessClamp(new Point2(aim.X - dir.X * reach, aim.Y - dir.Y * reach));
                 var cut = AddLine(0, Aw(0) == 1 ? "dragon" : "cut", "横斩", a, b, width, pow, .16f, .22f);
                 cut.ActionKey = "guan.cut";
-                cut.MaxHits = LegacyEndlessRules ? 4 + (EC(0, 4) > 0 ? 2 : 0) : 4;
+                cut.MaxHits = LegacyEndlessRules ? 4 + (EC(0, 4) > 0 ? 2 : 0) : (V13Rev2 && V13RouteActive(0, 1) ? 5 : 4);
                 if (Aw(0) == 2)
                 {
                     var duel = AddLine(0, "duel", "单刀", new Point2(aim.X - 75, aim.Y + 80), new Point2(aim.X + 75, aim.Y - 80), width * .82f, pow * .9f, .28f, .14f);
                     duel.MaxHits = 2; duel.RootSequence = cut.Sequence; duel.Chain = 1;
                     duel.ActionKey = "guan.duel"; duel.ActionRoot = cut.Sequence;
+                    if (V13Rev2) duel.PrimaryTargets = cut.Hit;
                 }
                 readyEndless[h] = Time + Math.Max(.95f, 1.65f - .05f * hero.Level);
             }
@@ -1962,8 +2373,15 @@ namespace YanyiSandpan.Domain
                 if (Aw(3) == 2) primary.SharedCounts = new Dictionary<int, int>();
                 if (EC(3, 3) > 0 || Aw(3) == 1)
                 {
+                    var pulledIds = V13Rules ? new HashSet<int>() : null;
                     foreach (var e in Enemies.ToArray())
-                        if (e.Health > 0 && Point2.Distance(e.Position, center) <= radius) PullToward(e, center, 52f + 8f * EC(3, 3));
+                    {
+                        if (e.Health <= 0 || Point2.Distance(e.Position, center) > radius) continue;
+                        float beforeT = e.Travelled;
+                        PullToward(e, center, 52f + 8f * EC(3, 3));
+                        if (pulledIds != null && !e.Definition.IsBoss && Math.Abs(e.Travelled - beforeT) > 0.5f) pulledIds.Add(e.Id);
+                    }
+                    if (V13Rules && !inSynergyResolve) V13OnZhangFeiPull(primary.Sequence, pulledIds, center);
                 }
                 if (EC(3, 5) > 0) AddCircle(3, "roar", "震脚", center, radius * .55f + 18, pow * .72f, .2f, .14f).Extra = 3;
                 if (EC(3, 6) > 0 && (!CloseoutRules || Aw(3) == 0))
@@ -1997,7 +2415,12 @@ namespace YanyiSandpan.Domain
                     var leftRider = AddLine(4, "charge", "并辔", new Point2(front.X + px * 58, front.Y + py * 58), new Point2(back.X + px * 58, back.Y + py * 58), width * .9f, pow * .7f, .14f, .22f); leftRider.MaxHits = 6; leftRider.Extra = 1;
                     var rightRider = AddLine(4, "charge", "并辔", new Point2(front.X - px * 58, front.Y - py * 58), new Point2(back.X - px * 58, back.Y - py * 58), width * .9f, pow * .7f, .14f, .22f); rightRider.MaxHits = 6; rightRider.Extra = 1;
                 }
-                if (EC(4, 5) > 0) { var aid = AddLine(4, "charge", "援军", front, back, width * .85f, pow * .62f, .58f, .2f); aid.MaxHits = 6; aid.Extra = 1; aid.FlagRider = true; }
+                if (EC(4, 5) > 0)
+                {
+                    var aid = AddLine(4, "charge", "援军", front, back, width * .85f, pow * .62f, .58f, .2f);
+                    aid.MaxHits = V13RouteActive(4, 1) ? 8 : 6;
+                    aid.Extra = 1; aid.FlagRider = true;
+                }
                 if (Aw(4) == 1)
                 {
                     xiLiangFlag = true;
@@ -2008,7 +2431,7 @@ namespace YanyiSandpan.Domain
                         iron.MaxHits = 8; iron.Extra = 1; iron.FlagRider = true;
                     }
                 }
-                readyEndless[h] = Time + (Endless.ShortTrack && EC(4, 0) > 0 ? 4.46f : 5f);
+                readyEndless[h] = Time + (EndlessRc3Rules && EC(4, 0) > 0 ? 4.46f : 5f);
             }
             else if (h == 5)
             {
@@ -2016,10 +2439,16 @@ namespace YanyiSandpan.Domain
                 bool volley = huangShots % 3 == 0 || Aw(5) > 0;
                 float reach = Growth(5, 2) + (volley ? 260 : 0), width = 56f;
                 Point2 start = new Point2(hero.Position.X, hero.Position.Y);
-                float rx = aim.X - start.X, ry = aim.Y - start.Y, rlen = (float)Math.Sqrt(rx * rx + ry * ry);
+                Point2 shotAim = aim;
+                if (V13HeroFixes && !volley && !focus.HasValue)
+                {
+                    EnemyUnit bestAim = PickHuangZhongNormalTarget(hero, target, reach, width);
+                    if (bestAim != null) { shotAim = bestAim.Position; dir = RouteDir(bestAim, shotAim); }
+                }
+                float rx = shotAim.X - start.X, ry = shotAim.Y - start.Y, rlen = (float)Math.Sqrt(rx * rx + ry * ry);
                 Point2 rayDir = rlen > 1f ? new Point2(rx / rlen, ry / rlen) : dir;
                 // 射线从将位穿过选中点，不因目标贴近而把出箭点挪走。
-                Point2 end = EndlessClamp(new Point2(aim.X + rayDir.X * reach, aim.Y + rayDir.Y * reach));
+                Point2 end = EndlessClamp(new Point2(shotAim.X + rayDir.X * reach, shotAim.Y + rayDir.Y * reach));
                 var arrow = AddLine(5, volley ? "volley" : "arrow", volley ? "满弓" : "重箭", start, end, width, pow, .12f, .16f);
                 arrow.MaxHits = volley ? (Aw(5) == 1 ? 5 : 6 + EC(5, 3)) : 2 + EC(5, 3);
                 readyEndless[h] = Time + Math.Max(.9f, Growth(5, 0));
@@ -2035,6 +2464,7 @@ namespace YanyiSandpan.Domain
                 zhangLiaoExtra = target.Id;
                 zhangLiaoRotated = false;
                 Emit("endless_flag", EndlessRoster.Get(6).Id, hero.Position, p, .6f, "挂旗").TargetEnemyId = target.Id;
+                if (V13Rules && !inSynergyResolve) V13OnZhangLiaoFlag(fan.Sequence, target.Id, p);
                 if (EC(6, 4) > 0 && target.WarningUntil > Time)
                 {
                     foreach (var e in Enemies.ToArray()) if (e.Health > 0 && (e.Definition.Id == "elite" || e.Definition.IsBoss) && Point2.Distance(e.Position, p) < 110) EndlessSlow(e, .8f, .6f);
@@ -2057,14 +2487,21 @@ namespace YanyiSandpan.Domain
                         for (int k = 1; k <= 7; k++)
                         {
                             float swirl = pwr * .5f * (k == 7 && EC(7, 5) > 0 ? 1.35f : 1f);
-                            AddCircle(7, "whirl", "古之恶来", hero.Position, radius * 1.15f, swirl, .12f * k, .13f);
+                            float wr = radius * 1.15f * (k == 1 && V13RouteActive(7, 1) ? 1.15f : 1f);
+                            AddCircle(7, "whirl", "古之恶来", hero.Position, wr, swirl, .12f * k, .13f);
                         }
                     }
                 }
                 if (dianStacks >= 6 && Aw(7) == 2 && dianGateTarget == 0)
                 {
                     EnemyUnit strong = null;
-                    foreach (var e in Enemies) if (e.Health > 0 && (strong == null || e.Health > strong.Health)) strong = e;
+                    float dwR = DianWeiRadius();
+                    foreach (var e in Enemies)
+                    {
+                        if (e.Health <= 0) continue;
+                        if (V13RouteActive(7, 2) && Point2.Distance(e.Position, hero.Position) > dwR) continue;
+                        if (strong == null || e.Health > strong.Health) strong = e;
+                    }
                     if (strong != null) { dianGateTarget = strong.Id; dianGateHits = 0; }
                 }
                 // 满层自带副手；双戟牌让副手在未满层更早出现。副手段明确不计主手次数。
@@ -2175,6 +2612,7 @@ namespace YanyiSandpan.Domain
                     float desired = Math.Min(RouteTravelNear(e, end), e.RouteLength * .88f);
                     if (desired > e.Travelled) { ShiftEnemy(e, desired - e.Travelled); SunCarried++; }
                 }
+                if (V13Rules && !inSynergyResolve) V13OnSunCeCarried(++endlessSeq, carried.Count, guards.Count, end);
                 int pairs = Math.Min(3, Math.Min(carried.Count, guards.Count));
                 bool hitDamage = EC(11, 4) > 0 || Aw(11) == 1;
                 for (int i = 0; i < pairs; i++)
@@ -2183,6 +2621,7 @@ namespace YanyiSandpan.Domain
                     if (guard == null || guard.Health <= 0) continue;
                     Point2 at = guard.Position;
                     ShiftEnemy(guard, -24f);
+                    if (i == 0 && V13RouteActive(11, 1)) sunCeLandingVulnUntil[guard.Id] = Time + 2f;
                     if (hitDamage)
                     {
                         SunImpacts++;
@@ -2243,8 +2682,12 @@ namespace YanyiSandpan.Domain
                 {
                     // 回营沿已走站点逆序折返，不再原地画圈。
                     float delay = .12f + picks.Count * .22f;
+                    int retRoot = ++endlessSeq;
                     for (int i = picks.Count - 1; i >= 0; i--)
-                        AddCircle(13, "land", "回程", picks[i].Position, 92, pow * .5f, delay + (picks.Count - 1 - i) * .16f, .14f);
+                    {
+                        var ret = AddCircle(13, "land", "回程", picks[i].Position, 92, pow * .5f, delay + (picks.Count - 1 - i) * .16f, .14f);
+                        ret.RootSequence = retRoot;
+                    }
                     // 乙已含返程；买回营后才强化起点末击。
                     AddCircle(13, "land", "回营", hero.Position, 108, pow * .82f * (Aw(13) == 2 && EC(13, 7) > 0 ? 1.2f : 1f), delay + picks.Count * .16f, .15f);
                 }
@@ -2254,6 +2697,7 @@ namespace YanyiSandpan.Domain
                     {
                         float cutDelay = .16f + picks.Count * .22f;
                         int order = 0;
+                        float cutW = 128f;
                         for (int i = picks.Count - 1; i >= 0; i--, order++)
                         {
                             Point2 from = picks[i].Position;
@@ -2264,7 +2708,7 @@ namespace YanyiSandpan.Domain
                                 float ex = from.X - to.X, ey = from.Y - to.Y, elen = Math.Max(1f, (float)Math.Sqrt(ex * ex + ey * ey));
                                 from = new Point2(from.X + ex / elen * 150f, from.Y + ey / elen * 150f);
                             }
-                            var cut = AddLine(13, "cut", "截江", from, to, 128, pow * .72f * (EC(13, 8) > 0 ? 1.2f : 1f), cutDelay + order * .1f, .18f);
+                            var cut = AddLine(13, "cut", "截江", from, to, cutW, pow * .72f * (EC(13, 8) > 0 ? 1.2f : 1f), cutDelay + order * .1f, .18f);
                             cut.MaxHits = 5;
                         }
                     }
@@ -2343,7 +2787,8 @@ namespace YanyiSandpan.Domain
             EnemyUnit host = Enemies.Find(x => x.Id == enemyId);
             Point2 at = host != null ? host.Position : seed.At;
             AddCircle(12, "blast", manual ? "夷陵伏火·提前" : "夷陵伏火", at, 130, seed.Power, .02f, .14f);
-            AddCircle(12, "blast", "夷陵伏火", at, 130, seed.Power, .26f, .14f);
+            var second = AddCircle(12, "blast", "夷陵伏火", at, 130, seed.Power, .26f, .14f);
+            if (V13RouteActive(12, 2)) { second.TargetEnemyId = enemyId; second.Phase = "luxun_second"; }
         }
         private void AddSeed(int h, EnemyUnit e, float power, int jumps, bool noSplit, List<Point2> trail = null)
         {
@@ -2393,13 +2838,32 @@ namespace YanyiSandpan.Domain
             }
             int jumps = seed.Jumps + 1;
             AddSeed(seed.Hero, next, seed.Power * .86f, jumps, false, seed.Trail);
+            if (V13Rules && !inSynergyResolve) V13OnLuXunSeedJump(next, ++endlessSeq);
             if (Aw(12) == 1 && jumps % 3 == 0)
             {
                 // 火烧连营：主链最近三名宿主的真实坐标同一时刻爆燃，副链不计。
                 var trail = seed.Trail != null ? new List<Point2>(seed.Trail) : new List<Point2>();
                 trail.Add(next.Position);
+                var hitIds = V13RouteActive(12, 1) ? new HashSet<int>() : null;
                 for (int k = Math.Max(0, trail.Count - 3); k < trail.Count; k++)
-                    AddCircle(seed.Hero, "blast", "连营", trail[k], 100, seed.Power * .58f, .05f, .14f);
+                {
+                    var br = AddCircle(seed.Hero, "blast", "连营", trail[k], 100, seed.Power * .58f, .05f, .14f);
+                    if (hitIds != null)
+                        foreach (var e in Enemies)
+                            if (e.Health > 0 && Point2.Distance(e.Position, trail[k]) <= 100f) hitIds.Add(e.Id);
+                }
+                if (hitIds != null)
+                {
+                    EnemyUnit extraN = null; float bestD = 160f;
+                    foreach (var e in Enemies)
+                    {
+                        if (e.Health <= 0 || hitIds.Contains(e.Id)) continue;
+                        float d = Point2.Distance(e.Position, next.Position);
+                        if (d < bestD || (d == bestD && extraN != null && e.Id < extraN.Id)) { bestD = d; extraN = e; }
+                    }
+                    if (extraN != null)
+                        AddCircle(seed.Hero, "blast", "接炬", extraN.Position, 65, seed.Power * .58f * .40f, .06f, .12f);
+                }
             }
         }
         private void AdvanceEndlessStates()
@@ -2420,7 +2884,7 @@ namespace YanyiSandpan.Domain
                         // 每三人只取整组，不在两三人之间产生小数蓄怒；洪钟同时扩吼圈与聚怒范围。
                         int groups = near / 3;
                         if (Endless.ShortTrack) groups = Math.Min(groups, 6);
-                        float cap = Endless.ShortTrack && EC(3, 5) > 0 ? Math.Max(6f, zhangFeiRage) : 6f;
+                        float cap = EndlessRc3Rules && EC(3, 5) > 0 ? Math.Max(6f, zhangFeiRage) : 6f;
                         zhangFeiRage = Math.Min(cap, zhangFeiRage + (1f + groups) * (Growth(3, 0)) * (1f / 30f));
                     }
                 }
@@ -2451,6 +2915,12 @@ namespace YanyiSandpan.Domain
                     {
                         EnemyUnit locked = Enemies.Find(x => x.Id == dianGateTarget && x.Health > 0);
                         if (locked == null) { dianGateTarget = 0; dianGateHits = 0; }
+                        else if (V13Rev2 && V13RouteActive(7, 2))
+                        {
+                            HeroUnit dwHero = EndlessUnit(7);
+                            if (dwHero != null && Point2.Distance(locked.Position, dwHero.Position) > DianWeiRadius())
+                            { dianGateTarget = 0; dianGateHits = 0; }
+                        }
                     }
                 }
             }
@@ -2470,6 +2940,7 @@ namespace YanyiSandpan.Domain
                 {
                     int add = 1 + (e.Definition.IsBoss || e.Definition.Id == "elite" ? 1 : 0);
                     xiahouCharges = Math.Min(max, xiahouCharges + add);
+                    if (V13Rules && !inSynergyResolve) V13OnXiahouCross(e);
                     if (xiahouCharges >= max) ReleaseXiahou(max);
                 }
                 if (xiahouShieldUntil > Time && !xiahouShieldUsed && crossedNow.Count > 0)
@@ -2480,7 +2951,8 @@ namespace YanyiSandpan.Domain
                     if (xh != null)
                     {
                         Point2 front = RoutePoint(e, -60), back = RoutePoint(e, -340);
-                        var shieldWave = AddLine(8, "counter", "回潮", front, back, 120 + 25 * EC(8, 0), BasePower(8) * .55f, .02f, .16f);
+                        float shW = (120 + 25 * EC(8, 0)) * (V13RouteActive(8, 1) ? 1.25f : 1f);
+                        var shieldWave = AddLine(8, "counter", "回潮", front, back, shW, BasePower(8) * .55f, .02f, .16f);
                         shieldWave.MaxHits = 8; shieldWave.Extra = 1;
                         if (EC(8, 5) > 0)
                         {
@@ -2503,6 +2975,7 @@ namespace YanyiSandpan.Domain
                 float dmg = sh.Base + sh.Recorded * .3f;
                 AddCircle(9, "shadowburst", "影印结算", at, EC(9, 5) > 0 ? 118 : 60, dmg, .02f, .15f);
                 if (sh.Sub && sh.Splash) AddCircle(9, "shadowburst", "连坐", at, 86, dmg * .55f, .06f, .14f);
+                if (V13Rules && !inSynergyResolve) V13OnSimaShadowExpire(sh, host);
                 if (Aw(9) == 2 && !sh.Sub)
                 {
                     int n = 0;
@@ -2511,7 +2984,8 @@ namespace YanyiSandpan.Domain
                         if (n >= 2 || other.Health <= 0 || other.Id == sh.EnemyId) continue;
                         if (Point2.Distance(other.Position, at) > 190) continue;
                         // 十面埋伏已含副印；买伏笔后扩大副印爆炸半径。
-                        AddCircle(9, "shadowburst", "埋伏", other.Position, 70 + (EC(9, 6) > 0 ? 30 : 0), dmg * .4f, .07f + .05f * n, .14f);
+                        float subR = (70 + (EC(9, 6) > 0 ? 30 : 0)) * (n == 0 && V13RouteActive(9, 2) ? 1.25f : 1f);
+                        AddCircle(9, "shadowburst", "埋伏", other.Position, subR, dmg * .4f, .07f + .05f * n, .14f);
                         // 十面埋伏自带副印也应触发连坐，但只是溅射，不新增影印记账。
                         if (EC(9, 8) > 0) AddCircle(9, "shadowburst", "连坐", other.Position, 76, dmg * .4f * .55f, .1f + .05f * n, .14f);
                         n++;
@@ -2560,9 +3034,11 @@ namespace YanyiSandpan.Domain
                             if (tail != null)
                             {
                                 // 向队尾送路径寒风；沿途每名新敌只加一霜，派生风不再生风。
+                                float extraWind = V13RouteActive(10, 1) ? 60f : 0f;
                                 var wind = AddLine(10, "frost", "千里冰封", host.Position, tail.Position, 150 + 28 * EC(10, 0), BasePower(10) * .45f, .12f, .16f);
                                 wind.Extra = 9; wind.UseSweep = true; wind.SweepRoute = host.Route;
-                                wind.SweepFrom = Math.Min(host.Travelled, tail.Travelled); wind.SweepTo = Math.Max(host.Travelled, tail.Travelled);
+                                wind.SweepFrom = Math.Max(0f, Math.Min(host.Travelled, tail.Travelled) - extraWind);
+                                wind.SweepTo = Math.Max(host.Travelled, tail.Travelled);
                             }
                         }
                     }
@@ -2587,7 +3063,13 @@ namespace YanyiSandpan.Domain
                     EndlessSeed seed;
                     if (!endlessSeeds.TryGetValue(id, out seed)) continue;
                     EnemyUnit host = Enemies.Find(x => x.Id == id);
-                    if (host == null || host.Health <= 0) { endlessSeeds.Remove(id); continue; }
+                    if (host == null || host.Health <= 0)
+                    {
+                        endlessSeeds.Remove(id);
+                        if (V13HeroFixes) HandleLuXunSeedDeath(id, seed, host != null ? host.Position : seed.At);
+                        continue;
+                    }
+                    seed.At = host.Position;
                     if (AutoEndless && seed.Stacks >= 3 && Aw(12) == 2)
                     {
                         if (seed.DetonateAt <= 0f) seed.DetonateAt = Time + 1f;
@@ -2629,11 +3111,31 @@ namespace YanyiSandpan.Domain
                 {
                     var f = endlessFires[i];
                     if (Time < f.End) continue;
+                    // 乙路线强化（燎原）：熄灭前取样当前仍处于两片及以上火场交叠处的敌人
+                    HashSet<int> overlapIds = null;
+                    if (V13RouteActive(2, 2) && EC(2, 7) > 0 && endlessFires.Count >= 2)
+                    {
+                        overlapIds = new HashSet<int>();
+                        for (int ei = 0; ei < Enemies.Count; ei++)
+                        {
+                            var en = Enemies[ei];
+                            if (en.Health <= 0) continue;
+                            int cov = 0;
+                            for (int fi = 0; fi < endlessFires.Count; fi++)
+                                if (Point2.Distance(en.Position, endlessFires[fi].At) <= endlessFires[fi].Radius) cov++;
+                            if (cov >= 2) overlapIds.Add(en.Id);
+                        }
+                    }
                     endlessFires.RemoveAt(i);
                     if (EC(2, 7) > 0 && Enemies.Count > 0)
                     {
                         var wildfire = AddCircle(2, "blast", "燎原", f.At, f.Radius, f.Power * .8f, .02f, .14f);
                         wildfire.ActionKey = "zhou.wildfire"; wildfire.ZoneId = f.Id;
+                        if (overlapIds != null && overlapIds.Count > 0)
+                        {
+                            if (V13Rev2) wildfire.PrimaryTargets = overlapIds;
+                            else wildfire.Shared = overlapIds;
+                        }
                     }
                 }
                 if (Time >= endlessBurnAt && endlessFires.Count > 0)
@@ -2744,8 +3246,16 @@ namespace YanyiSandpan.Domain
             marked.Sort((a, b) => a.Id.CompareTo(b.Id));
             for (int i = 0; i < Math.Min(3, marks / 3); i++)
             {
-                Point2 strike = marked.Count == 0 ? at : marked[i % marked.Count].Position;
-                AddCircle(10, "thunder", "碎玉惊雷·冰锥", strike, 65, power * .72f, .49f + .08f * i, .1f);
+                EnemyUnit pick = null;
+                if (i == 0 && V13RouteActive(10, 2))
+                {
+                    foreach (var e in Enemies)
+                        if (e.Health > 0 && (e.Definition.Id == "elite" || e.Definition.IsBoss) && Point2.Distance(e.Position, at) <= radius + 95)
+                        { pick = e; break; }
+                }
+                Point2 strike = pick != null ? pick.Position : (marked.Count == 0 ? at : marked[i % marked.Count].Position);
+                var ic = AddCircle(10, "thunder", "碎玉惊雷·冰锥", strike, 65, power * .72f, .49f + .08f * i, .1f);
+                if (i == 0 && V13RouteActive(10, 2)) ic.Phase = "first_icicle";
             }
         }
         private void AddFrost(EnemyUnit e, bool natural, bool noWind = false)
@@ -2787,7 +3297,7 @@ namespace YanyiSandpan.Domain
                     float ri = signs[i].Radius + 24f, rj = signs[j].Radius + 24f;
                     if (Point2.Distance(signs[i].At, signs[j].At) > ri + rj) continue;
                     Point2 mid = OverlapPoint(signs[i].At, ri, signs[j].At, rj);
-                    float r = 100f + (EC(14, 8) > 0 ? 50f : 0f);
+                    float r = (100f + (EC(14, 8) > 0 ? 50f : 0f)) * (signs.Count >= 3 && V13RouteActive(14, 2) ? 1.20f : 1f);
                     AddCircle(14, "blast", "一炮定音·震荡", mid, r, signs[i].Power * burstMul * .55f, .2f, .14f);
                     return;
                 }
@@ -2806,7 +3316,7 @@ namespace YanyiSandpan.Domain
             bool big = host != null && host.Health < threshold * host.MaxHealth;
             float radius = big ? 150f : 86f;
             float power = a.Power * (big ? 1.55f : .8f);
-            if (Endless.ShortTrack && EC(14, 6) > 0)
+            if (EndlessRc3Rules && EC(14, 6) > 0)
             {
                 for (int s = 0; s < endlessBombSigns.Count; s++)
                 {
@@ -2825,6 +3335,7 @@ namespace YanyiSandpan.Domain
             ev.ActionKey = "bomb.confirm"; ev.ActionRoot = bombRoot; ev.ImpactAt = Time; ev.DamageTag = "blast";
             var hit = AddCircle(14, "blast", big ? "爆弹大爆" : "爆弹小爆", at, radius, power, .0f, .02f);
             hit.Hit = a.Hit; hit.RootSequence = bombRoot; hit.Phase = "blast";
+            if (V13Rules && !inSynergyResolve && a.Extra == 1000) V13OnSunShangxiangMainBomb(bombRoot, at);
             // 重彩只在两枚真实爆炸区域相交（含相切）时追加一次冲击，命中点取交叠区内。
             bool overlap = false; Point2 overlapAt = at;
             for (int i = endlessBombMarks.Count - 1; i >= 0; i--)
@@ -2883,8 +3394,13 @@ namespace YanyiSandpan.Domain
                     AddCircle(14, "blast", "枭姬连珠·合一", candidates[0].Position, 70, power * 1.35f, .06f, .13f);
                 else
                 {
+                    if (V13RouteActive(14, 1))
+                        candidates.Sort((x, y) => { int c = x.Health.CompareTo(y.Health); return c != 0 ? c : x.Id.CompareTo(y.Id); });
                     for (int n = 0; n < candidates.Count && n < 3; n++)
-                        AddCircle(14, "blast", "枭姬连珠", candidates[n].Position, 70, power * .45f, .06f + .06f * n, .13f);
+                    {
+                        var ch = AddCircle(14, "blast", "枭姬连珠", candidates[n].Position, 70, power * .45f, .06f + .06f * n, .13f);
+                        if (n == 0 && V13RouteActive(14, 1)) ch.Phase = "sx_chase1";
+                    }
                 }
             }
         }

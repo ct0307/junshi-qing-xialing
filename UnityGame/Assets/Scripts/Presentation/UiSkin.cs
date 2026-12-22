@@ -46,6 +46,82 @@ namespace YanyiSandpan.Presentation
         public const string SealMeritCrest = CommercialRoot + "seal_merit_crest";
         public const string HubCommandTentBg = CommercialRoot + "hub_command_tent_bg";
 
+        // 商业级国风 UI V2（异形器物战牌、卷轴横幅、专属背景、8 枚状态微标与 12 幅军策绘卷）
+        public const string PlaqueCampaignCrimson = CommercialRoot + "plaque_campaign_crimson";
+        public const string PlaqueEndlessJade = CommercialRoot + "plaque_endless_jade";
+        public const string BannerScrollTitle = CommercialRoot + "banner_scroll_title";
+        public const string EndlessLobbyBg = CommercialRoot + "endless_lobby_bg";
+        public const string ResultMvpBackdrop = CommercialRoot + "result_mvp_backdrop";
+        public const string StatusIconArmor = CommercialRoot + "icon_status_armor";
+        public const string StatusIconBurn = CommercialRoot + "icon_status_burn";
+        public const string StatusIconFrost = CommercialRoot + "icon_status_frost";
+        public const string StatusIconStun = CommercialRoot + "icon_status_stun";
+        public const string StatusIconPoison = CommercialRoot + "icon_status_poison";
+        public const string StatusIconShield = CommercialRoot + "icon_status_shield";
+        public const string StatusIconEdict = CommercialRoot + "icon_status_edict";
+        public const string StatusIconSynergy = CommercialRoot + "icon_status_synergy";
+        public const string TacticsArtRoot = "Game/TacticsArt/";
+
+        // 商业级国风 UI V3（无尽武技意象图集、失败暮雨石台、战斗 HUD 器物皮肤与宣纸水印）
+        public const string EndlessSkillArtRoot = "Game/EndlessSkillArt/";
+        public const string ResultDefeatBackdrop = CommercialRoot + "result_defeat_backdrop";
+        public const string HudTopbar9Slice = CommercialRoot + "hud_topbar_9slice";
+        public const string HudBtnCrimson9Slice = CommercialRoot + "hud_btn_crimson_9slice";
+        public const string HudBtnJade9Slice = CommercialRoot + "hud_btn_jade_9slice";
+        public const string HudSlotTray9Slice = CommercialRoot + "hud_slot_tray_9slice";
+        public const string ParchmentWatermarkStory = CommercialRoot + "parchment_watermark_story";
+        public const string ParchmentWatermarkTactics = CommercialRoot + "parchment_watermark_tactics";
+
+        // 商业级双轨展示立绘 V4（保留局内战场小人，局外高曝光位优先使用半写实七分身立绘与统一暗底头像）
+        public const string HeroShowcaseRoot = "Game/HeroShowcase/";
+        public const string PortraitsShowcaseRoot = "Game/PortraitsShowcase/";
+
+        public static string HeroShowcasePath(string heroId)
+        {
+            if (string.IsNullOrEmpty(heroId)) return null;
+            return HeroShowcaseRoot + heroId;
+        }
+
+        // 将无尽武技卡按名称/定位/槽位映射到 8 幅意象图，避免同一武将三张研习卡撞图
+        public static string EndlessSkillArtPath(string cardName, string benefitTag, int k, bool willWake)
+        {
+            if (willWake) return EndlessSkillArtRoot + "skill_art_08";
+            string probe = (cardName ?? "") + " " + (benefitTag ?? "");
+            int idx;
+            if (ContainsAny(probe, "火", "焰", "燃", "灼", "爆", "炮", "炉", "薪", "炬", "赤壁", "燎")) idx = 4;
+            else if (ContainsAny(probe, "冰", "霜", "寒", "冬", "雾", "雪", "冷", "冻", "玉")) idx = 5;
+            else if (ContainsAny(probe, "盾", "守", "铁", "壁", "反", "甲", "固", "肩", "震", "吼", "护")) idx = 6;
+            else if (ContainsAny(probe, "风", "箭", "弓", "影", "跳", "骑", "蹄", "突", "奔", "追", "羽", "夜", "航", "疾")) idx = 7;
+            else if (ContainsAny(probe, "连", "返", "折", "双", "叠", "旋", "续", "快", "速", "珠", "回")) idx = 2;
+            else if (ContainsAny(probe, "扫", "群", "扇", "围", "拓", "广", "波", "浪", "江", "营", "阵", "远", "长")) idx = 3;
+            else if (ContainsAny(probe, "印", "谋", "算", "醒", "真", "旗", "令", "威", "网", "笔")) idx = 8;
+            else idx = 1;
+            // 同源兜底错开：保证同一批次的不同槽位 k 在未命中明显关键词时也能分散图面
+            if (idx == 1 && k >= 0) idx = (k % 8) + 1;
+            return EndlessSkillArtRoot + "skill_art_0" + idx;
+        }
+
+        private static bool ContainsAny(string text, params string[] keywords)
+        {
+            if (string.IsNullOrEmpty(text) || keywords == null) return false;
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(keywords[i]) && text.IndexOf(keywords[i], System.StringComparison.Ordinal) >= 0)
+                    return true;
+            }
+            return false;
+        }
+
+        public static string TacticArchetypeIconPath(string archetype)
+        {
+            if (archetype == "stratagem") return StatusIconEdict;
+            if (archetype == "faction") return StatusIconSynergy;
+            if (archetype == "aoe") return StatusIconBurn;
+            if (archetype == "single") return StatusIconArmor;
+            if (archetype == "snowball") return StatusIconShield;
+            return StatusIconEdict;
+        }
+
         public static string BranchEmblemPath(string branch)
         {
             if (branch == "offense") return CommercialRoot + "emblem_branch_offense";
@@ -117,6 +193,37 @@ namespace YanyiSandpan.Presentation
             skin.type = Image.Type.Sliced;
             skin.pixelsPerUnitMultiplier = ppuMult;
             skin.color = Color.white;
+            return skin;
+        }
+
+        // 给主副按钮叠加异形器物战牌皮肤（允许左右耳饰适度溢出点击框外，保留 Background.sprite == null 兼容旧检查）
+        public static Image ApplyPlaqueSkin(UiFactory ui, UiButton button, string plaquePath, float padX = 28f, float padY = 14f)
+        {
+            if (button == null || button.Rect == null) return null;
+            Sprite sprite = ui.LoadSprite(plaquePath);
+            if (sprite == null) return null;
+            Transform existing = button.Rect.Find("器物漆金面");
+            Image skin = existing != null ? existing.GetComponent<Image>() : null;
+            if (skin == null)
+            {
+                GameObject go = new GameObject("器物漆金面", typeof(RectTransform), typeof(Image));
+                RectTransform rt = go.GetComponent<RectTransform>();
+                rt.SetParent(button.Rect, false);
+                rt.SetAsFirstSibling();
+                skin = go.GetComponent<Image>();
+                skin.raycastTarget = false;
+            }
+            RectTransform srt = skin.rectTransform;
+            srt.anchorMin = Vector2.zero;
+            srt.anchorMax = Vector2.one;
+            srt.offsetMin = new Vector2(-padX, -padY);
+            srt.offsetMax = new Vector2(padX, padY);
+            skin.sprite = sprite;
+            skin.type = Image.Type.Simple;
+            skin.preserveAspect = false;
+            skin.color = Color.white;
+            if (button.Background != null) button.Background.color = Color.clear;
+            if (button.Button != null) button.Button.targetGraphic = skin;
             return skin;
         }
 

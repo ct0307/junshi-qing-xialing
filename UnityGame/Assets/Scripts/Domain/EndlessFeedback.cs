@@ -119,6 +119,13 @@ namespace YanyiSandpan.Domain
                     mark.EnemyId = e.TargetEnemyId; mark.PlayCue = false; mark.Announce = false; mark.Decoration = false;
                     output.Add(mark);
                 }
+                else if (e.Kind == "endless_synergy")
+                {
+                    // 联动通知独立成类，不走普通动作主闪与音效。
+                    var syn = Base(e, hero, "synergy");
+                    syn.EnemyId = e.TargetEnemyId; syn.PlayCue = false; syn.Announce = e.Phase == "first";
+                    output.Add(syn);
+                }
                 else if (e.Kind.StartsWith("endless_", StringComparison.Ordinal))
                 {
                     var action = Base(e, hero, e.Kind == "endless_blast" ? "blast" : "action");

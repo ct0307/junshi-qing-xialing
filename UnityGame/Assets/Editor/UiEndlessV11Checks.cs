@@ -174,11 +174,11 @@ public static partial class UiEndlessChecks
     private static void TempoV12(UiRefinementChecks.Scene scene, GameDatabase db)
     {
         foreach (int rate in new[]{1,2})
-        using(var stage=new EndlessStage(new UiFactory(),scene.Root,db,new EndlessStorage((key,f)=>f,(k,v)=>{},()=>{}),null,false,332))
+        using(var stage=new EndlessStage(new UiFactory(),scene.Root,db,new EndlessStorage((key,f)=>f,(k,v)=>{},()=>{}),null,false,332,EndlessDraft.V13RulesVersion))
         {
             Press(scene.Root,"新开一局"); Press(scene.Root,"招募_11"); Press(scene.Root,"招募"); Press(scene.Root,"招募_0");
             if(rate==2) Press(scene.Root,"同步");
-            var control=BattleSession.CreateEndless(db,MapV11(db),332);
+            var control=BattleSession.CreateEndless(db,MapV11(db),332,15,EndlessDraft.V13RulesVersion);
             control.HireEndlessOpening(11);control.Start();control.HireEndlessChoice(0,1);
             var b=stage.Session;
             int frames=0;
@@ -410,7 +410,7 @@ public static partial class UiEndlessChecks
             Action<string> click = name => PressHub(scene, name);
             Func<string, Button> find = name => root.GetComponentsInChildren<Button>().Last(b => b.name == name);
             scene.Flow.OnOpenEndless = () => stage = new EndlessStage(new UiFactory(), root, db, store,
-                () => { stage.Dispose(); stage = null; scene.Flow.ShowMainMenu(); }, false, 680);
+                () => { stage.Dispose(); stage = null; scene.Flow.ShowMainMenu(); }, false, 680, EndlessDraft.V13RulesVersion);
             scene.Flow.ShowTitle();
             click("启动进入大厅");
             var hotspot = RosterHotspot(scene);
@@ -420,7 +420,7 @@ public static partial class UiEndlessChecks
                 click("新开一局");
                 var s = stage.Session;
                 var d = s.Endless;
-                CheckV11(d.RulesVersion == EndlessStage.NewRunRules && s.AutoEndless && d.Funds == 200, "默认入口");
+                CheckV11(d.RulesVersion == EndlessDraft.V13RulesVersion && s.AutoEndless && d.Funds == 200, "默认入口");
                 // 冷启仅重建页面和会话，唯一传递的数据是隔离存储中的序列化断点。
                 Action resume = () =>
                 {
@@ -527,7 +527,7 @@ public static partial class UiEndlessChecks
                     int id = d.Offers.First(d.IsLegal), level = d.Level(id), funds = d.Funds;
                     var card = find("强化_" + id);
                     string preview = EndlessCardPreview.Describe(d, id);
-                    var labels = card.GetComponentsInChildren<Text>().Select(t => t.text).ToArray();
+                    var labels = card.GetComponentsInChildren<Text>().Select(t => System.Text.RegularExpressions.Regex.Replace(t.text, "<.*?>", "")).ToArray();
                     string seal = EndlessCardPreview.Seal(d, id);
                     CheckV11(labels.Any(t => t.Contains(preview)) && labels.Contains(EndlessCardPreview.Benefit(d, id))
                         && seal.Length == 2 && labels.Contains(seal) && !labels.Any(t => t.Contains("\\n")), "预览与双字印 " + id);
@@ -592,6 +592,7 @@ public static partial class UiEndlessChecks
                 TempoV12(scene,db);
                 MotionV12(scene,db,output);
                 SeatsV11(scene, db, output);
+                RunV13Round2Checks(scene, db, output);
                 Debug.Log("V1.2 UI通过 wave=" + s.CurrentWave + " time=" + s.Time + " kills=" + s.DefeatedCount + " " + output);
             }
             finally { if (stage != null) stage.Dispose(); }

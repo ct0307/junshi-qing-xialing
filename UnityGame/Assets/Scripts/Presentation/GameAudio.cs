@@ -25,7 +25,8 @@ namespace YanyiSandpan.Presentation
         private string levelId = "huangjin";
         private bool battleOpen, battlePaused, applicationPaused, applicationUnfocused, terminal, reliefAudio;
         private float musicIntensity = 1, currentIntensity = 1, duck = 1;
-        private double duckUntil, resultEndsAt = -1, lastGoldAt = -10;
+        private double duckUntil, resultEndsAt = -1, lastGoldAt = -10, lastUltVoiceAt = -999;
+        private double bossWarningActiveUntil = -1;
         private long soundSequence, voiceSequence;
         private string lastSoundCue, lastVoiceCue;
         private float lastBurstAt = -1;
@@ -182,12 +183,73 @@ namespace YanyiSandpan.Presentation
         }
         public static bool HasHeroVoice(string heroId)
         {
-            return instance != null && !string.IsNullOrEmpty(heroId) && instance.catalog != null && instance.catalog.HasSound("voice.hero." + heroId);
+            string cue = "voice.hero." + heroId;
+            return instance != null && !string.IsNullOrEmpty(heroId) && instance.catalog != null && instance.catalog.HasSound(cue) && !instance.catalog.Cue(cue).PendingVoice;
         }
         public static bool PlayHeroVoicePreview(string heroId)
         {
             if (instance == null || string.IsNullOrEmpty(heroId)) return false;
             return instance.PlayVoice("voice.hero." + heroId, instance.clock(), .35, true);
+        }
+
+        // V2 暴击/斩杀低频重音层；缺失专用资源时自动以低音调重击音效回退。
+        public static bool PlayV2CritHit(bool heavy)
+        {
+            if (instance == null || SystemSuspended || instance.battlePaused || instance.terminal || !SoundEnabled || SoundVolume <= 0) return false;
+            string cue = instance.catalog.HasSound("sfx.v2.crit") ? "sfx.v2.crit" : "attack.heavy_axe";
+            float pitch = heavy ? 0.84f : 0.96f + UnityEngine.Random.Range(-0.04f, 0.04f);
+            return instance.Play(cue, instance.critical, true, heavy ? 0.09 : 0.14, false, heavy ? 1.0f : 0.78f, pitch);
+        }
+
+        // V2 抽卡出珍贵金/绝世红清脆开箱爆音；在研习弹窗内允许播放（忽略战斗暂停门控）。
+        public static bool PlayV2CardOpen(EndlessV2Quality q)
+        {
+            if (instance == null || SystemSuspended || !SoundEnabled || SoundVolume <= 0) return false;
+            if (q != EndlessV2Quality.Precious && q != EndlessV2Quality.Mythic) return false;
+            string want = q == EndlessV2Quality.Mythic ? "sfx.v2.card.red" : "sfx.v2.card.gold";
+            string cue = instance.catalog.HasSound(want) ? want : "action.upgrade";
+            return instance.Play(cue, instance.ui, false, 0.08, false, 1.0f, q == EndlessV2Quality.Mythic ? 1.0f : 1.0f);
+        }
+
+        // V2 单通道语音优先级门控：觉醒变身(95) > 敌将警告(90) > 绝世/大招喊招(84)，全局大招冷却 4.5s；无配音文件时诚实回退兵器重音。
+        public static bool PlayHeroUltVoice(string heroId, int priority = 84, bool bypassCooldown = false)
+        {
+            if (instance == null || string.IsNullOrEmpty(heroId)) return false;
+            if (SystemSuspended || instance.battlePaused || instance.terminal || SoundVolume <= 0) return false;
+            double now = instance.clock();
+            if (priority < 95 && now < instance.bossWarningActiveUntil) return false;
+            if (!bypassCooldown && priority < 95 && now - instance.lastUltVoiceAt < 4.5) return false;
+            if (instance.voice != null && instance.voice.ActiveHighestPriority(now) > priority) return false;
+
+            string ultCue = "voice.ult." + heroId;
+            string introCue = "voice.hero." + heroId;
+            bool playedVoice = false;
+            if (VoiceEnabled && instance.catalog.HasSound(ultCue) && !instance.catalog.Cue(ultCue).PendingVoice)
+                playedVoice = instance.PlayVoiceWithPriority(ultCue, priority, now, 0.35, true);
+            else if (VoiceEnabled && instance.catalog.HasSound(introCue) && !instance.catalog.Cue(introCue).PendingVoice)
+                playedVoice = instance.PlayVoiceWithPriority(introCue, priority, now, 0.35, true);
+
+            if (playedVoice)
+            {
+                instance.lastUltVoiceAt = now;
+                return true;
+            }
+            // 安全诚实降级：未录制语音 WAV 时回退至对应兵器重音，不抛错、不静音冒充配音。
+            if (SoundEnabled)
+            {
+                string skillCue = "skill." + heroId;
+                if (!instance.catalog.HasSound(skillCue))
+                {
+                    string grp = AttackGroup(heroId);
+                    skillCue = instance.catalog.HasSound("attack." + grp) ? "attack." + grp : "attack." + FallbackAttackGroup(grp);
+                }
+                if (instance.Play(skillCue, instance.critical, true, 0.18, true, priority >= 95 ? 0.92f : 0.72f))
+                {
+                    instance.lastUltVoiceAt = now;
+                    return true;
+                }
+            }
+            return false;
         }
 
         // 无尽连破：仅由纯 C# 反馈状态在最高新档处请求一次，冷却内不排队补播。
@@ -441,6 +503,7 @@ namespace YanyiSandpan.Presentation
                     break;
                 case "boss_warning":
                     if (!Ready("warning.enemy." + item.TargetEnemyId, .15, now)) return;
+                    bossWarningActiveUntil = Math.Max(bossWarningActiveUntil, now + 1.2);
                     PlayAlert("boss.warning", now, .8, .15);
                     break;
                 case "boss_phase":
@@ -451,12 +514,20 @@ namespace YanyiSandpan.Presentation
 
         private bool PlayVoice(string cueId, double now, double cooldown, bool bypassGlobalCooldown)
         {
+            AudioCue cue = catalog.Cue(cueId);
+            return PlayVoiceWithPriority(cueId, cue.Priority, now, cooldown, bypassGlobalCooldown);
+        }
+
+        private bool PlayVoiceWithPriority(string cueId, int priorityOverride, double now, double cooldown, bool bypassGlobalCooldown)
+        {
             if (voice == null || !VoiceEnabled || SoundVolume <= 0 || SystemSuspended || battlePaused || terminal) return false;
             if (!catalog.HasSound(cueId)) return false;
-            if (!bypassGlobalCooldown && !IsReady("voice.global", now)) return false;
             AudioCue cue = catalog.Cue(cueId);
+            if (cue.PendingVoice) return false;
+            if (!bypassGlobalCooldown && !IsReady("voice.global", now)) return false;
             AudioClip clip = catalog.Sound(cueId);
-            if (!voice.Play(clip, cue.Gain, cue.Priority, false, now, SoundVolume, 0f)) return false;
+            int prio = priorityOverride > 0 ? priorityOverride : cue.Priority;
+            if (!voice.Play(clip, cue.Gain, prio, false, now, SoundVolume, 0f)) return false;
             probePlayed = true;
             CommitCooldown("voice.global", cooldown, now);
             voiceSequence++;

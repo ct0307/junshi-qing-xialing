@@ -789,6 +789,360 @@
       "Cooldown": 0.35,
       "Priority": 88,
       "Loop": false
+    },
+    {
+      "Id": "sfx.v2.crit",
+      "Paths": [
+        "Audio/Sfx/sfx_v2_crit_v01"
+      ],
+      "Gain": 0.92,
+      "Cooldown": 0.08,
+      "Priority": 58,
+      "Loop": false
+    },
+    {
+      "Id": "sfx.v2.card.gold",
+      "Paths": [
+        "Audio/Sfx/sfx_v2_card_gold_v01"
+      ],
+      "Gain": 0.96,
+      "Cooldown": 0.12,
+      "Priority": 78,
+      "Loop": false
+    },
+    {
+      "Id": "sfx.v2.card.red",
+      "Paths": [
+        "Audio/Sfx/sfx_v2_card_red_v01"
+      ],
+      "Gain": 1.0,
+      "Cooldown": 0.15,
+      "Priority": 86,
+      "Loop": false
+    },
+    {
+      "Id": "voice.ult.guan_yu",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_heavy_axe_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_guan_yu"
+    },
+    {
+      "Id": "voice.hero.zhao_yun",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_twin_blade_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_zhao_yun"
+    },
+    {
+      "Id": "voice.ult.zhao_yun",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_twin_blade_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_zhao_yun"
+    },
+    {
+      "Id": "voice.ult.zhou_yu",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_zhou_yu_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_zhou_yu"
+    },
+    {
+      "Id": "voice.ult.zhang_fei",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_zhang_fei_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_zhang_fei"
+    },
+    {
+      "Id": "voice.hero.ma_chao",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_melee_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_ma_chao"
+    },
+    {
+      "Id": "voice.ult.ma_chao",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_melee_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_ma_chao"
+    },
+    {
+      "Id": "voice.hero.huang_zhong",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_huang_zhong_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_huang_zhong"
+    },
+    {
+      "Id": "voice.ult.huang_zhong",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_huang_zhong_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_huang_zhong"
+    },
+    {
+      "Id": "voice.hero.zhang_liao",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_twin_blade_v02"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_zhang_liao"
+    },
+    {
+      "Id": "voice.ult.zhang_liao",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_twin_blade_v02"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_zhang_liao"
+    },
+    {
+      "Id": "voice.hero.dian_wei",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_dian_wei_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_dian_wei"
+    },
+    {
+      "Id": "voice.ult.dian_wei",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_dian_wei_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_dian_wei"
+    },
+    {
+      "Id": "voice.hero.xiahou_dun",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_heavy_axe_v02"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_xiahou_dun"
+    },
+    {
+      "Id": "voice.ult.xiahou_dun",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_heavy_axe_v02"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_xiahou_dun"
+    },
+    {
+      "Id": "voice.hero.sima_yi",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_control_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_sima_yi"
+    },
+    {
+      "Id": "voice.ult.sima_yi",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_control_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_sima_yi"
+    },
+    {
+      "Id": "voice.hero.guo_jia",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_tactic_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_guo_jia"
+    },
+    {
+      "Id": "voice.ult.guo_jia",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_tactic_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_guo_jia"
+    },
+    {
+      "Id": "voice.hero.sun_ce",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_sun_ce_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_sun_ce"
+    },
+    {
+      "Id": "voice.ult.sun_ce",
+      "Paths": [
+        "Audio/Sfx/sfx_skill_sun_ce_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_sun_ce"
+    },
+    {
+      "Id": "voice.hero.lu_xun",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_fire_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_lu_xun"
+    },
+    {
+      "Id": "voice.ult.lu_xun",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_fire_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_lu_xun"
+    },
+    {
+      "Id": "voice.hero.gan_ning",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_twin_blade_v03"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_gan_ning"
+    },
+    {
+      "Id": "voice.ult.gan_ning",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_twin_blade_v03"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_gan_ning"
+    },
+    {
+      "Id": "voice.hero.sun_shangxiang",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_bow_v01"
+      ],
+      "Gain": 0.72,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_hero_sun_shangxiang"
+    },
+    {
+      "Id": "voice.ult.sun_shangxiang",
+      "Paths": [
+        "Audio/Sfx/sfx_attack_bow_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.35,
+      "Priority": 84,
+      "Loop": false,
+      "PendingVoice": true,
+      "PlannedPath": "Audio/Voice/vo_ult_sun_shangxiang"
     }
   ]
 }

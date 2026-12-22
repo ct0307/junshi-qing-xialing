@@ -174,9 +174,20 @@ namespace YanyiSandpan.Presentation
             refreshDetail = () =>
             {
                 if (inspected == null) return;
-                Sprite pSprite = ui.LoadSprite(inspected.SpriteId);
+                Sprite showcase = ui.LoadSprite(UiSkin.HeroShowcasePath(inspected.Id));
+                Sprite pSprite = showcase != null ? showcase : ui.LoadSprite(inspected.SpriteId);
                 detailPortrait.sprite = pSprite;
                 detailPortrait.color = pSprite == null ? Color.clear : Color.white;
+                if (showcase != null)
+                {
+                    detailPortrait.rectTransform.sizeDelta = new Vector2(304f, 326f);
+                    UiFactory.Move(detailPortrait.rectTransform, 24f, 0f);
+                }
+                else
+                {
+                    detailPortrait.rectTransform.sizeDelta = new Vector2(316f, 338f);
+                    UiFactory.Move(detailPortrait.rectTransform, 20f, -10f);
+                }
                 Color fCol = BattlePalette.FactionColor(inspected.Faction);
                 factionTagBg.color = fCol;
                 auraGlow.color = new Color(Mathf.Lerp(fCol.r, 1f, .55f), Mathf.Lerp(fCol.g, .95f, .55f), Mathf.Lerp(fCol.b, .78f, .55f), .52f);

@@ -43,6 +43,18 @@ namespace YanyiSandpan.Domain
         public Point2 Position;
         public float Health, MaxHealth, Progress, SlowUntil, StunUntil, WarningUntil;
         public bool Enraged;
+        public float V2Shield, V2GuardUntil;
+        public string Rc7SkillName;
+        public float Rc7ActiveUntil, Rc7ShieldUntil;
+        public int Rc7HealStacks, Rc7LivesRemaining;
+        internal int Rc7Casts, Rc7PhaseBits, Rc7ControlHits, Rc7TargetHero = -1, Rc7PreviousHero = -1;
+        internal int Rc7LinkOwner, Rc7ShieldOwner, Rc7LastAttackSerial;
+        internal float Rc7Hurt, Rc7RageReadyAt, Rc7RushEnd, Rc7MoveMultiplier = 1f, Rc7RecoverUntil, Rc7RecoverMove = 1f;
+        internal float Rc7VulnerableUntil, Rc7GuardUntil, Rc7GuardRatio, Rc7ShortShield;
+        internal bool Rc7Summoned, Rc7RageControlled;
+        internal EnemyUnit[] Rc7Targets;
+        internal int V2RageHits;
+        internal bool V2Revived;
         internal RouteDefinition Route;
         internal float RouteLength, Travelled, MoveSpeed, NextAbilityAt, RecoverUntil, RecoverStartsAt, HasteUntil;
         internal float ControlImmuneUntil, SlowFactor = 1f, VulnerableUntil, MarkAt, MarkDamage;
@@ -79,6 +91,8 @@ namespace YanyiSandpan.Domain
         internal HeroUnit VendettaOwner;
         internal bool VendettaTransferred;
         internal float BarricadeBlockedUntil;
+        // 规则 8 (V2) 宽路 4 列视觉横向偏移（像素）；其他模式恒为 0。
+        public float V2LaneOffset;
     }
 
     internal sealed class FireSpreadBudget
@@ -122,5 +136,8 @@ namespace YanyiSandpan.Domain
         public float ImpactAt;
         // F1 补修：真实受击方向（领域坐标，只读元数据，展示层只转换一次 Y 轴）。旧事件保持 0,0。
         public float ImpactDirX, ImpactDirY;
+        // V2 表现层只读元数据：暴击档(0普通/1暴击/2斩杀绝世)、品质档(0无/1普/2稀/3珍/4绝)、喊招文案、出招武将席位(-1默认)。
+        public int CritTier, QualityTier, FromHeroSeat;
+        public string CalloutText;
     }
 }

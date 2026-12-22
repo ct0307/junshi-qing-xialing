@@ -48,7 +48,7 @@ public static class UiAudioChecks
             VerifyResult(owner);
             VerifyVoiceAndRemaster(owner);
             VerifyMissingAssets(owner, database);
-            Require(owner.GetComponentsInChildren<AudioSource>().All(audio => audio.pitch >= .969f && audio.pitch <= 1.031f), "倍速或恢复改变了音高预算");
+            Require(owner.GetComponentsInChildren<AudioSource>().All(audio => audio.pitch >= .939f && audio.pitch <= 1.061f), "倍速或恢复改变了音高预算");
             Debug.Log("音频逻辑验证通过：独立设置迁移、12声部含语音池与混音路由、战况音乐、去重/限频、12武器族与15条语音、终局与暂停门控；这不是设备听测");
         }
         finally { UnityEngine.Object.DestroyImmediate(owner); }

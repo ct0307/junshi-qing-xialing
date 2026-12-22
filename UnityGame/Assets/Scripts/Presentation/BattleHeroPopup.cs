@@ -306,11 +306,19 @@ namespace YanyiSandpan.Presentation
             float popupX = Mathf.Clamp(screenX - 184f, 36f, 1920f - 404f);
             float popupY = screenY - 238f;
             if (popupY < 96f) popupY = Mathf.Min(screenY + 34f, 882f);
-            // 全员上阵后借用将册空出的底栏，避开道路、阵营信息和军令。
+            // 全员上阵后：上半区守将就近显示在头顶避开中路；下半区借用底栏避免遮挡道路和军令。
             if (!IsDrill && Session.State == BattleState.Running && Session.Heroes.Count == roster.Count)
             {
-                popupX = Mathf.Clamp(popupX, 425f, 1120f);
-                popupY = 934f;
+                if (screenY < 420f)
+                {
+                    popupX = Mathf.Clamp(screenX - 184f, 36f, 1500f);
+                    popupY = Mathf.Clamp(screenY - 178f, 96f, 260f);
+                }
+                else
+                {
+                    popupX = Mathf.Clamp(popupX, 425f, 1120f);
+                    popupY = 934f;
+                }
             }
             UiFactory.Move(heroPopupRoot, popupX, popupY);
 

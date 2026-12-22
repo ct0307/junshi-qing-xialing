@@ -146,42 +146,145 @@ namespace YanyiSandpan.Presentation
             UiSkin.DoubleFrame(ui, box.rectTransform, borderColor, BattlePalette.CopperInner, false, 6);
             RectTransform rt = box.rectTransform;
             cardObjects.Add(box.gameObject);
+            UiStaggerReveal.Attach(box.gameObject, index * 0.07f, 26f, 0.22f);
 
             ui.Box(rt, "墨底", 5, 5, width - 10, height - 10, UiFactory.Hex("102B29"), false);
-            int art = card.Archetype == "single" ? 1 : (card.Archetype == "aoe" || card.Archetype == "stratagem" ? 2 : 0);
-            RawImage painting = ui.Rect(rt, "军策绘卷", 6, 6, width - 12, 224).gameObject.AddComponent<RawImage>();
-            painting.texture = Resources.Load<Texture2D>("Game/MobileB2/cards");
-            painting.uvRect = new Rect(art / 3f + .005f, .42f, .323f, .52f);
+            if (card.Rarity == "epic" || card.Rarity == "rare")
+            {
+                Color glowTint = card.Rarity == "epic" ? new Color(1f, .42f, .28f, .24f) : new Color(1f, .82f, .34f, .22f);
+                UiSkin.Icon(ui, rt, UiSkin.HeroAuraGlow, (width - 260f) * .5f, -30f, 260f, glowTint, "稀有背光");
+            }
+            RawImage painting = ui.Rect(rt, "军策绘卷", 6, 6, width - 12, 248).gameObject.AddComponent<RawImage>();
+            Texture2D dedicatedArt = Resources.Load<Texture2D>(ResolveTacticArtPath(card.Id));
+            if (dedicatedArt != null)
+            {
+                painting.texture = dedicatedArt;
+                painting.uvRect = new Rect(0f, 0f, 1f, 1f);
+            }
+            else
+            {
+                int art = card.Archetype == "single" ? 1 : (card.Archetype == "aoe" || card.Archetype == "stratagem" ? 2 : 0);
+                painting.texture = Resources.Load<Texture2D>("Game/MobileB2/cards");
+                painting.uvRect = new Rect(art / 3f + .005f, .42f, .323f, .52f);
+            }
             painting.raycastTarget = false;
-            ui.Box(rt, "流派底", 6, 180, width - 12, 50, new Color(.015f,.06f,.06f,.86f), false);
-            Image badge = AppTheme.Box(ui, rt, "品质标", 24, 32, 102, 42, borderColor, false);
+            // 底部深松墨羽化渐变条，无缝衔接下方深松墨卡身
+            Image feather = ui.Box(rt, "绘卷羽化底", 6, 174, width - 12, 82, UiFactory.Hex("102B29"), false);
+            feather.sprite = UiVisualEffects.GetLinearFadeSprite(1);
+            feather.preserveAspect = false;
+            feather.raycastTarget = false;
+            ui.Box(rt, "流派底", 6, 198, width - 12, 46, new Color(.015f, .06f, .06f, .62f), false);
+            Image badge = AppTheme.Box(ui, rt, "品质标", 24, 28, 102, 42, borderColor, false);
+            UiSkin.DrawRectBorder(ui, badge.rectTransform, "品质标金边", 0, 0, 102, 42, 1.2f, InkWash.Gold);
             AppTheme.Label(ui, badge.rectTransform, GetRarityLabel(card.Rarity), 0, 0, 102, 42, 22, BattlePalette.Silk, TextAnchor.MiddleCenter);
 
-            AppTheme.Label(ui, rt, GetArchetypeLabel(card.Archetype), 24, 184, 210, 42, 21, InkWash.Silk, TextAnchor.MiddleLeft);
+            string archIconPath = UiSkin.TacticArchetypeIconPath(card.Archetype);
+            Sprite archIcon = ui.LoadSprite(archIconPath);
+            float archTextX = 24f;
+            if (archIcon != null)
+            {
+                Image ic = ui.Box(rt, "流派微标", 20, 208, 24, 24, Color.white, false);
+                ic.sprite = archIcon;
+                ic.preserveAspect = true;
+                ic.raycastTarget = false;
+                archTextX = 50f;
+            }
+            AppTheme.Label(ui, rt, GetArchetypeLabel(card.Archetype), archTextX, 200, 200, 40, 21, InkWash.Silk, TextAnchor.MiddleLeft);
 
             int ownedStacks = GetOwnedStacks(card.Id);
             string stackLabel = card.MaxStacks > 1
                 ? (ownedStacks > 0 ? "叠层 " + ownedStacks + "/" + card.MaxStacks + " → " + (ownedStacks + 1) : "可叠 " + card.MaxStacks + " 层")
                 : "唯一奇效";
-            AppTheme.Label(ui, rt, stackLabel, width - 168, 184, 144, 42, 19, InkWash.Gold, TextAnchor.MiddleRight);
+            AppTheme.Label(ui, rt, stackLabel, width - 168, 200, 144, 40, 19, InkWash.Gold, TextAnchor.MiddleRight);
 
-            Text title = AppTheme.Label(ui, rt, card.Name, 24, 231, width - 48, 66, 36, InkWash.Gold, TextAnchor.MiddleCenter);
+            Text title = AppTheme.Label(ui, rt, card.Name, 24, 248, width - 48, 66, 34, Color.white, TextAnchor.MiddleCenter);
             title.gameObject.name = "军策名_" + (index + 1);
-            BattleTypography.Display(title, 36);
+            BattleTypography.HeroTitle(title, 34, true);
+            UiTextGradient.ApplyGold(title, true);
 
-            ui.Box(rt, "卡内分隔", 36, 296, width - 72, 1.5f, new Color(borderColor.r, borderColor.g, borderColor.b, .45f), false);
+            ui.Box(rt, "卡内分隔", 36, 316, width - 72, 1.5f, new Color(borderColor.r, borderColor.g, borderColor.b, .55f), false);
 
-            Image descBg = AppTheme.Box(ui, rt, "军策效果底", 24, 307, width - 48, 132, new Color(BattlePalette.Mist.r, BattlePalette.Mist.g, BattlePalette.Mist.b, .65f), false);
-            Text summary = AppTheme.Label(ui, descBg.rectTransform, card.Summary, 22, 4, width - 92, 124, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
+            // 直接在深松墨卡身上呈现高对比暖宣纸白正文 + 亮鎏金数字，彻底消灭丑灰底框
+            Text summary = AppTheme.Label(ui, rt, HighlightCardNumbers(card.Summary), 36, 328, width - 72, 114, 25, UiFactory.Hex("F5EEDB"), TextAnchor.MiddleCenter);
+            summary.supportRichText = true;
             summary.gameObject.name = "军策效果_" + (index + 1);
 
             string cardId = card.Id;
             box.raycastTarget = true;
             box.gameObject.AddComponent<Button>().onClick.AddListener(() => HandlePickCard(cardId));
-            UiButton pickBtn = AppTheme.Button(ui, rt, "采用此策", 36, height - 98, width - 72, 72, () => HandlePickCard(cardId), borderColor, 27);
+            UiCardHover.Attach(box.gameObject, 12f, 1.035f);
+            string btnSkin = card.Rarity == "epic" ? UiSkin.BtnCrimson9Slice : UiSkin.BtnJade9Slice;
+            UiButton pickBtn = AppTheme.Button(ui, rt, "采用此策", 36, height - 96, width - 72, 72, () => HandlePickCard(cardId),
+                card.Rarity == "epic" ? BattlePalette.Danger : BattlePalette.Jade, 27);
             pickBtn.Rect.gameObject.name = "采用军策按钮_" + (index + 1);
-            pickBtn.Label.color = BattlePalette.Silk;
+            UiSkin.ApplyButtonSkin(ui, pickBtn, btnSkin, 1.2f);
+            if (card.Rarity == "rare")
+                UiSkin.DrawRectBorder(ui, pickBtn.Rect, "良策金边", 0, 0, width - 72, 72, 2f, InkWash.Gold);
+            pickBtn.Label.color = InkWash.Silk;
+            if (card.Rarity == "rare" || card.Rarity == "epic")
+            {
+                UiVisualEffects.ApplySheen(painting);
+                UiVisualEffects.ApplySheen(pickBtn);
+            }
             UiFactory.ExpandHitArea(pickBtn.Background, 8);
+        }
+
+        private static string ResolveTacticArtPath(string cardId)
+        {
+            switch (cardId)
+            {
+                case "tactic_rapid_edict":
+                case "tactic_mountain_command":
+                case "tactic_swift_burst":
+                    return UiSkin.TacticsArtRoot + "tactic_art_01";
+                case "tactic_thunder_edict":
+                case "tactic_heaven_mandate":
+                    return UiSkin.TacticsArtRoot + "tactic_art_02";
+                case "tactic_shu_unity":
+                case "tactic_sworn_distance":
+                    return UiSkin.TacticsArtRoot + "tactic_art_03";
+                case "tactic_wei_tiger":
+                case "tactic_chain_formation":
+                    return UiSkin.TacticsArtRoot + "tactic_art_04";
+                case "tactic_wu_inferno":
+                case "tactic_wind_fire":
+                case "tactic_flame_chain":
+                    return UiSkin.TacticsArtRoot + "tactic_art_05";
+                case "tactic_qun_warlord":
+                case "tactic_all_hearts":
+                    return UiSkin.TacticsArtRoot + "tactic_art_06";
+                case "tactic_aoe_mastery":
+                case "tactic_gale_tempo":
+                case "tactic_far_sight":
+                    return UiSkin.TacticsArtRoot + "tactic_art_07";
+                case "tactic_execute_weak":
+                case "tactic_death_shatter":
+                    return UiSkin.TacticsArtRoot + "tactic_art_08";
+                case "tactic_pierce_arrow":
+                case "tactic_slayer_banner":
+                    return UiSkin.TacticsArtRoot + "tactic_art_09";
+                case "tactic_capture_king":
+                case "tactic_lone_apex":
+                case "tactic_peerless_blade":
+                    return UiSkin.TacticsArtRoot + "tactic_art_10";
+                case "tactic_economy_plan":
+                case "tactic_iron_fortress":
+                    return UiSkin.TacticsArtRoot + "tactic_art_11";
+                case "tactic_field_marshal":
+                case "tactic_peerless_talent":
+                    return UiSkin.TacticsArtRoot + "tactic_art_12";
+                default:
+                    return UiSkin.TacticsArtRoot + "tactic_art_01";
+            }
+        }
+
+        private static string HighlightCardNumbers(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            return System.Text.RegularExpressions.Regex.Replace(
+                text,
+                @"([+×]\d+(?:\.\d+)?%?)",
+                "<color=#FFE07D><b>$1</b></color>");
         }
 
         private void HandlePickCard(string cardId)
@@ -346,6 +449,15 @@ namespace YanyiSandpan.Presentation
             Image panel = AppTheme.Box(ui, overlay, "军策总览面板", 440, 140, 1040, 780, BattlePalette.Silk);
             UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
             RectTransform content = panel.rectTransform;
+            // 可选宣纸右下角水墨暗纹（缺失图静默跳过）
+            Sprite tacticWm = ui.LoadSprite(UiSkin.ParchmentWatermarkTactics);
+            if (tacticWm != null)
+            {
+                Image wm = ui.Box(content, "军策宣纸暗纹", 1040 - 440, 780 - 308, 430, 300, new Color(1f, 1f, 1f, 0.15f), false);
+                wm.sprite = tacticWm;
+                wm.preserveAspect = true;
+                wm.raycastTarget = false;
+            }
 
             AppTheme.Label(ui, content, "本局已选军策（" + session.PickedTactics.Count + " 项）", 40, 26, 820, 56, 34, BattlePalette.Ink);
             UiButton closeBtn = AppTheme.Button(ui, content, "关闭", 880, 22, 120, 58, onClose, BattlePalette.Mist, 24);
@@ -390,16 +502,41 @@ namespace YanyiSandpan.Presentation
                     Color accent = GetRarityColor(entry.Rarity);
                     Image row = AppTheme.Box(ui, content, "已选军策行_" + (i + 1), 40, y, 960, 86, BattlePalette.Card, false);
                     ui.Box(row.rectTransform, "品质竖条", 0, 0, 10, 86, accent, false);
+                    // V2 军策 16:9 缩略画框
+                    string artPath = ResolveTacticArtPath(entry.CardId);
+                    Image thumbFrame = AppTheme.Box(ui, row.rectTransform, "军策缩略框", 20, 16, 96, 54, InkWash.Ink, false);
+                    Sprite thumbSprite = ui.LoadSprite(artPath);
+                    if (thumbSprite != null)
+                    {
+                        Image thumb = ui.Box(thumbFrame.transform, "军策缩略图", 1, 1, 94, 52, Color.white, false);
+                        thumb.sprite = thumbSprite;
+                        thumb.preserveAspect = false;
+                        thumb.raycastTarget = false;
+                    }
+                    UiSkin.DrawRectBorder(ui, thumbFrame.rectTransform, "缩略框边", 0, 0, 96, 54, 1f, BattlePalette.Copper);
                     string stackText = entry.Stacks > 1 ? " ×" + entry.Stacks : "";
-                    AppTheme.Label(ui, row.rectTransform, "[" + GetRarityLabel(entry.Rarity) + "] " + entry.Name + stackText, 26, 8, 340, 34, 23, accent);
-                    AppTheme.Label(ui, row.rectTransform, GetArchetypeLabel(entry.Archetype), 380, 8, 180, 34, 19, BattlePalette.Muted);
-                    AppTheme.Label(ui, row.rectTransform, entry.Summary, 26, 44, 910, 36, 20, BattlePalette.Ink);
+                    AppTheme.Label(ui, row.rectTransform, "[" + GetRarityLabel(entry.Rarity) + "] " + entry.Name + stackText, 132, 8, 300, 34, 22, accent);
+                    // 流派微标 + 标签
+                    string archIconPath = UiSkin.TacticArchetypeIconPath(entry.Archetype);
+                    float archLabelX = 438f;
+                    Sprite archSprite = ui.LoadSprite(archIconPath);
+                    if (archSprite != null)
+                    {
+                        Image archBg = ui.Box(row.rectTransform, "流派微标底", 438, 13, 22, 22, new Color(.08f, .19f, .19f, .90f), false);
+                        Image archIcon = ui.Box(archBg.transform, "流派微标", 2, 2, 18, 18, Color.white, false);
+                        archIcon.sprite = archSprite;
+                        archIcon.preserveAspect = true;
+                        archIcon.raycastTarget = false;
+                        archLabelX = 466f;
+                    }
+                    AppTheme.Label(ui, row.rectTransform, GetArchetypeLabel(entry.Archetype), archLabelX, 8, 150, 34, 18, BattlePalette.Muted);
+                    AppTheme.Label(ui, row.rectTransform, entry.Summary, 132, 44, 810, 36, 19, BattlePalette.Ink);
                     string epigraph = findEpigraph == null ? "" : findEpigraph(entry.CardId);
                     if (!string.IsNullOrWhiteSpace(epigraph))
                     {
-                        const float width = 352f;
-                        Text note = AppTheme.Label(ui, row.rectTransform, "题记 · " + epigraph, 580, 8,
-                            width, 34, 18, BattlePalette.Copper, TextAnchor.MiddleRight);
+                        const float width = 316f;
+                        Text note = AppTheme.Label(ui, row.rectTransform, "题记 · " + epigraph, 626, 8,
+                            width, 34, 17, BattlePalette.Copper, TextAnchor.MiddleRight);
                         note.gameObject.name = "StoryTacticNote_" + entry.CardId;
                         // 长题记放不下就退回原总览，不移动或截断原数值。
                         if (note.preferredWidth > width || note.preferredHeight > 34f)

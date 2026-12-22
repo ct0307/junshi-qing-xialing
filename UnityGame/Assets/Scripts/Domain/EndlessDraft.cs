@@ -18,25 +18,111 @@ namespace YanyiSandpan.Domain
 
     public sealed class EndlessDraft
     {
+        public const int LegacyCombatRevision = 2;
+        public const int CurrentCombatRevision = 3;
+        public const int V13RulesVersion = 7;
+        public const int V13CombatRevisionRev1 = 1;
+        public const string V13ConfigVersionRev1 = "v1.3-alpha1";
+        public const int V13CombatRevision = 2;
+        public const string V13ConfigVersion = "v1.3-r2";
+        public const int V2RulesVersion = 8;
+        public const int V2CombatRevisionP1 = 1;
+        public const string V2ConfigVersionP1 = "v2.0-p1";
+        public const int V2CombatRevisionP15 = 2;
+        public const string V2ConfigVersionP15 = "v2.0-p1.5";
+        public const int V2CombatRevisionRc1 = 3;
+        public const string V2ConfigVersionRc1 = "v2.0-rc1";
+        public const int V2CombatRevisionRc2 = 4;
+        public const string V2ConfigVersionRc2 = "v2.0-rc2";
+        public const int V2CombatRevisionRc3 = 5;
+        public const string V2ConfigVersionRc3 = "v2.0-rc3";
+        public const int V2CombatRevisionRc4 = 6;
+        public const string V2ConfigVersionRc4 = "v2.0-rc4";
+        public const int V2CombatRevisionRc5 = 7;
+        public const string V2ConfigVersionRc5 = "v2.0-rc5";
+        public const int V2CombatRevisionRc6 = 8;
+        public const string V2ConfigVersionRc6 = "v2.0-rc6";
+        public const int V2CombatRevisionRc7 = 9;
+        public const string V2ConfigVersionRc7 = "v2.0-rc7";
+        public const int V2CombatRevisionRc8 = 10;
+        public const string V2ConfigVersionRc8 = "v2.0-rc8";
+        public const int V2CombatRevision = V2CombatRevisionRc8;
         public int Seed, PoolSize, RulesVersion;
+        public int CombatRevision { get; private set; }
+        public string ConfigVersion { get; private set; }
         public EndlessRng RecruitRng, CardRng;
         public int Funds { get; private set; }
         public int OfferSerial { get; private set; }
+        public int RecruitSerial { get; private set; }
+        public bool SeatSwapUsed { get; private set; }
+        // 物理席位 -> 武将编号（仅规则 7 用于与招募顺序分离）；-1 表示空席。
+        public readonly int[] SeatOrder = { -1, -1, -1, -1, -1 };
         public readonly int[] Levels = new int[EndlessRoster.StandardCount];
         public readonly int[] Awaken = new int[EndlessRoster.MaxPool];
         public readonly List<int> Opening = new List<int>(), Guests = new List<int>(), Roster = new List<int>(), Offers = new List<int>();
         public int Pending { get; private set; }
+        public EndlessV2Economy V2 { get; private set; }
         private readonly List<int> order = new List<int>();
 
         public EndlessDraft(int seed, int poolSize = EndlessRoster.MaxPool, int rulesVersion = 6)
+            : this(seed, poolSize, rulesVersion, DefaultCombatRevision(rulesVersion <= 0 ? 1 : rulesVersion))
         {
+        }
+        public static string ConfigVersionFor(int rulesVersion, int combatRevision)
+        {
+            if (rulesVersion == V2RulesVersion)
+            {
+                if (combatRevision == V2CombatRevisionP1) return V2ConfigVersionP1;
+                if (combatRevision == V2CombatRevisionP15) return V2ConfigVersionP15;
+                if (combatRevision == V2CombatRevisionRc1) return V2ConfigVersionRc1;
+                if (combatRevision == V2CombatRevisionRc2) return V2ConfigVersionRc2;
+                if (combatRevision == V2CombatRevisionRc3) return V2ConfigVersionRc3;
+                if (combatRevision == V2CombatRevisionRc4) return V2ConfigVersionRc4;
+                if (combatRevision == V2CombatRevisionRc5) return V2ConfigVersionRc5;
+                if (combatRevision == V2CombatRevisionRc6) return V2ConfigVersionRc6;
+                if (combatRevision == V2CombatRevisionRc7) return V2ConfigVersionRc7;
+                if (combatRevision == V2CombatRevisionRc8) return V2ConfigVersionRc8;
+                return null;
+            }
+            if (rulesVersion != V13RulesVersion) return null;
+            if (combatRevision == V13CombatRevisionRev1) return V13ConfigVersionRev1;
+            if (combatRevision == V13CombatRevision) return V13ConfigVersion;
+            return null;
+        }
+        public static int DefaultCombatRevision(int effectiveRules)
+        {
+            if (effectiveRules == V2RulesVersion) return V2CombatRevision;
+            if (effectiveRules == V13RulesVersion) return V13CombatRevision;
+            if (effectiveRules == 6) return CurrentCombatRevision;
+            return 0;
+        }
+        public EndlessDraft(int seed, int poolSize, int rulesVersion, int combatRevision)
+        {
+            if (rulesVersion < 0 || rulesVersion > V2RulesVersion) throw new ArgumentOutOfRangeException("rulesVersion");
+            int effectiveRules = rulesVersion == 0 ? 1 : rulesVersion;
+            if (!IsValidCombatRevision(effectiveRules, combatRevision)) throw new ArgumentOutOfRangeException("combatRevision");
             if (poolSize < 3) poolSize = 3;
             if (poolSize > EndlessRoster.MaxPool) poolSize = EndlessRoster.MaxPool;
-            Seed = seed; PoolSize = poolSize; RulesVersion = rulesVersion <= 0 ? 1 : rulesVersion;
+            Seed = seed; PoolSize = poolSize; RulesVersion = effectiveRules; CombatRevision = combatRevision;
+            ConfigVersion = ConfigVersionFor(effectiveRules, combatRevision);
             RecruitRng = new EndlessRng((uint)(seed * 2 + 1));
             CardRng = new EndlessRng((uint)(seed * 2 + 2));
-            Funds = 200; Pending = -1; OfferSerial = 0;
-            for (int i = 0; i < poolSize; i++) order.Add(i);
+            Funds = (RulesVersion == V2RulesVersion && CombatRevision >= V2CombatRevisionP15) ? 140 : 200;
+            Pending = -1; OfferSerial = 0; RecruitSerial = 0; SeatSwapUsed = false;
+            for (int i = 0; i < SeatOrder.Length; i++) SeatOrder[i] = -1;
+            if (RulesVersion == V2RulesVersion)
+            {
+                V2 = new EndlessV2Economy();
+                V2.BindRevision(CombatRevision);
+                if (CombatRevision <= V2CombatRevisionP15)
+                    for (int i = 0; i < EndlessV2Defs.Phase1TrioPool.Length; i++) order.Add(EndlessV2Defs.Phase1TrioPool[i]);
+                else
+                    for (int i = 0; i < poolSize; i++) order.Add(i);
+            }
+            else
+            {
+                for (int i = 0; i < poolSize; i++) order.Add(i);
+            }
             for (int i = order.Count - 1; i > 0; i--)
             {
                 int j = RecruitRng.Next(i + 1), x = order[i]; order[i] = order[j]; order[j] = x;
@@ -66,19 +152,62 @@ namespace YanyiSandpan.Domain
                 int index = RecruitRng.Next(Opening.Count), first = Opening[0];
                 Opening[0] = Opening[index]; Opening[index] = first;
             }
+            if (RulesVersion == V13RulesVersion || RulesVersion == V2RulesVersion) RecruitSerial++;
+        }
+        public int PhysicalSeatOf(int h)
+        {
+            if (RulesVersion != V13RulesVersion) return Roster.IndexOf(h);
+            for (int i = 0; i < SeatOrder.Length; i++) if (SeatOrder[i] == h) return i;
+            return Roster.IndexOf(h);
+        }
+        public int HeroAtSeat(int seat)
+        {
+            if (seat < 0 || seat >= EndlessRoster.MaxSeats) return -1;
+            if (RulesVersion != V13RulesVersion) return seat < Roster.Count ? Roster[seat] : -1;
+            return SeatOrder[seat];
+        }
+        public bool CanSwapOnHire(int batch, int swapSeat)
+        {
+            return RulesVersion == V13RulesVersion && !SeatSwapUsed &&
+                batch >= 1 && batch < EndlessRoster.MaxSeats && batch == Roster.Count &&
+                swapSeat >= 0 && swapSeat < batch && SeatOrder[swapSeat] >= 0;
         }
         public bool HireChoice(int h, int batch)
         {
             if (RulesVersion < 5 || batch != Roster.Count || Pending >= 0 || Price < 0 || Funds < Price ||
                 !Opening.Contains(h) || !Guests.Remove(h)) return false;
             Funds -= Price; Roster.Add(h);
+            if (RulesVersion == V13RulesVersion && batch >= 0 && batch < SeatOrder.Length) SeatOrder[batch] = h;
             DealRecruit();
-            if (Offers.Count == 0 || (ShortTrack && Offers.Count < 3)) Draw();
+            if (V2Rules) { if (V2 != null) V2.DealOffers(this, false); }
+            else if (Offers.Count == 0 || (Rc3Rules && Offers.Count < 3)) Draw();
+            return true;
+        }
+        // 规则 7 原子招募+换位：先校验全部条件，再一次性扣费、入阵、交换物理席位、发新候选。
+        public bool HireChoiceWithSwap(int h, int batch, int swapSeat, int expectedRecruitSerial = -1)
+        {
+            if (RulesVersion != V13RulesVersion) return false;
+            if (expectedRecruitSerial >= 0 && expectedRecruitSerial != RecruitSerial) return false;
+            if (!CanSwapOnHire(batch, swapSeat)) return false;
+            if (Pending >= 0 || Price < 0 || Funds < Price) return false;
+            if (h < 0 || h >= PoolSize || !Opening.Contains(h) || !Guests.Contains(h)) return false;
+            int displaced = SeatOrder[swapSeat];
+            if (displaced < 0 || displaced == h || !Roster.Contains(displaced)) return false;
+            Guests.Remove(h);
+            Funds -= Price;
+            Roster.Add(h);
+            SeatOrder[batch] = displaced;
+            SeatOrder[swapSeat] = h;
+            SeatSwapUsed = true;
+            DealRecruit();
+            if (Offers.Count == 0 || (Rc3Rules && Offers.Count < 3)) Draw();
             return true;
         }
         internal void Earn(int money) { if (money > 0) Funds += money; }
         // 临阵调度专用：只减余额，不动候选、随机序列、等级与觉醒。
         internal void Spend(int money) { if (money > 0 && Funds >= money) Funds -= money; }
+        internal void SetPending(int heroId) { Pending = heroId; }
+        internal void BumpOfferSerial() { OfferSerial++; }
         public int Level(int id) { return Levels[id]; }
         public int CardLevel(int h, int k) { return Levels[h * EndlessRoster.CardsPerHero + k]; }
         public int HeroTotal(int h)
@@ -92,6 +221,17 @@ namespace YanyiSandpan.Domain
         public bool IsOpen { get { return Roster.Count == 0 && Opening.Count > 0; } }
         public int Price { get { return Roster.Count == 0 ? EndlessRoster.OpenCost : Roster.Count >= EndlessRoster.MaxSeats ? -1 : EndlessRoster.SeatCosts[Roster.Count]; } }
         public bool ShortTrack { get { return RulesVersion >= 6; } }
+        // 仅规则 6 的 RC3（CombatRevision=3）及规则 7 显式继承 RC3 正确行为；RC2 保留 ShortTrack 八阶经济。
+        public bool Rc3Rules { get { return (RulesVersion == 6 && CombatRevision == CurrentCombatRevision) || RulesVersion == V13RulesVersion; } }
+        public bool V13Rules { get { return RulesVersion == V13RulesVersion; } }
+        public bool V2Rules { get { return RulesVersion == V2RulesVersion; } }
+        public static bool IsValidCombatRevision(int rulesVersion, int combatRevision)
+        {
+            if (rulesVersion == V2RulesVersion) return combatRevision >= V2CombatRevisionP1 && combatRevision <= V2CombatRevisionRc8;
+            if (rulesVersion == V13RulesVersion) return combatRevision == V13CombatRevisionRev1 || combatRevision == V13CombatRevision;
+            if (rulesVersion == 6) return combatRevision == LegacyCombatRevision || combatRevision == CurrentCombatRevision;
+            return rulesVersion >= 1 && rulesVersion <= 5 && combatRevision == 0;
+        }
         public int RankLimit { get { return ShortTrack ? 8 : EndlessRoster.MaxLevel; } }
         public int WakeRank { get { return ShortTrack ? 4 : EndlessRoster.AwakenLevel; } }
         private static readonly int[] Prices = {100,150,220,300,380};
@@ -99,6 +239,7 @@ namespace YanyiSandpan.Domain
         {
             get
             {
+                if (V2Rules && V2 != null) return V2.StudyPrice;
                 if (!ShortTrack) return EndlessRoster.CardCost;
                 int count = 0;
                 foreach (int hero in Roster) count += HeroTotal(hero);
@@ -231,7 +372,7 @@ namespace YanyiSandpan.Domain
         {
             get
             {
-                if (Pending >= 0 || Funds < EndlessRoster.RefreshCost + (ShortTrack ? StudyPrice : 0) || (ShortTrack ? Offers.Count == 0 : Offers.Count != 3)) return false;
+                if (Pending >= 0 || Funds < EndlessRoster.RefreshCost + (ShortTrack ? StudyPrice : 0) || (Rc3Rules ? Offers.Count == 0 : Offers.Count != 3)) return false;
                 foreach (int id in Candidates()) if (!Offers.Contains(id)) return true;
                 return false;
             }
@@ -246,7 +387,7 @@ namespace YanyiSandpan.Domain
             {
                 var used = new HashSet<int>();
                 Fill(trialOffers, CardRng, used, FirstPurchase);
-                int wantCount = ShortTrack ? Math.Min(3, Candidates().Count) : 3;
+                int wantCount = Rc3Rules ? Math.Min(3, Candidates().Count) : 3;
                 if (trialOffers.Count < wantCount) continue;
                 bool changed = false;
                 foreach (int id in trialOffers) if (!old.Contains(id)) { changed = true; break; }
@@ -301,24 +442,58 @@ namespace YanyiSandpan.Domain
         {
             if (Pending < 0 || choice < 1 || choice > 2) return false;
             Awaken[Pending] = choice; Pending = -1;
-            Draw();
+            if (V2Rules && V2 != null)
+            {
+                V2.DealOffers(this, true, V2.Rc7PendingPurchasedAwakening);
+                V2.Rc7PendingPurchasedAwakening = false;
+            }
+            else Draw();
             return true;
         }
         // 调试、测试与存档用只读快照；不改变随机状态。
         public EndlessDraftState Capture()
         {
-            return new EndlessDraftState { Seed = Seed, PoolSize = PoolSize, RulesVersion = RulesVersion, RecruitState = RecruitRng.State, CardState = CardRng.State,
-                Funds = Funds, Pending = Pending, OfferSerial = OfferSerial, Levels = (int[])Levels.Clone(), Awaken = (int[])Awaken.Clone(),
+            return new EndlessDraftState { Seed = Seed, PoolSize = PoolSize, RulesVersion = RulesVersion, CombatRevision = CombatRevision, ConfigVersion = ConfigVersion,
+                RecruitState = RecruitRng.State, CardState = CardRng.State,
+                Funds = Funds, Pending = Pending, OfferSerial = OfferSerial, RecruitSerial = RecruitSerial, SeatSwapUsed = SeatSwapUsed,
+                SeatOrder = RulesVersion == V13RulesVersion ? (int[])SeatOrder.Clone() : null,
+                Levels = (int[])Levels.Clone(), Awaken = (int[])Awaken.Clone(),
                 Order = order.ToArray(), Opening = Opening.ToArray(), Guests = Guests.ToArray(), Roster = Roster.ToArray(), Offers = Offers.ToArray() };
+        }
+        public static bool ValidateSeatOrder(int[] roster, int[] seatOrder)
+        {
+            if (roster == null || seatOrder == null || seatOrder.Length != EndlessRoster.MaxSeats) return false;
+            var seen = new HashSet<int>();
+            for (int i = 0; i < roster.Length; i++)
+            {
+                int h = seatOrder[i];
+                if (h < 0 || !seen.Add(h)) return false;
+            }
+            for (int i = roster.Length; i < seatOrder.Length; i++)
+                if (seatOrder[i] != -1) return false;
+            for (int i = 0; i < roster.Length; i++)
+                if (!seen.Contains(roster[i])) return false;
+            return true;
         }
         public static EndlessDraft Restore(EndlessDraftState s)
         {
-            if (s == null || s.RulesVersion > 6 || s.PoolSize < 3 || s.PoolSize > EndlessRoster.MaxPool || s.Levels == null || s.Levels.Length != EndlessRoster.StandardCount ||
+            if (s == null || s.RulesVersion < 0 || s.RulesVersion > V2RulesVersion || s.PoolSize < 3 || s.PoolSize > EndlessRoster.MaxPool || s.Levels == null || s.Levels.Length != EndlessRoster.StandardCount ||
                 s.Awaken == null || s.Awaken.Length != EndlessRoster.MaxPool || s.Roster == null || s.Roster.Length > EndlessRoster.MaxSeats || s.Funds < 0) return null;
-            var d = new EndlessDraft(s.Seed, s.PoolSize, s.RulesVersion > 0 ? s.RulesVersion : 1);
+            int effectiveRules = s.RulesVersion > 0 ? s.RulesVersion : 1;
+            int effectiveCombat = effectiveRules == 6 && s.CombatRevision == 0 ? CurrentCombatRevision : s.CombatRevision;
+            if (!IsValidCombatRevision(effectiveRules, effectiveCombat)) return null;
+            if (effectiveRules == V13RulesVersion)
+            {
+                string expectedConfig = ConfigVersionFor(V13RulesVersion, effectiveCombat);
+                if (!string.IsNullOrEmpty(s.ConfigVersion) && s.ConfigVersion != expectedConfig) return null;
+                if (s.SeatOrder != null && !ValidateSeatOrder(s.Roster, s.SeatOrder)) return null;
+            }
+            var d = new EndlessDraft(s.Seed, s.PoolSize, effectiveRules, effectiveCombat);
             d.RecruitRng.State = s.RecruitState == 0 ? 1u : s.RecruitState;
             d.CardRng.State = s.CardState == 0 ? 1u : s.CardState;
             d.Funds = s.Funds; d.Pending = s.Pending; d.OfferSerial = s.OfferSerial;
+            d.RecruitSerial = s.RecruitSerial; d.SeatSwapUsed = s.SeatSwapUsed;
+            if (!string.IsNullOrEmpty(s.ConfigVersion)) d.ConfigVersion = s.ConfigVersion;
             Array.Copy(s.Levels, d.Levels, s.Levels.Length); Array.Copy(s.Awaken, d.Awaken, s.Awaken.Length);
             d.order.Clear(); d.Guests.Clear(); d.Opening.Clear(); d.Roster.Clear(); d.Offers.Clear();
             if (s.Order != null) d.order.AddRange(s.Order);
@@ -326,6 +501,12 @@ namespace YanyiSandpan.Domain
             if (s.Guests != null) d.Guests.AddRange(s.Guests);
             if (s.Roster != null) d.Roster.AddRange(s.Roster);
             if (s.Offers != null) d.Offers.AddRange(s.Offers);
+            for (int i = 0; i < d.SeatOrder.Length; i++) d.SeatOrder[i] = -1;
+            if (effectiveRules == V13RulesVersion)
+            {
+                if (s.SeatOrder != null) Array.Copy(s.SeatOrder, d.SeatOrder, d.SeatOrder.Length);
+                else for (int i = 0; i < d.Roster.Count; i++) d.SeatOrder[i] = d.Roster[i];
+            }
             return d;
         }
     }
@@ -333,8 +514,10 @@ namespace YanyiSandpan.Domain
     [Serializable]
     public sealed class EndlessDraftState
     {
-        public int Seed, PoolSize, Funds, Pending, RulesVersion, OfferSerial;
+        public int Seed, PoolSize, Funds, Pending, RulesVersion, CombatRevision, OfferSerial, RecruitSerial;
+        public string ConfigVersion;
+        public bool SeatSwapUsed;
         public uint RecruitState, CardState;
-        public int[] Levels, Awaken, Order, Opening, Guests, Roster, Offers;
+        public int[] Levels, Awaken, Order, Opening, Guests, Roster, Offers, SeatOrder;
     }
 }

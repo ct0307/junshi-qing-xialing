@@ -13,6 +13,8 @@ namespace YanyiSandpan.Presentation
         public float Cooldown;
         public int Priority = 30;
         public bool Loop;
+        public bool PendingVoice;
+        public string PlannedPath;
     }
 
     // 短音在交互前预载；长音乐只保存路径，交给双源播放器按需加载。

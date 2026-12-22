@@ -155,6 +155,24 @@ namespace YanyiSandpan.Presentation
             Image paper = AppTheme.Box(ui, overlay, "StoryPaper", PaperX, PaperY, PaperW, PaperH, BattlePalette.Silk);
             paper.raycastTarget = true;
             UiSkin.DoubleFrame(ui, paper.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
+            Sprite storyGrain = ui.LoadSprite("Game/UiSkin/paper_grain");
+            if (storyGrain != null)
+            {
+                Image grainImg = ui.Box(paper.transform, "StoryPaperGrain", 374, 8, PaperW - 382, PaperH - 16, new Color(1f, 1f, 1f, .18f), false);
+                grainImg.sprite = storyGrain;
+                grainImg.preserveAspect = false;
+                grainImg.raycastTarget = false;
+            }
+            // 可选宣纸右下角淡墨山水疏竹暗纹（缺失图静默跳过）
+            Sprite storyWm = ui.LoadSprite(UiSkin.ParchmentWatermarkStory);
+            if (storyWm != null)
+            {
+                Image wm = ui.Box(paper.transform, "StoryWatermark", PaperW - 524, PaperH - 372, 512, 360, new Color(1f, 1f, 1f, 0.15f), false);
+                wm.sprite = storyWm;
+                wm.preserveAspect = true;
+                wm.raycastTarget = false;
+            }
+            UiPanelReveal.Attach(paper.gameObject, 0.95f, 0.18f);
 
             // 左栏目录：宽 348，固定顺序，预览模式只传入序章与黄巾。
             Image directory = AppTheme.Box(ui, paper.transform, "StoryDirectory",
@@ -178,6 +196,9 @@ namespace YanyiSandpan.Presentation
                 Text state = AppTheme.Label(ui, nav.Rect, page.StateLabel, 196, 0, 106, 76, 19,
                     InkWash.Gold, TextAnchor.MiddleRight);
                 state.gameObject.name = "StoryNavState_" + page.Id;
+                Image activeMark = ui.Box(nav.Rect, "StoryNavActiveBar", 0, 12, 4, 56, InkWash.Gold, false);
+                activeMark.raycastTarget = false;
+                activeMark.gameObject.SetActive(false);
                 navButtons[page.Id] = nav;
                 navStates[page.Id] = state;
             }
@@ -217,6 +238,7 @@ namespace YanyiSandpan.Presentation
 
             titleText = AppTheme.Title(ui, content, "", 8, 16, 780, 84, TitleFontSize,
                 BattlePalette.Ink, TextAnchor.MiddleLeft);
+            BattleTypography.HeroTitle(titleText, TitleFontSize, false);
             titleText.gameObject.name = "StoryTitle";
             titleText.verticalOverflow = VerticalWrapMode.Overflow;
 
@@ -235,6 +257,7 @@ namespace YanyiSandpan.Presentation
 
             divider = AppTheme.Box(ui, content, "StoryDivider", 8, 146, 1010, 1.5f,
                 new Color(BattlePalette.Copper.r, BattlePalette.Copper.g, BattlePalette.Copper.b, .7f), false);
+            ui.Box(divider.transform, "StoryDividerGem", 501, -3.5f, 8, 8, BattlePalette.CopperRim, false).rectTransform.localRotation = Quaternion.Euler(0, 0, -45);
 
             bodyText = AppTheme.Label(ui, content, "", 8, ContentTop, TextWidth, 300, BodyFontSize,
                 BattlePalette.Ink, TextAnchor.UpperLeft);
@@ -313,7 +336,11 @@ namespace YanyiSandpan.Presentation
             foreach (KeyValuePair<string, UiButton> pair in navButtons)
             {
                 bool active = pair.Key == page.Id;
-                pair.Value.Background.color = active ? BattlePalette.Jade : InkWash.Ink;
+                Color navBg = active ? BattlePalette.Jade : InkWash.Ink;
+                pair.Value.Background.color = new Color(navBg.r, navBg.g, navBg.b, .01f);
+                UiSkin.ApplyButtonSkin(ui, pair.Value, active ? UiSkin.BtnJade9Slice : UiSkin.BtnInk9Slice, 1.15f);
+                Transform bar = pair.Value.Rect.Find("StoryNavActiveBar");
+                if (bar != null) bar.gameObject.SetActive(active);
                 pair.Value.Label.color = active ? InkWash.Gold : InkWash.Silk;
                 Text state;
                 if (navStates.TryGetValue(pair.Key, out state))
