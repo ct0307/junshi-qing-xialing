@@ -94,6 +94,15 @@ public static class AudioPlaybackChecks
             new Step { Name = "warning", Settle = .3, Duration = 1.2,
                 Enter = () => GameAudio.MusicEnabled = false,
                 Capture = () => GameAudio.Event(new BattleEvent { Kind = "boss_warning", TargetEnemyId = 800 }) },
+            GuijinCue("blade", .62, () => GameAudio.Event(new BattleEvent { Kind = "v2_attack", HeroId = "guan_yu", ActionKey = "v2.guan.slash" })),
+            GuijinCue("spear", .5, () => GameAudio.Event(new BattleEvent { Kind = "v2_attack", HeroId = "zhao_yun", ActionKey = "v2.zhao.thrust" })),
+            GuijinCue("focus", .6, () => GameAudio.PlayGuijinFocus()),
+            GuijinCue("study", .8, () => GameAudio.PlayStudy()),
+            GuijinCue("awaken", 2.5, () => GameAudio.PlayGuijinAwakening()),
+            GuijinCue("volley", 1.6, () => GameAudio.Event(new BattleEvent { Kind = "rc11_order_volley" })),
+            GuijinCue("guard", 1.2, () => GameAudio.Event(new BattleEvent { Kind = "rc11_order_guard" })),
+            GuijinCue("river", 7.0, () => GameAudio.Event(new BattleEvent { Kind = "v2_wave_clear" })),
+            GuijinCue("reply", 2.55, () => GameAudio.Event(new BattleEvent { Kind = "v2_wave_clear", Phase = "flawless" })),
             new Step { Name = "background", Settle = .4, Silent = true,
                 Enter = () => { GameAudio.MusicEnabled = true; GameAudio.SetApplicationPaused(true); GameAudio.SetApplicationFocused(false); GameAudio.Button(); } },
             new Step { Name = "still-paused", Settle = .4, Silent = true,
@@ -137,6 +146,19 @@ public static class AudioPlaybackChecks
                 Debug.Log("演武混音 x"+rate+" frames="+frames+" submitted="+stage.AudioSubmitted+" played="+stage.AudioPlayed);
                 if(stage.AudioPlayed<=0) throw new InvalidOperationException("没有实际出声");
                 stage.Dispose(); UnityEngine.Object.DestroyImmediate(host);
+            }
+        };
+    }
+
+    private static Step GuijinCue(string name, double duration, Action play)
+    {
+        return new Step {
+            Name = "guijin-" + name, Settle = .25, Duration = duration,
+            Enter = () => GameAudio.MusicEnabled = false,
+            Capture = play,
+            Validate = () => {
+                if (GameAudio.LastSoundCue != "guijin." + name || results.Last().Peak >= 1)
+                    throw new InvalidOperationException("归津音效路由错误或削波 " + name);
             }
         };
     }

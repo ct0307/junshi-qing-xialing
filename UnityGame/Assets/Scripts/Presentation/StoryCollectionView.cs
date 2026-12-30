@@ -139,12 +139,12 @@ namespace YanyiSandpan.Presentation
                 StoryCollectionRow row = rows[index];
                 slot.Rect.name = "StoryCollectionHero_" + row.Id;
                 slot.Label.text = showNight ? row.Hero : row.Hero + (row.Unlocked ? " · 可读" : " · 待出阵");
-                slot.Background.color = current == index ? BattlePalette.Jade : InkWash.Ink;
+                AppTheme.SelectTab(slot, current == index);
             }
             anecdoteTab.Rect.gameObject.SetActive(hasNight);
             nightTab.Rect.gameObject.SetActive(hasNight);
-            anecdoteTab.Background.color = showNight ? InkWash.Ink : BattlePalette.Jade;
-            nightTab.Background.color = showNight ? BattlePalette.Jade : InkWash.Ink;
+            AppTheme.SelectTab(anecdoteTab, !showNight);
+            AppTheme.SelectTab(nightTab, showNight);
             title.text = active.Hero + " · " + (showNight ? "归津夜话" : active.Title);
             source.text = showNight ? "架空演绎" : active.Source;
             body.text = showNight ? active.Night : active.Unlocked ? active.Body : "让该武将出阵并完成一次战役结算，即可阅读。";

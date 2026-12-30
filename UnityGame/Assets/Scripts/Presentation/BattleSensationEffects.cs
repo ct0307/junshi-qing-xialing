@@ -24,6 +24,14 @@ namespace YanyiSandpan.Presentation
 
         private void RepresentativeCast(BattleEvent item, HeroDefinition hero)
         {
+            if (hero != null && ui.Guijin.HasSignature(hero.Id))
+            {
+                // 伏击、连射等短时多次触发共用同一处光效，保留敌军和脚下阵位的可读性。
+                if (AllowCue("spirit", item.Position, .62f))
+                    SpawnStratagemBadge(ui.Guijin.GetSpirit(hero.Id), new Point2(item.Position.X, item.Position.Y - 153), 78f, .38f, 1);
+                if (AllowCue("spark", item.Target, .16f))
+                    SpawnStratagemBadge(ui.Guijin.GetSpark(hero.Id), new Point2(item.Target.X, item.Target.Y - 28), 96f, .28f, 1);
+            }
             if (!IsRepresentative(hero)) return;
             if (hero.Skill == "cleave")
             {

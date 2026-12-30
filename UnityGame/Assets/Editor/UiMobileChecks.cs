@@ -77,40 +77,6 @@ public static class UiMobileChecks
             for (int i = 0; i < 100; i++) scene.Flow.Tick(.1f);
             Require(campaign.Time == time && campaign.Gold == money, "总览未停表");
             FindButton(scene.Root, "关闭军策总览").onClick.Invoke();
-            scene.Flow.ShowDrill();
-            Capture(scene, 2400, 1080, Path.Combine(output, "entry.png"));
-            FindButton(scene.Root, "开始演武").onClick.Invoke();
-            var session = scene.Flow.CurrentSession;
-            scene.Flow.PauseForSystem();
-            Require(session.State == BattleState.Paused, "后台未暂停");
-            scene.Flow.HandleBack();
-            Require(session.State == BattleState.Running, "恢复失败");
-            FindButton(scene.Root, "演武同步").onClick.Invoke();
-            scene.Flow.Tick(.1f);
-            Require(session.Time > .15f && session.Speed == 1, "演武同步加速污染进军倍率");
-            FindButton(scene.Root, "演武同步").onClick.Invoke();
-            FindButton(scene.Root, "修习2").onClick.Invoke();
-            for (int i = 0; i < 1200 && session.CurrentWave < 8; i++)
-            {
-                scene.Flow.Tick(.1f);
-                Require(session.State == BattleState.Running, "自动作战中断");
-                if (i == 173) Capture(scene, 2400, 1080, Path.Combine(output, "drill.png"));
-            }
-            Require(session.CurrentWave == 8 && session.DrillRank(2) >= 5 && session.ChiefDamage > 0 && session.PickedTactics.Count == 1, "跨波成长失败");
-            for (int j = 0; j < 33; j++) scene.Flow.Tick(.1f);
-            Capture(scene, 1920, 1080, Path.Combine(output, "growth.png"));
-            scene.Flow.PauseForSystem();
-            FindButton(scene.Root, "保存退出").onClick.Invoke();
-            scene.Flow.ShowDrill();
-            FindButton(scene.Root, "开始演武").onClick.Invoke();
-            var resumed = scene.Flow.CurrentSession;
-            Require(resumed.CurrentWave == 7 && resumed.DefeatedCount == session.Checkpoint.Kills && resumed.DrillRank(2) >= 5, "续守失败");
-            scene.Flow.Tick(.1f);
-            scene.Flow.PauseForSystem();
-            FindButton(scene.Root, "收兵结算").onClick.Invoke();
-            Capture(scene, 1920, 1080, Path.Combine(output, "result.png"));
-            FindButton(scene.Root, "再战一局").onClick.Invoke();
-            Require(scene.Flow.CurrentSession.DefeatedCount == 0 && db.FindLevel("huangjin").Waves.Count == 10, "再战隔离失败");
         }
     }
 
@@ -134,19 +100,22 @@ public static class UiMobileChecks
             UnityEngine.Object.DestroyImmediate(dummy);
             foreach (var item in scene.Root.GetComponentsInChildren<StageBleed>()) item.Refresh();
             foreach (var item in scene.Root.GetComponentsInChildren<StageShift>()) item.Refresh();
+            foreach (var item in scene.Root.GetComponentsInChildren<CampaignPanorama>()) item.Refresh();
             foreach (var item in scene.Root.GetComponentsInChildren<BattleWideStage>()) item.Refresh();
             foreach (var layout in scene.Root.GetComponentsInChildren<HubLayout>())
             {
                 layout.Refresh();
-                float factor = Mathf.Max(width / 1920f, height / 1080f);
+                // 舞台和落脚点都位于逻辑画布内，先把设备像素换算到同一坐标系。
+                float fit = Mathf.Min(width / 1920f, height / 1080f);
+                float factor = Mathf.Max(width / 1920f, height / 1080f) / fit;
                 Vector2 origin = ((RectTransform)layout.transform).anchoredPosition;
                 Require(Mathf.Abs(layout.transform.localScale.x - factor) < .001f, "舞台与原画缩放不一致");
-                Require(Mathf.Abs(-origin.y + 853 * factor - SafeAreaLayout.ScreenTop - .79f * height) < 1, "武将落脚点偏移");
-                Require(Mathf.Abs(origin.x + 543 * factor - SafeAreaLayout.ScreenLeft - (width / 2f - 417 * factor)) < 1, "武将站位偏移");
+                Require(Mathf.Abs(-origin.y + 853 * factor - SafeAreaLayout.ScreenTop - .79f * height / fit) < 1, "武将落脚点偏移");
+                Require(Mathf.Abs(origin.x + 543 * factor - SafeAreaLayout.ScreenLeft - (width / (2f * fit) - 417 * factor)) < 1, "武将站位偏移");
             }
             scene.Camera.targetTexture = target;
             scene.Camera.aspect = (float)width / height;
-            scene.Camera.orthographicSize = (SafeAreaLayout.ScreenBottom - SafeAreaLayout.ScreenTop) / 2;
+            scene.Camera.orthographicSize = (SafeAreaLayout.ScreenBottom - SafeAreaLayout.ScreenTop) * scene.Root.lossyScale.y / 2;
             Canvas.ForceUpdateCanvases();
             scene.Camera.Render();
             if (inspect != null) inspect();

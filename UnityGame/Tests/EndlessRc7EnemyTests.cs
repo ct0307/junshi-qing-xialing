@@ -47,16 +47,13 @@ internal static class EndlessRc7EnemyTests
 
     private static void CheckWave()
     {
-        var old = BattleSession.BuildV2Wave(30, 8);
-        var next = BattleSession.BuildV2Wave(30, 9);
+        var next = BattleSession.BuildV2Wave(30);
         var chief = next.Groups.Find(x => x.EnemyId == "boss_lv_bu");
         var deputy = next.Groups.Find(x => x.EnemyId == "boss_dong_zhuo");
         Check(chief != null && deputy != null && chief.Delay == 6 && deputy.Delay == 10.6f,
             "第 30 波保留吕布与董卓和入场时间");
         Check(Math.Abs(deputy.HealthScale / chief.HealthScale - .55f) < .0001f,
             "RC7 董卓按主将 55% 计血");
-        Check(Math.Abs(old.Groups.Find(x => x.EnemyId == "boss_dong_zhuo").HealthScale / deputy.HealthScale - 1.25f) < .0001f,
-            "RC6 董卓仍使用原额外血量");
     }
 
     public static int Main()
@@ -68,9 +65,9 @@ internal static class EndlessRc7EnemyTests
             var db = json.Deserialize<GameDatabase>(File.ReadAllText("UnityGame/Assets/Resources/Game/database-meta.json"));
             var map = json.Deserialize<LevelDefinition>(json.Serialize(db.FindLevel("huangjin")));
             var create = typeof(BattleSession).GetMethod("CreateEndlessWithRevision", BindingFlags.Static | BindingFlags.NonPublic);
-            var session = (BattleSession)create.Invoke(null, new object[] { db, map, 555, 15, 8, 9 });
+            var session = (BattleSession)create.Invoke(null, new object[] { db, map, 555, 15, 8, EndlessDraft.V2CombatRevision });
             var route = map.Routes[0];
-            Check(session.Endless.CombatRevision == 9, "敌将测试使用 rev9");
+            Check(session.Endless.CombatRevision == EndlessDraft.V2CombatRevision, "敌将测试使用当前默认修订 rev12");
             var chief = Spawn(session, route, "boss_lv_bu", 220);
             var deputy = Spawn(session, route, "boss_dong_zhuo", 240);
             chief.Health = chief.MaxHealth * .49f;

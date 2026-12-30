@@ -8,6 +8,7 @@ namespace YanyiSandpan.Domain
         public readonly bool[] BasicLearned = new bool[EndlessV2Defs.BasicSkillsPerHero];
         public int BasicCount, QualityBuyCount, MythicCount;
         public int PendingHighlightSkill = -1;
+        internal bool OpeningUltimate, BorrowedUltimate;
         public float AtkPct, SpeedPct, CritRatePct, CritDmgPct, AreaPct, CdrPct, BossElitePct, ArmorPenPct;
         public int RouteSpecialACount, RouteSpecialBCount;
         public bool HasMythicThunder, HasMythicEchoUlt, HasMythicExecute, HasMythicRouteApex, HasMythicDragonSlayer;
@@ -52,6 +53,7 @@ namespace YanyiSandpan.Domain
         public int CombatRevision = EndlessDraft.V2CombatRevisionP1;
         public int CaptainHero { get; private set; }
         internal int Rc7AwardedRefreshes, Rc7CaptainBonusDue, Rc7CaptainBonusCounted, Rc7CaptainBuyOrigin;
+        internal int Rc11LastStandDiscount;
         internal bool Rc7PendingPurchasedAwakening;
         private bool IsRc7 { get { return CombatRevision >= EndlessDraft.V2CombatRevisionRc7; } }
 
@@ -116,11 +118,13 @@ namespace YanyiSandpan.Domain
                         : CombatRevision >= EndlessDraft.V2CombatRevisionP15
                             ? EndlessV2Defs.StudyPriceTiersP15
                             : EndlessV2Defs.StudyPriceTiers;
-                if (TotalBuys >= 36) return tiers[4];
-                if (TotalBuys >= 24) return tiers[3];
-                if (TotalBuys >= 14) return tiers[2];
-                if (TotalBuys >= 6) return tiers[1];
-                return tiers[0];
+                int basePrice;
+                if (TotalBuys >= 36) basePrice = tiers[4];
+                else if (TotalBuys >= 24) basePrice = tiers[3];
+                else if (TotalBuys >= 14) basePrice = tiers[2];
+                else if (TotalBuys >= 6) basePrice = tiers[1];
+                else basePrice = tiers[0];
+                return Rc11LastStandDiscount > 0 ? Math.Max(0, basePrice - Rc11LastStandDiscount) : basePrice;
             }
         }
 
@@ -608,6 +612,7 @@ namespace YanyiSandpan.Domain
             if (draft.Funds < price) return false;
 
             draft.Spend(price);
+            if (Rc11LastStandDiscount > 0) Rc11LastStandDiscount = 0;
             TotalBuys++;
             PaidRefreshIndex = 0;
             if (LockedSlot == slotIndex) LockedSlot = -1;

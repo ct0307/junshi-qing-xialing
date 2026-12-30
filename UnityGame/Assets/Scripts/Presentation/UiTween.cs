@@ -3,103 +3,221 @@ using UnityEngine.EventSystems;
 
 namespace YanyiSandpan.Presentation
 {
-    // 商业级 UI 微交互组件集（纯 C#、零第三方依赖、EditMode 自动落定终态不干扰截图验收）。
-    public sealed class UiButtonJuice : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    // 入场、悬停、按压共用一个变换。保存上次写入值，筛选重排或外部布局改变时重新取基准。
+    public sealed class UiMotion : MonoBehaviour
     {
-        private Vector3 baseScale = Vector3.one;
-        private float targetScale = 1f;
-        private float currentScale = 1f;
-        private bool initialized;
+        private RectTransform rect;
+        private CanvasGroup group;
+        private Vector2 origin, writtenPosition;
+        private Vector3 scale, writtenScale;
+        private float startScale, slide, duration, elapsed, originalAlpha;
+        private float lift, zoom, hover, pressure;
+        private bool entering, leaving, over, down;
+        private UnityEngine.UI.Button button;
+        private UnityEngine.UI.Graphic hitArea;
+        private Vector4 padding, writtenPadding;
 
-        private void EnsureInit()
+        public static UiMotion For(GameObject owner)
         {
-            if (initialized) return;
-            baseScale = transform.localScale;
-            if (baseScale.sqrMagnitude < 0.001f) baseScale = Vector3.one;
-            initialized = true;
+            var motion = owner.GetComponent<UiMotion>();
+            if (motion == null) motion = owner.AddComponent<UiMotion>();
+            if (motion.rect == null)
+            {
+                motion.rect = owner.GetComponent<RectTransform>();
+                motion.button = owner.GetComponent<UnityEngine.UI.Button>();
+                // 接收射线的是按钮根节点，着色用的 targetGraphic 可能只是子节点漆面。
+                if (motion.button != null) motion.hitArea = owner.GetComponent<UnityEngine.UI.Graphic>();
+                motion.origin = motion.writtenPosition = motion.rect.anchoredPosition;
+                motion.scale = motion.writtenScale = motion.rect.localScale;
+            }
+            return motion;
         }
 
-        public void OnPointerDown(PointerEventData eventData)
+        public void Reveal(float from, float distance, float delay, float seconds)
         {
-            EnsureInit();
-            targetScale = 0.945f;
+            if (leaving) return;
+            if (group == null) group = GetComponent<CanvasGroup>();
+            if (group == null) group = gameObject.AddComponent<CanvasGroup>();
+            if (!entering) originalAlpha = group.alpha;
+            entering = true;
+            duration = Mathf.Max(.01f, seconds);
+            elapsed = -Mathf.Max(0, delay);
+            slide = distance;
+            startScale = from;
+            enabled = true;
+            Advance(0);
         }
 
-        public void OnPointerUp(PointerEventData eventData)
+        public void Point(bool inside, bool pressed, float height, float magnify)
         {
-            EnsureInit();
-            targetScale = 1.015f;
+            if (leaving) return;
+            lift = height;
+            zoom = magnify - 1f;
+            over = inside;
+            down = pressed;
+            enabled = true;
         }
 
-        public void OnPointerExit(PointerEventData eventData)
+        public static void Dismiss(RectTransform root)
         {
-            EnsureInit();
-            targetScale = 1f;
+            if (root == null) return;
+            if (!Application.isPlaying) { DestroyImmediate(root.gameObject); return; }
+            var motion = For(root.gameObject);
+            motion.group = root.GetComponent<CanvasGroup>();
+            if (motion.group == null) motion.group = root.gameObject.AddComponent<CanvasGroup>();
+            motion.group.interactable = false;
+            motion.group.blocksRaycasts = false;
+            motion.originalAlpha = motion.group.alpha;
+            motion.leaving = true;
+            motion.elapsed = 0;
+            motion.enabled = true;
         }
 
-        private void Update()
+        private void Update() { Advance(Mathf.Min(.05f, Time.unscaledDeltaTime)); }
+
+        // 使用非缩放时间，暂停和倍速都不改变控件反馈速度。
+        public void Advance(float dt)
         {
-            if (!Application.isPlaying) return;
-            EnsureInit();
-            float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
-            float speed = targetScale < 1f ? 28f : 18f;
-            currentScale = Mathf.Lerp(currentScale, targetScale, 1f - Mathf.Exp(-speed * dt));
-            if (targetScale > 1f && Mathf.Abs(currentScale - targetScale) < 0.006f)
-                targetScale = 1f;
-            if (Mathf.Abs(currentScale - 1f) < 0.001f && Mathf.Abs(targetScale - 1f) < 0.001f)
-                currentScale = 1f;
-            transform.localScale = baseScale * currentScale;
+            if (rect == null) return;
+            elapsed += dt;
+            if (leaving)
+            {
+                float a = Mathf.Clamp01(1f - elapsed / .1f);
+                group.alpha = originalAlpha * a * a;
+                if (a <= 0) Destroy(gameObject);
+                return;
+            }
+            if (button != null && (!button.isActiveAndEnabled || !button.IsInteractable()))
+                down = over = false;
+            float rest = 0;
+            if (entering)
+            {
+                float t = 1f - Mathf.Clamp01(elapsed / duration);
+                rest = t * t * t;
+                group.alpha = originalAlpha * (1f - rest);
+                if (t <= 0) entering = false;
+            }
+            hover = Approach(hover, over ? 1 : 0, 18, dt);
+            pressure = Approach(pressure, down ? 1 : 0, down ? 42 : 23, dt);
+            Vector2 position = rect.anchoredPosition;
+            Vector3 localScale = rect.localScale;
+            if (position != writtenPosition) origin = position;
+            if (localScale != writtenScale) scale = localScale;
+            float feedback = (1 + zoom * hover) * (1 - .032f * pressure);
+            float factor = feedback * (1 + (startScale - 1) * rest);
+            Vector3 targetScale = scale * factor;
+            // 逻辑坐标多为左上锚点。按实际中心补偿缩放，避免宽按钮向左上角滑动。
+            Vector2 correction = Vector2.Scale(rect.rect.center, scale) * (1 - factor);
+            Vector2 targetPosition = origin + correction + Vector2.up * (lift * hover - slide * rest);
+            if (localScale != targetScale) rect.localScale = targetScale;
+            if (position != targetPosition) rect.anchoredPosition = targetPosition;
+            // Unity 可能忽略极小的写入。以实际值识别外部重排，避免把缩放补偿逐帧叠加到原点。
+            writtenPosition = rect.anchoredPosition;
+            writtenScale = rect.localScale;
+            KeepHitArea(feedback, lift * hover);
+            if (!entering && hover == 0 && pressure == 0 && !over && !down) enabled = false;
+        }
+
+        // 只抵消指针反馈，保留界面入场、外部重排和各边原有的热区扩展。
+        private void KeepHitArea(float feedback, float rise)
+        {
+            if (hitArea == null) return;
+            Vector4 current = hitArea.raycastPadding;
+            if (current != writtenPadding) padding = current;
+            Vector4 target = padding;
+            if (feedback > 0 && (feedback != 1 || rise != 0))
+            {
+                Vector2 half = rect.rect.size * .5f;
+                Vector4 bounds = new Vector4(half.x, half.y, half.x, half.y);
+                target = bounds + (padding - bounds) / feedback;
+                float offset = writtenScale.y != 0 ? rise / writtenScale.y : 0;
+                target.y -= offset;
+                target.w += offset;
+            }
+            if (current != target) hitArea.raycastPadding = target;
+            writtenPadding = hitArea.raycastPadding;
+        }
+
+        private static float Approach(float value, float goal, float rate, float dt)
+        {
+            float delta = (value - goal) * Mathf.Exp(-rate * dt);
+            return Mathf.Abs(delta) < .001f ? goal : goal + delta;
+        }
+
+        private void OnDisable()
+        {
+            if (rect == null || leaving) return;
+            if (rect.anchoredPosition == writtenPosition)
+            {
+                rect.anchoredPosition = origin;
+                writtenPosition = rect.anchoredPosition;
+            }
+            if (rect.localScale == writtenScale)
+            {
+                rect.localScale = scale;
+                writtenScale = rect.localScale;
+            }
+            KeepHitArea(1, 0);
+            if (entering && group != null) group.alpha = originalAlpha;
+            entering = over = down = false;
+            pressure = hover = 0;
         }
     }
 
-    public sealed class UiPanelReveal : MonoBehaviour
+    public sealed class UiButtonJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
+        IPointerDownHandler, IPointerUpHandler
     {
-        public float Duration = 0.18f;
-        public float StartScale = 0.95f;
-        private float elapsed;
-        private bool active;
-        private CanvasGroup group;
-        private Vector3 baseScale = Vector3.one;
+        internal float Lift;
+        internal float Magnify = 1.006f;
+        private bool inside, pressed;
+        private int pointer;
+        private UiMotion motion;
 
-        public static void Attach(GameObject target, float startScale = 0.95f, float duration = 0.18f)
-        {
-            if (target == null) return;
-            UiPanelReveal reveal = target.GetComponent<UiPanelReveal>();
-            if (reveal == null) reveal = target.AddComponent<UiPanelReveal>();
-            reveal.StartScale = startScale;
-            reveal.Duration = duration;
-            reveal.Begin();
-        }
-
-        private void Begin()
+        private void Apply()
         {
             if (!Application.isPlaying) return;
-            baseScale = transform.localScale;
-            if (baseScale.sqrMagnitude < 0.001f) baseScale = Vector3.one;
-            group = GetComponent<CanvasGroup>();
-            if (group == null) group = gameObject.AddComponent<CanvasGroup>();
-            elapsed = 0f;
-            active = true;
-            group.alpha = 0f;
-            transform.localScale = baseScale * StartScale;
+            if (motion == null) motion = UiMotion.For(gameObject);
+            motion.Point(inside, pressed, Lift, Magnify);
         }
 
-        private void Update()
+        public void OnPointerEnter(PointerEventData data)
         {
-            if (!active || !Application.isPlaying) return;
-            elapsed += Mathf.Min(0.05f, Time.unscaledDeltaTime);
-            float t = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, Duration));
-            // EaseOutCubic
-            float inv = 1f - t;
-            float eased = 1f - inv * inv * inv;
-            if (group != null) group.alpha = eased;
-            transform.localScale = baseScale * Mathf.Lerp(StartScale, 1f, eased);
-            if (t >= 1f)
-            {
-                active = false;
-                if (group != null) group.alpha = 1f;
-                transform.localScale = baseScale;
-            }
+            if (data.pointerId >= 0) return;
+            inside = true;
+            Apply();
+        }
+
+        public void OnPointerDown(PointerEventData data)
+        {
+            if (pressed || data.button != PointerEventData.InputButton.Left) return;
+            pointer = data.pointerId;
+            pressed = true;
+            Apply();
+        }
+
+        public void OnPointerUp(PointerEventData data)
+        {
+            if (!pressed || pointer != data.pointerId) return;
+            pressed = false;
+            Apply();
+        }
+
+        public void OnPointerExit(PointerEventData data)
+        {
+            if (pressed && pointer != data.pointerId) return;
+            inside = pressed = false;
+            Apply();
+        }
+
+        private void OnDisable() { inside = pressed = false; }
+    }
+
+    public static class UiPanelReveal
+    {
+        public static void Attach(GameObject target, float startScale = .97f, float duration = .18f)
+        {
+            if (target != null && Application.isPlaying)
+                UiMotion.For(target).Reveal(startScale, 0, 0, duration);
         }
     }
 
@@ -114,6 +232,10 @@ namespace YanyiSandpan.Presentation
         public static void Attach(GameObject target, float minScale = 0.96f, float maxScale = 1.05f, float speed = 2.6f)
         {
             if (target == null) return;
+            // 按钮的呼吸只作用于居中的漆面，避免和按压争写根节点。
+            var key = target.GetComponent<UnityEngine.UI.Button>();
+            if (key != null && key.image != null && key.image.gameObject != target)
+                target = key.image.gameObject;
             UiPulseEffect pulse = target.GetComponent<UiPulseEffect>();
             if (pulse == null) pulse = target.AddComponent<UiPulseEffect>();
             pulse.MinScale = minScale;
@@ -135,55 +257,12 @@ namespace YanyiSandpan.Presentation
         }
     }
 
-    // 错峰延迟上浮淡入（EditMode 自动跳过，确保截图稳定落在终态）。
-    public sealed class UiStaggerReveal : MonoBehaviour
+    public static class UiStaggerReveal
     {
-        public float Delay;
-        public float SlideY = 24f;
-        public float Duration = 0.22f;
-        private float elapsed;
-        private bool active;
-        private CanvasGroup group;
-        private RectTransform rect;
-        private Vector2 basePos;
-
-        public static void Attach(GameObject target, float delay, float slideY = 24f, float duration = 0.22f)
+        public static void Attach(GameObject target, float delay, float slideY = 24f, float duration = .22f)
         {
-            if (target == null || !Application.isPlaying) return;
-            UiStaggerReveal anim = target.GetComponent<UiStaggerReveal>() ?? target.AddComponent<UiStaggerReveal>();
-            anim.Delay = Mathf.Max(0f, delay);
-            anim.SlideY = slideY;
-            anim.Duration = Mathf.Max(0.01f, duration);
-            anim.Begin();
-        }
-
-        private void Begin()
-        {
-            rect = GetComponent<RectTransform>();
-            if (rect != null) basePos = rect.anchoredPosition;
-            group = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
-            elapsed = 0f;
-            active = true;
-            group.alpha = 0f;
-            if (rect != null) rect.anchoredPosition = basePos + new Vector2(0f, -SlideY);
-        }
-
-        private void Update()
-        {
-            if (!active || !Application.isPlaying) return;
-            elapsed += Mathf.Min(0.05f, Time.unscaledDeltaTime);
-            if (elapsed < Delay) return;
-            float t = Mathf.Clamp01((elapsed - Delay) / Duration);
-            float inv = 1f - t;
-            float eased = 1f - inv * inv * inv;
-            if (group != null) group.alpha = eased;
-            if (rect != null) rect.anchoredPosition = Vector2.Lerp(basePos + new Vector2(0f, -SlideY), basePos, eased);
-            if (t >= 1f)
-            {
-                active = false;
-                if (group != null) group.alpha = 1f;
-                if (rect != null) rect.anchoredPosition = basePos;
-            }
+            if (target != null && Application.isPlaying)
+                UiMotion.For(target).Reveal(1, slideY, delay, duration);
         }
     }
 
@@ -291,60 +370,15 @@ namespace YanyiSandpan.Presentation
         }
     }
 
-    // 卡片悬停平滑上浮 + 微放大（仅 PlayMode，不干扰 EditMode 截图与布局）。
-    public sealed class UiCardHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    public static class UiCardHover
     {
-        public float LiftY = 12f;
-        public float HoverScale = 1.035f;
-        private RectTransform rect;
-        private Vector2 basePos;
-        private Vector3 baseScale = Vector3.one;
-        private float target;
-        private float current;
-        private bool initialized;
-
-        public static void Attach(GameObject target, float liftY = 12f, float hoverScale = 1.035f)
+        public static void Attach(GameObject target, float liftY = 8f, float hoverScale = 1.018f)
         {
             if (target == null || !Application.isPlaying) return;
-            UiCardHover hover = target.GetComponent<UiCardHover>() ?? target.AddComponent<UiCardHover>();
-            hover.LiftY = liftY;
-            hover.HoverScale = hoverScale;
-        }
-
-        private void EnsureInit()
-        {
-            if (initialized) return;
-            rect = GetComponent<RectTransform>();
-            if (rect != null) basePos = rect.anchoredPosition;
-            baseScale = transform.localScale;
-            if (baseScale.sqrMagnitude < 0.001f) baseScale = Vector3.one;
-            initialized = true;
-        }
-
-        public void OnPointerEnter(PointerEventData eventData)
-        {
-            if (!Application.isPlaying) return;
-            EnsureInit();
-            target = 1f;
-        }
-
-        public void OnPointerExit(PointerEventData eventData)
-        {
-            if (!Application.isPlaying) return;
-            EnsureInit();
-            target = 0f;
-        }
-
-        private void Update()
-        {
-            if (!Application.isPlaying) return;
-            if (!initialized && target <= 0f) return;
-            EnsureInit();
-            float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
-            current = Mathf.Lerp(current, target, 1f - Mathf.Exp(-14f * dt));
-            if (Mathf.Abs(current - target) < 0.002f) current = target;
-            if (rect != null) rect.anchoredPosition = basePos + new Vector2(0f, LiftY * current);
-            transform.localScale = baseScale * Mathf.Lerp(1f, HoverScale, current);
+            var input = target.GetComponent<UiButtonJuice>();
+            if (input == null) input = target.AddComponent<UiButtonJuice>();
+            input.Lift = liftY;
+            input.Magnify = hoverScale;
         }
     }
 }

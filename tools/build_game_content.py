@@ -921,9 +921,13 @@ def verify_database(database):
         "GameDatabase": {"TacticCards", "Meta"},
         "LevelDefinition": {"CombatRuleVersion", "Deployment", "WavePacing", "Stratagem",
                             "FactionCombo", "FreePrepDeployment", "TacticDraft"},
-        "SlotDefinition": {"TerrainTag"},
+        # 旧战役未配置博望斥候和伏点，默认为非斥候、非伏点。博望库由 build_pvp_content.py 单独验证。
+        "EnemyDefinition": {"IsScout", "RevealRadius"},
+        "SlotDefinition": {"TerrainTag", "IsAmbushSpot"},
     }
     def check_keys(value, schema):
+        if schema == "EnemyDefinition" and ("IsScout" in value) != ("RevealRadius" in value):
+            errors.append("斥候标记与探查半径须同时配置")
         unknown = set(value) - schemas[schema]
         missing = schemas[schema] - set(value) - optional.get(schema, set())
         if unknown or missing:

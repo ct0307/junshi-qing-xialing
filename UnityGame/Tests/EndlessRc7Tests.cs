@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -46,11 +46,11 @@ internal static class EndlessRc7Tests
 
     private static void Version()
     {
-        Check(new EndlessDraft(101, 15, 8).ConfigVersion == "v2.0-rc8", "新局应绑定 v2.0-rc8");
+        Check(new EndlessDraft(101, 15, 8).ConfigVersion == "v2.0-rc10", "新局应绑定 v2.0-rc10");
         Check(Game(9).Endless.ConfigVersion == "v2.0-rc7", "旧修订保持 RC7");
-        for (int revision = 1; revision <= 10; revision++)
+        for (int revision = 1; revision <= 13; revision++)
             Check(EndlessDraft.IsValidCombatRevision(8, revision), "保留合法修订 " + revision);
-        Check(!EndlessDraft.IsValidCombatRevision(8, 11), "拒绝未来修订");
+        Check(!EndlessDraft.IsValidCombatRevision(8, 14), "拒绝未来修订");
     }
 
     private static void Progression()

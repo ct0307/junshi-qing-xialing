@@ -23,8 +23,7 @@ public static class UiReleaseRc8Checks
 
     public static void Run()
     {
-        string dir = Path.GetFullPath("../.planning/endless-v2/release-ui-" + DateTime.Now.ToString("yyyyMMdd-HHmmssfff"));
-        Directory.CreateDirectory(dir);
+        string dir = UiCheckOutput.Prepare("release-rc8");
         Debug.Log("RC8 survey: " + dir);
         var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
         var issues = new System.Collections.Generic.List<string>();
@@ -42,7 +41,7 @@ public static class UiReleaseRc8Checks
             {
                 var button = scene.Root.GetComponentsInChildren<Button>().First(x => x.name.StartsWith(key, StringComparison.Ordinal));
                 var skin = button.transform.Find("器物漆金面").GetComponent<Image>();
-                if (skin.sprite == Resources.Load<Sprite>(UiSkin.BtnMist9Slice) && button.GetComponentInChildren<Text>().color.grayscale > .55f)
+                if ((skin.sprite == GuijinTheme.Face(GuijinTheme.Finish.Silk) || skin.sprite == Resources.Load<Sprite>(UiSkin.BtnMist9Slice)) && button.GetComponentInChildren<Text>().color.grayscale > .55f)
                     issues.Add("选将浅底浅字 " + key);
             }
             Press(scene.Root, "筛选阵营_shu");

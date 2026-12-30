@@ -11,6 +11,31 @@ namespace YanyiSandpan.Presentation
         public const float HeaderBottom = 150;
         public const float DockTop = 844;
         public const float HeroSize = 170;
+        // 归津图集已去除旧画布边距。以脚底锚定，拖动预览和上阵共用同一套尺寸。
+        internal static float FitFigure(Image image, bool guijin, float oldSize, bool enemy, bool boss)
+        {
+            image.preserveAspect = true;
+            RectTransform rect = image.rectTransform;
+            if (!guijin)
+            {
+                rect.pivot = new Vector2(360f / 768f, 1f - 660f / 768f);
+                rect.sizeDelta = new Vector2(oldSize, oldSize);
+                return oldSize;
+            }
+
+            float height = !enemy ? 122f : boss ? 132f : 52f;
+            string atlas = image.sprite.texture.name;
+            if (enemy && !boss)
+            {
+                if (atlas == "Strike") height = 63f;
+                else if (atlas == "Vanguard" || atlas == "Legion") height = 59f;
+            }
+            // 超宽骑兵按原图长宽比扩展容器，窄图由 preserveAspect 围绕脚点居中。
+            float ratio = image.sprite.rect.width / image.sprite.rect.height;
+            rect.pivot = new Vector2(.5f, .04f);
+            rect.sizeDelta = new Vector2(Mathf.Max(1f, ratio) * height, height);
+            return height;
+        }
         public const float ReliefHeaderBottom = 84f;
         public const float ReliefDockCollapsedTop = 1002f;
         public const float ReliefGroundScale = .828f;
@@ -33,9 +58,34 @@ namespace YanyiSandpan.Presentation
             float gOffset = reliefCompact ? ReliefGroundOffset : GroundOffset;
 
             Sprite map = ui.LoadSprite(mapResource);
+            if (reliefCompact && map != null && mapResource.StartsWith(YanyiSandpan.Domain.CampaignTerrain.Root))
+            {
+                var panorama = ui.Rect(parent, "全高山水", 0, 0, 1920, 1080).gameObject.AddComponent<RawImage>();
+                panorama.texture = map.texture;
+                panorama.raycastTarget = false;
+                panorama.color = new Color(.67f, .73f, .80f);
+                StageBleed.Attach(panorama, true);
+                RectTransform field = ui.Rect(parent, "沙盘视口", 0, 0, 1920, 1080);
+                RectTransform world = ui.Rect(field, "战场坐标层", 0, gOffset, 1920, 1080);
+                world.localScale = new Vector3(1, gScale, 1);
+                world.gameObject.AddComponent<CampaignPanorama>();
+                var terrain = ui.Rect(world, "地图内侧", 0, 0, 1920, 1080).gameObject.AddComponent<RawImage>();
+                terrain.texture = map.texture;
+                terrain.raycastTarget = false;
+                terrain.gameObject.AddComponent<GroundEdgeFade>().Soft = true;
+                return world;
+            }
             bool wideMap = map != null && mapResource != null && mapResource.StartsWith("Game/MapsRelief/") && reliefCompact;
             Image frame = ui.Box(parent, "独立沙盘边框", 24, frameY, 1872, frameH, BattlePalette.Card, false);
             UiSkin.DoubleFrame(ui, frame.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
+            // 全屏战场左右各有 32 像素位于视口之外，铺同一张地形，避免露出纸色页底。
+            if (reliefCompact && map != null)
+            {
+                var edge = ui.Rect(parent, "战场边缘底图", 0, gOffset, 1920, 1080 * gScale).gameObject.AddComponent<RawImage>();
+                edge.texture = map.texture;
+                edge.raycastTarget = false;
+                edge.transform.SetSiblingIndex(frame.transform.GetSiblingIndex());
+            }
             // 仅在扩绘贴图可用时启用两翼，缺图时保留原沙盘边框。
             if (wideMap)
             {
@@ -72,6 +122,45 @@ namespace YanyiSandpan.Presentation
                 if (!gridMap || reliefCompact) image.gameObject.AddComponent<GroundEdgeFade>().Soft = reliefCompact;
             }
             return ground;
+        }
+    }
+
+    // 地图、技能范围、行军和点击共用同一个坐标变换。人物、名签和拖动预览保持等比。
+    public sealed class CampaignPanorama : MonoBehaviour
+    {
+        private int version = -1;
+        private readonly System.Collections.Generic.List<RectTransform> figures = new System.Collections.Generic.List<RectTransform>();
+        public float InverseWidth { get; private set; }
+        internal event System.Action LayoutChanged;
+
+        public void Register(RectTransform figure)
+        {
+            if (figure == null) return;
+            figures.Add(figure);
+            Fit(figure);
+        }
+
+        private void Fit(RectTransform figure)
+        {
+            Vector3 scale = figure.localScale;
+            scale.x = scale.y * BattleLayout.ReliefGroundScale * InverseWidth;
+            figure.localScale = scale;
+        }
+
+        private void OnEnable() { Refresh(); }
+        private void LateUpdate() { if (version != SafeAreaLayout.Version) Refresh(); }
+        public void Refresh()
+        {
+            version = SafeAreaLayout.Version;
+            float width = Mathf.Max(1920, SafeAreaLayout.ScreenRight - SafeAreaLayout.ScreenLeft);
+            InverseWidth = 1920 / width;
+            var ground = (RectTransform)transform;
+            ground.anchoredPosition = new Vector2(SafeAreaLayout.ScreenLeft, -BattleLayout.ReliefGroundOffset);
+            ground.localScale = new Vector3(width/1920, BattleLayout.ReliefGroundScale, 1);
+            foreach (var figure in figures) if (figure != null) Fit(figure);
+            var layer = GetComponentInChildren<JadePedestalGraphic>();
+            if (layer != null) layer.SetVerticesDirty();
+            if (LayoutChanged != null) LayoutChanged();
         }
     }
 

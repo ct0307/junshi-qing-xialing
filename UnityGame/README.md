@@ -7,7 +7,27 @@
 
 移动应用开发课程的横屏三国塔防项目，使用 Unity 6.3 LTS（6000.3.28f1）、C# 与 uGUI，目标为 Android 离线运行。
 
-## 当前试玩：五关地图与自由布阵（2026-11-26）
+## 当前基线：V1.0.0 RC8 与外置滚动构建（2026-12-25）
+
+当前正式基线为 **V1.0.0 RC8**（`84bdbdc`，五关战役 44 将 28 策 + 归津志整卷 + 无尽演武 V2 规则 8 修订 10，`v2.0-rc8`）。RC8 双端基线包已外置归档于 `F:\Development\JunshiBuilds\Baseline-RC8\`，验收详情见[RC8 验收报告](../docs/engineering/endless-v2-rc8-release.md)与[版本记录](../docs/engineering/version-history.md)。
+
+为防止工作区持续膨胀，日常开发统一使用外置滚动构建与覆写截图目录：
+
+```powershell
+# 纯 C# 领域测试与配置校验
+./UnityGame/Tests/Run-Tests.ps1
+python tools/build_meta_content.py --verify-only
+
+# Unity 工程校验与日常滚动构建（输出到 F:\Development\JunshiBuilds\Latest\，可通过 -OutputRoot 覆盖）
+./tools/Build-Game.ps1 -Target Verify
+./tools/Build-Game.ps1 -Target WindowsLatest
+# Android 自动增量镜像同步至单一纯英文目录 F:\Development\YanyiAndroidStage（保留 Library/）
+./tools/Build-Game.ps1 -Target AndroidLatest -SyncAndroidStage
+```
+
+UI 验收截图统一由 `UiCheckOutput.Prepare("<suite>")` 滚动覆写至 `.planning/latest-ui/<suite>/`，不再向 `docs/ui/` 堆积未跟踪截图。
+
+## 历史试玩：五关地图与自由布阵（2026-11-26）
 
 新版在 `Builds/MapTopology-20261126/Windows/`，运行完整目录内的 `YanyiSandpan.exe`。五关加入大小弯、不同出兵与守城方向；武将可在区域内自由落位并网格吸附，支持卡片拖入招募、备战拖动调位、射程/技能/军势辅助。道路、水域、城寨与守将间距由领域规则校验。
 

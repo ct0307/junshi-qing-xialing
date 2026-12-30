@@ -17,6 +17,11 @@ namespace YanyiSandpan.Presentation
         public static readonly Color Red = Hex("B65F48");
         public static readonly Color Jade = Hex("79A17B");
         public readonly Font Font;
+        // 移动端及纯触控设备用触屏说明，带键鼠的桌面保留快捷键。
+        public bool TouchHints { get; private set; }
+#if UNITY_EDITOR
+        public UiFactory(bool touchHints) : this() { TouchHints = touchHints; }
+#endif
         private readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
         private static Sprite rounded;
         private static Sprite disc;
@@ -24,6 +29,7 @@ namespace YanyiSandpan.Presentation
 
         public UiFactory()
         {
+            TouchHints = Application.isMobilePlatform || (Input.touchSupported && !Input.mousePresent);
             Font = Resources.Load<Font>("Game/Fonts/Chinese");
             if (Font == null) Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (rounded == null) rounded = MakeShape(false, false);
@@ -118,14 +124,54 @@ namespace YanyiSandpan.Presentation
             return image;
         }
 
+        private PvpGuijinArt guijin;
+        public PvpGuijinArt Guijin { get { return guijin ?? (guijin = new PvpGuijinArt(this)); } }
+        public bool IsGuijinSprite(Sprite sprite) { return guijin != null && guijin.Owns(sprite); }
+
+        public void ReleaseArt()
+        {
+            if (guijin != null) guijin.Dispose();
+            guijin = null;
+            sprites.Clear();
+        }
+
+        private Sprite GuijinReplacement(string path)
+        {
+            int split = path.LastIndexOf('/');
+            if (split <= 0) return null;
+            string id = path.Substring(split + 1);
+            switch (path.Substring(0, split))
+            {
+                case "Game/MapsRelief":
+                    return id.EndsWith("_wide", StringComparison.Ordinal) ? null : LoadRawSprite("Game/Guijin/Campaign/" + id);
+                case "Game/Characters":
+                case "Game/CharactersRefined":
+                case "Game/CharactersRelief":
+                case "Game/HeroShowcase":
+                    return Guijin.GetHeroBody(id);
+                case "Game/Portraits":
+                case "Game/PortraitsRefined":
+                case "Game/PortraitsShowcase":
+                    return Guijin.GetHeroFace(id);
+                case "Game/Enemies":
+                case "Game/EnemiesRefined":
+                    return Guijin.GetEnemySprite(id);
+                case "Game/Bosses":
+                case "Game/BossesRefined":
+                    return Guijin.GetEnemySprite("boss_" + id);
+                default: return null;
+            }
+        }
+
         public Sprite LoadSprite(string path)
         {
             if (string.IsNullOrEmpty(path)) return null;
             Sprite sprite;
             if (sprites.TryGetValue(path, out sprite)) return sprite;
-            if (path.StartsWith("Game/PortraitsRefined/"))
+            sprite = GuijinReplacement(path);
+            if (sprite == null && path.StartsWith("Game/PortraitsRefined/"))
                 sprite = LoadRawSprite("Game/PortraitsShowcase/" + path.Substring("Game/PortraitsRefined/".Length));
-            else if (path.StartsWith("Game/Portraits/"))
+            else if (sprite == null && path.StartsWith("Game/Portraits/"))
                 sprite = LoadRawSprite("Game/PortraitsShowcase/" + path.Substring("Game/Portraits/".Length));
             if (sprite == null && path.StartsWith("Game/Characters/"))
                 sprite = LoadRawSprite("Game/CharactersRelief/" + path.Substring("Game/Characters/".Length));

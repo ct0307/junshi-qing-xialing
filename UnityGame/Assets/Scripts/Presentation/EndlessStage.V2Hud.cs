@@ -19,18 +19,14 @@ namespace YanyiSandpan.Presentation
 
         private int V2MaxSeats
         {
-            get
-            {
-                if (!IsV2 || draft == null) return EndlessRoster.MaxSeats;
-                return draft.CombatRevision <= EndlessDraft.V2CombatRevisionP15 ? EndlessV2Defs.Phase1TrioPool.Length : EndlessRoster.MaxSeats;
-            }
+            get { return EndlessRoster.MaxSeats; }
         }
 
         private void CycleV2Speed()
         {
             v2SpeedStep = (v2SpeedStep + 1) % 3;
             string txt = v2SpeedStep == 2 ? "同步 2×" : v2SpeedStep == 1 ? "同步 1.5×" : "同步 1×";
-            if (speedLabel != null) speedLabel.text = txt;
+            if (speedLabel != null) speedLabel.text = IsGuijin ? txt.Replace("同步 ", "") : txt;
         }
 
         private void BuildV2FocusStars(Transform seatRect, int seat)
@@ -63,7 +59,7 @@ namespace YanyiSandpan.Presentation
             if (Session.SetEndlessV2FocusHero(next))
             {
                 string name = EndlessRoster.Get(h).Name;
-                Announce(next >= 0 ? "★ 聚焦 " + name + "（研习保底 0 号槽）" : "已取消聚焦 " + name);
+                Announce(next >= 0 ? "★ 聚焦 " + name + "（下轮研习优先留一格）" : "已取消聚焦 " + name);
                 RefreshHud();
             }
         }
@@ -105,6 +101,28 @@ namespace YanyiSandpan.Presentation
             return V2NumberRegex.Replace(text, "<color=#7BFFB8><b>$1</b></color>");
         }
 
+        private void StudyFocusRow(EndlessDraft d)
+        {
+            var panel = popup;
+            ui.Box(panel, "聚焦说明衬底", 120, 202, 468, 70, new Color(.03f, .09f, .14f, .92f), false);
+            Type(panel, "研习聚焦　·　再点取消", 142, 202, 470, 36, 23, gold, TextAnchor.MiddleLeft);
+            Type(panel, "下轮优先留一格，已锁牌保持原位", 142, 237, 470, 34, 21, PaleJade, TextAnchor.MiddleLeft);
+            for (int i = 0; i < d.Roster.Count; i++)
+            {
+                int seat = i, hero = d.Roster[i];
+                bool focused = d.V2.FocusHero == hero;
+                string label = (focused ? "★ " : "") + EndlessRoster.Get(hero).Name;
+                var key = Button(panel, label, 604 + i * 238, 202, 224, 70, () =>
+                {
+                    if (mode != 2 || panel != popup || draft != d) return;
+                    ToggleV2FocusSeat(seat);
+                    Show(2);
+                }, focused, 25);
+                key.Rect.name = "研习聚焦_" + seat;
+                key.Label.color = focused ? gold : silk;
+            }
+        }
+
         private void V2UpgradePanel()
         {
             var d = draft;
@@ -112,32 +130,28 @@ namespace YanyiSandpan.Presentation
             if (v2 == null) { Show(0); return; }
 
             InkHeading("研 习 军 帐", 32);
-            if (IsRc7) Rc7ShopControls();
+            Rc7ShopControls();
             int tier = v2.ShopTier;
             int tierIdx = Mathf.Clamp(tier - 1, 0, 4);
-            bool rc2 = d.CombatRevision >= EndlessDraft.V2CombatRevisionRc2;
             float wC = EndlessV2Defs.GetShopWeightPerMille(tierIdx, 0, d.CombatRevision) / 10f;
             float wR = EndlessV2Defs.GetShopWeightPerMille(tierIdx, 1, d.CombatRevision) / 10f;
             float wP = EndlessV2Defs.GetShopWeightPerMille(tierIdx, 2, d.CombatRevision) / 10f;
             float wM = EndlessV2Defs.GetShopWeightPerMille(tierIdx, 3, d.CombatRevision) / 10f;
 
             // 顶部概率与保底状态栏
-            var topBar = ui.Box(popup, "V2顶部状态栏", 120, 128, 1680, 68, new Color(0.04f, 0.12f, 0.11f, 0.92f), false).rectTransform;
-            UiSkin.DrawRectBorder(ui, topBar, "顶栏边框", 0, 0, 1680, 68, 1.5f, Bronze);
+            var topBar = GuijinTheme.Plate(ui, popup, "V2顶部状态栏", 120, 128, 1680, 68, GuijinTheme.Finish.Ink, 1.35f).rectTransform;
             Type(topBar, "军帐 " + tier + " 阶", 20, 8, 160, 52, 26, gold, TextAnchor.MiddleLeft);
             Text probTxt = Type(topBar,
-                rc2
-                    ? string.Format("<color=#6EC2A9>普{0:0.0}%</color>  <color=#B87CFF>稀{1:0.0}%</color>  <color=#F4C760>珍{2:0.0}%</color>  <color=#FF5B52>绝{3:0.0}%</color>", wC, wR, wP, wM)
-                    : string.Format("<color=#6EC2A9>普 {0:0}%</color>　<color=#B87CFF>稀 {1:0}%</color>　<color=#F4C760>珍 {2:0}%</color>　<color=#FF5B52>绝 {3:0}%</color>", wC, wR, wP, wM),
-                185, 8, 560, 52, 22, silk, TextAnchor.MiddleLeft);
+                string.Format("<color=#6EC2A9>普{0:0.0}%</color>  <color=#B87CFF>稀{1:0.0}%</color>  <color=#F4C760>珍{2:0.0}%</color>  <color=#FF5B52>绝{3:0.0}%</color>", wC, wR, wP, wM),
+                185, 8, 592, 52, 24, silk, TextAnchor.MiddleLeft);
             probTxt.supportRichText = true;
             Text pityTxt = Type(topBar,
                 string.Format("<color=#F4C760>距珍贵还差 {0} 次</color>　·　<color=#FF5B52>距绝世还差 {1} 次</color>", v2.GoldPityRemaining, v2.RedPityRemaining),
-                760, 8, 620, 52, 22, silk, TextAnchor.MiddleRight);
+                790, 8, 590, 52, 24, silk, TextAnchor.MiddleRight);
             pityTxt.supportRichText = true;
             Type(topBar, "军功 " + d.Funds, 1410, 8, 250, 52, 26, gold, TextAnchor.MiddleRight);
+            StudyFocusRow(d);
 
-            if (!IsRc7 && d.Roster.Count > 0 && v2.OfferCount == 0) v2.DealOffers(d, false);
             int studyPrice = v2.StudyPrice;
             bool afford = d.Funds >= studyPrice;
             var panel = popup;
@@ -153,14 +167,14 @@ namespace YanyiSandpan.Presentation
                 Color qBg = V2QualityBg(offer.Quality);
 
                 float x = 196 + j * 520;
-                var card = ui.Button(popup, "", x, 222, 488, 608, () =>
+                var card = ui.Button(popup, "", x, 280, 488, 608, () =>
                 {
                     if (mode != 2 || panel != popup || draft != d) return;
                     BuyV2OfferAndResume(slot);
                 }, Color.clear);
                 card.Rect.name = "V2研习_" + slot;
                 card.Button.interactable = afford && d.Pending < 0;
-                UiCardHover.Attach(card.Rect.gameObject, 12f, 1.035f);
+                if (!ReduceFlash) UiCardHover.Attach(card.Rect.gameObject, 5f, 1.012f);
 
                 Image bg = card.Background;
                 Sprite frameSp = ui.LoadSprite(UiSkin.FrameDark9Slice);
@@ -168,7 +182,7 @@ namespace YanyiSandpan.Presentation
                 {
                     bg.sprite = frameSp;
                     bg.type = Image.Type.Sliced;
-                    bg.pixelsPerUnitMultiplier = 2.0f;
+                    bg.pixelsPerUnitMultiplier = 3.8f;
                     bg.color = Color.Lerp(Color.white, qCol, offer.Quality >= EndlessV2Quality.Precious ? 0.50f : 0.25f);
                 }
                 else
@@ -176,16 +190,21 @@ namespace YanyiSandpan.Presentation
                     bg.color = qBg;
                 }
                 // 内衬暗底与品质氛围渐变
-                Image innerFill = ui.Box(card.Rect, "内衬底_" + slot, 14, 14, 460, 580, new Color(qBg.r, qBg.g, qBg.b, 0.86f), false);
+                Image innerFill = ui.Box(card.Rect, "内衬底_" + slot, 14, 14, 460, 580, Color.Lerp(GuijinTheme.Ink, qBg, .36f), false);
+                innerFill.sprite = GuijinTheme.Face(GuijinTheme.Finish.Lining);
                 innerFill.raycastTarget = false;
 
                 // 上半区水墨山影 + 武技意象暗纹（柔化不抢半身像）
-                Image wash = ui.Picture(card.Rect, "Game/UiSkin/cover_mountain_wash", 18, 18, 452, 232);
-                wash.preserveAspect = false;
-                wash.color = new Color(qCol.r * 0.55f, qCol.g * 0.55f, qCol.b * 0.55f, 0.42f);
-                wash.raycastTarget = false;
+                if (IsGuijin)
+                    GuijinTheme.LakeWindow(ui, card.Rect, 18, 18, 452, 232, slot * .5f);
+                else
+                {
+                    Image wash = ui.Picture(card.Rect, "Game/UiSkin/cover_mountain_wash", 18, 18, 452, 232);
+                    wash.preserveAspect = false;
+                    wash.color = new Color(qCol.r * .55f, qCol.g * .55f, qCol.b * .55f, .42f);
+                }
                 string artPath = UiSkin.EndlessSkillArtPath(offer.Title, offer.ActionTag, offer.IsBasicSkill ? offer.SkillSlot : (slot + 2), false);
-                Sprite artSp = ui.LoadSprite(artPath);
+                Sprite artSp = IsGuijin ? LoadV2SignatureSprite(h, 2) : ui.LoadSprite(artPath);
                 if (artSp != null)
                 {
                     Image artImg = ui.Box(card.Rect, "意象暗纹_" + slot, 48, 22, 392, 224, new Color(1f, 1f, 1f, 0.28f), false);
@@ -211,23 +230,30 @@ namespace YanyiSandpan.Presentation
                 }
 
                 // 武将半身像与名称
-                BustPortrait(card.Rect, h, d.Awaken[h], 164, 84, 160);
+                if (IsGuijin) Portrait(card.Rect, h, d.Awaken[h], 158, 70, 172, true);
+                else BustPortrait(card.Rect, h, d.Awaken[h], 164, 84, 160);
                 string subLabel = (offer.IsBasicSkill && offer.Quality != EndlessV2Quality.BasicSkill)
                     ? (hero.Name + " · 立招 · " + EndlessV2Defs.QualityName(offer.Quality))
                     : (hero.Name + " · " + EndlessV2Defs.QualityName(offer.Quality));
-                Type(card.Rect, subLabel, 24, 254, 440, 38, 23, qCol);
+                if (offer.IsBasicSkill)
+                {
+                    int n = v2.Heroes[h].BasicCount;
+                    subLabel = hero.Name + " · " + EndlessV2Defs.QualityName(offer.Quality) + "    " + n + "/3 → "
+                        + (n == 2 ? "可觉醒" : (n + 1) + "/3");
+                }
+                Type(card.Rect, subLabel, 24, 254, 440, 38, 25, Color.Lerp(qCol, silk, .32f));
                 BattleTypography.Display(Type(card.Rect, offer.Title, 24, 294, 440, 56, 35, silk), 35);
                 Line(card.Rect, 64, 356, 360, 1.8f, new Color(qCol.r, qCol.g, qCol.b, 0.85f));
 
                 // 三段式富文本亮色数字说明
-                string descRich = HighlightV2Numbers(offer.Description);
+                string descRich = HighlightV2Numbers(V2StudyDescription(offer));
                 string bonusLine = !string.IsNullOrEmpty(offer.BonusText)
                     ? offer.BonusText
                     : (offer.IsBasicSkill && offer.Quality != EndlessV2Quality.BasicSkill ? EndlessV2Defs.BasicQualityBonusText(offer.Quality) : "");
                 bool hasBonusPill = !string.IsNullOrEmpty(bonusLine);
-                Text descTxt = Type(card.Rect, descRich, 34, 368, 420, hasBonusPill ? 82 : 130, 23, UiFactory.Hex("FFF3D6"));
+                Text descTxt = Type(card.Rect, descRich, 34, 368, 420, hasBonusPill ? 82 : 130, 25, UiFactory.Hex("FFF3D6"));
                 descTxt.supportRichText = true;
-                descTxt.lineSpacing = 1.22f;
+                descTxt.lineSpacing = 1.05f;
 
                 if (hasBonusPill)
                 {
@@ -236,36 +262,43 @@ namespace YanyiSandpan.Presentation
                     if (pillSp != null) { pill.sprite = pillSp; pill.type = Image.Type.Sliced; }
                     pill.raycastTarget = false;
                     UiSkin.DrawRectBorder(ui, pill.rectTransform, "胶囊边", 0, 0, 432, 42, 1.4f, qCol);
-                    Text bonusTxt = Type(pill.transform, HighlightV2Numbers(bonusLine), 8, 0, 416, 42, 18, UiFactory.Hex("FFF3C4"));
+                    // 品质已在将名下标明，给绝世的第三项加成留出完整宽度。
+                    if (offer.IsBasicSkill && bonusLine.Contains("加成："))
+                        bonusLine = bonusLine.Substring(bonusLine.IndexOf("加成：", StringComparison.Ordinal) + 3);
+                    Text bonusTxt = Type(pill.transform, HighlightV2Numbers(bonusLine), 8, 0, 416, 42, 21, UiFactory.Hex("FFF3C4"));
+                    bonusTxt.resizeTextForBestFit = true;
+                    bonusTxt.resizeTextMinSize = 17;
+                    bonusTxt.resizeTextMaxSize = 21;
                     bonusTxt.supportRichText = true;
                     bonusTxt.raycastTarget = false;
                 }
 
                 // 底部统一研习价
-                var costBar = ui.Box(card.Rect, "V2费用底条", 44, 520, 400, 56, new Color(0.03f, 0.08f, 0.07f, 0.92f), false);
-                Line(costBar.transform, 0, 0, 400, 1.5f, qCol);
-                Type(costBar.transform, afford ? "研习  " + studyPrice + " 军功" : "军功不足  " + studyPrice, 0, 0, 400, 56, 27, afford ? gold : Mist);
+                var costBar = GuijinTheme.Plate(ui, card.Rect, "V2费用底条", 36, 512, 416, 72,
+                    afford ? GuijinTheme.Finish.Jade : GuijinTheme.Finish.Ink, 1.4f);
+                Type(costBar.transform, afford ? "研习  " + studyPrice + " 军功" : "军功不足  " + studyPrice, 0, 0, 416, 72, 29, afford ? gold : Mist);
 
                 // 右上角免费单槽锁卡按钮（独立于卡片 Button，避免误买）
-                string lockText = offer.Locked ? "🔒 已锁" : "锁卡";
-                var lockBtn = ui.Button(popup, lockText, x + 356, 248, 106, 42, () =>
+                string lockText = offer.Locked ? "已锁" : "锁卡";
+                var lockBtn = ui.Button(popup, lockText, x + 342, 300, 120, 64, () =>
                 {
                     if (mode != 2 || panel != popup || draft != d) return;
                     if (Session.ToggleEndlessV2Lock(slot)) { GameAudio.Button(); Show(2); }
-                }, offer.Locked ? new Color(0.55f, 0.39f, 0.08f, 0.96f) : new Color(0.08f, 0.16f, 0.15f, 0.92f), 20);
+                }, Color.clear, 23);
+                if (!ReduceFlash) lockBtn.Rect.gameObject.AddComponent<UiButtonJuice>();
                 lockBtn.Rect.name = "锁_" + slot;
-                UiSkin.DrawRectBorder(ui, lockBtn.Rect, "锁边", 0, 0, 106, 42, 1.8f, offer.Locked ? gold : Bronze);
-                lockBtn.Label.color = offer.Locked ? gold : silk;
+                UiSkin.ApplyButtonSkin(ui, lockBtn, offer.Locked ? UiSkin.BtnMist9Slice : UiSkin.BtnInk9Slice, 1.6f);
+                lockBtn.Label.color = offer.Locked ? GuijinTheme.Night : silk;
             }
 
             // 底部返回与免费/阶梯付费重抽键
-            Button(popup, "返回战场", 420, 886, 312, 104, () => Show(0), false, 30).Rect.name = "返回战场";
+            Button(popup, "返回战场", 420, 916, 312, 104, () => Show(0), false, 30).Rect.name = "返回战场";
 
             int refreshCost = v2.NextRefreshCost;
             bool freeRoll = v2.TotalFreeRefreshes > 0;
-            string rollText = freeRoll ? "免费重抽 (余 " + v2.TotalFreeRefreshes + " 次)" : "重抽  " + refreshCost + " 军功";
+            string rollText = HasOrdersUI ? BuildRc11RerollText(v2, d.Funds) : (freeRoll ? "免费重抽 (余 " + v2.TotalFreeRefreshes + " 次)" : "重抽  " + refreshCost + " 军功");
             bool canRoll = d.Pending < 0 && (freeRoll || d.Funds >= refreshCost);
-            var roll = Button(popup, rollText, 1140, 886, 380, 104, () =>
+            var roll = Button(popup, rollText, 1140, 916, 380, 104, () =>
             {
                 if (mode != 2 || panel != popup || draft != d) return;
                 if (Session.RefreshEndlessV2Offers())
@@ -294,7 +327,7 @@ namespace YanyiSandpan.Presentation
             string label = preview.Title;
             if (!Session.BuyEndlessV2Offer(slot)) { GameAudio.Reject(); return; }
             if (q >= EndlessV2Quality.Precious) GameAudio.PlayV2CardOpen(q);
-            else GameAudio.Button();
+            else GameAudio.PlayStudy();
             PlayV2UpgradePillar(h, q, label);
             if (draft.Pending >= 0) { Show(3); return; }
             Show(0);
@@ -326,6 +359,37 @@ namespace YanyiSandpan.Presentation
             return items.Count > 0 ? string.Join(" · ", items.ToArray()) : "尚未研习立招";
         }
 
+        private const string V2ExecuteDescription = "非首领低于 25% 血触发斩杀，对首领增伤 45%";
+        private const string V2SlayerDescription = "敌将/精锐受 3% 生命上限真伤，同目标间隔 0.8 秒";
+
+        private string V2SkillDescription(V2BasicSkillDef skill)
+        {
+            if (draft.CombatRevision >= EndlessDraft.V2CombatRevisionRc10)
+            {
+                switch (skill.Key)
+                {
+                    case "v2.huang.pierce": return "重箭威力提升，最多命中 5 人";
+                    case "v2.xiahou.longwave": return "震波半径扩大约 56%";
+                    case "v2.sx.nuke": return "轰击残血目标时扩大爆炸，最多命中 5 人";
+                    case "v2.zhang.collide": return "怒吼聚敌后追加一次范围伤害";
+                }
+            }
+            return skill.PlainDesc;
+        }
+
+        private string V2StudyDescription(V2Offer offer)
+        {
+            if (draft.CombatRevision < EndlessDraft.V2CombatRevisionRc10) return offer.Description;
+            if (offer.IsBasicSkill)
+                return V2SkillDescription(EndlessV2Defs.BasicSkills[offer.HeroId][offer.SkillSlot]);
+            var affix = EndlessV2Defs.FindAffix(offer.AffixId);
+            if (affix != null && affix.Kind == EndlessV2StatKind.MythicExecuteAndCdr)
+                return V2ExecuteDescription;
+            if (affix != null && affix.Kind == EndlessV2StatKind.MythicDragonSlayer)
+                return V2SlayerDescription;
+            return offer.Description;
+        }
+
         private void ShowV2Inspect(int h)
         {
             var d = draft;
@@ -341,10 +405,10 @@ namespace YanyiSandpan.Presentation
 
             var mythicRows = new List<string[]>();
             if (hs.HasMythicThunder) mythicRows.Add(new[] { "天雷震爆", "暴击在目标处劈下赤金天雷，造成 120% 范围震爆" });
-            if (hs.HasMythicEchoUlt) mythicRows.Add(new[] { "无双连发", "每第 3 次出手追加 100% 威力觉醒终结技" });
-            if (hs.HasMythicExecute) mythicRows.Add(new[] { "破军斩杀", "全冷却缩减 24%，低血小怪直接赤红斩杀" });
-            if (hs.HasMythicDragonSlayer) mythicRows.Add(new[] { "屠龙破军", "攻击敌将/精锐额外造成 3% 最大生命真实伤害" });
-            if (hs.HasMythicRouteApex) mythicRows.Add(new[] { "终极奥义", route == 2 ? "觉醒大招威力 ×2 且必定暴击，全伤 +35%" : "觉醒大招威力 ×2 且每 2 击释放，全伤 +35%" });
+            if (hs.HasMythicEchoUlt) mythicRows.Add(new[] { "无双连发", d.CombatRevision >= EndlessDraft.V2CombatRevisionRc7 ? "每第 3 击追加 35% 伤害残影" : "每第 3 次出手追加 100% 威力觉醒终结技" });
+            if (hs.HasMythicExecute) mythicRows.Add(new[] { "破军斩杀", V2ExecuteDescription });
+            if (hs.HasMythicDragonSlayer) mythicRows.Add(new[] { "屠龙破军", V2SlayerDescription });
+            if (hs.HasMythicRouteApex) mythicRows.Add(new[] { "终极奥义", route == 2 ? "攻击 +25% · 全伤 +35% · 强化大招与暴击" : "攻击 +25% · 全伤 +35% · 每 2 击释放强化大招" });
             int routeSpec = hs.RouteSpecialACount + hs.RouteSpecialBCount;
             if (routeSpec > 0) mythicRows.Add(new[] { "路线专属强化", "已叠加 ×" + routeSpec + "（每层额外攻击 +15%）" });
 
@@ -359,13 +423,13 @@ namespace YanyiSandpan.Presentation
             float panelH = Mathf.Min(940f, headerH + statsH + listHeaderH + basicRowCount * 44f + mythicGap + footerH);
 
             int seatPos = d.Roster.IndexOf(h);
-            float x = BattleSession.EndlessPostPosition(Math.Max(0, seatPos)).X < 960 ? 1264 : 36;
+            float x = Session.PostPosition(Math.Max(0, seatPos)).X < 960 ? 1264 : 36;
             foreach (Vector2 feet in bossFeet)
                 if (feet.x >= x - 90 && feet.x <= x + panelW + 90) { x = x < 960 ? 1264 : 36; break; }
             float y = Mathf.Clamp(520f - panelH * 0.5f, 64f, 1016f - panelH);
 
             Remove(inspection);
-            inspection = ui.Box(hud, "V2临阵武技", x, y, panelW, panelH, new Color(0.019f, 0.085f, 0.086f, 0.93f)).rectTransform;
+            inspection = ui.Box(hud, "V2临阵武技", x, y, panelW, panelH, IsGuijin ? new Color(.027f,.073f,.13f,.97f) : new Color(0.019f, 0.085f, 0.086f, 0.93f)).rectTransform;
             var p = inspection;
             inspectHome = p.anchoredPosition;
             inspectFade = p.gameObject.AddComponent<CanvasGroup>();
@@ -437,7 +501,7 @@ namespace YanyiSandpan.Presentation
                 {
                     if (i % 2 == 0) ui.Box(p, "V2立招行底_" + i, 18, ly, panelW - 36f, 41, new Color(0.51f, 0.82f, 0.72f, 0.08f), false);
                     Type(p, "[" + learnedList[i].Name + "]", 26, ly, 152, 41, 20, gold, TextAnchor.MiddleLeft);
-                    Text ld = Type(p, learnedList[i].PlainDesc, 178, ly, 420, 41, 18, UiFactory.Hex("F6F1E2"), TextAnchor.MiddleLeft);
+                    Text ld = Type(p, V2SkillDescription(learnedList[i]), 178, ly, 420, 41, 18, UiFactory.Hex("F6F1E2"), TextAnchor.MiddleLeft);
                     ld.horizontalOverflow = HorizontalWrapMode.Wrap;
                     ly += 44f;
                 }
@@ -472,32 +536,24 @@ namespace YanyiSandpan.Presentation
             foreach (int hero in draft.Roster) sum += Session.EndlessDamage[hero];
             float share = sum > 0 ? (float)(Session.EndlessDamage[h] / sum) : 0f;
             int route = draft.Awaken[h];
-            bool rc5 = draft.CombatRevision >= EndlessDraft.V2CombatRevisionRc5;
             bool innateBk = EndlessV2Defs.HasInnateBossKiller(h, route);
-            float roleMul = rc5 ? EndlessV2Defs.RolePower(h, route, draft.CombatRevision, true) : 1.0f;
-            float innateBkBonus = rc5 ? EndlessV2Defs.BossKillerBonusPctRc5 : EndlessV2Defs.BossKillerBonusPct;
-            float innatePen = rc5 ? EndlessV2Defs.BossKillerArmorPenPctRc5 : EndlessV2Defs.BossKillerArmorPenPct;
-            float totalBossBonus = hs.BossElitePct + (innateBk ? innateBkBonus : 0f);
+            float roleMul = EndlessV2Defs.RolePower(h, route, draft.CombatRevision, true);
+            float innatePen = draft.CombatRevision >= EndlessDraft.V2CombatRevisionRc5 ? EndlessV2Defs.BossKillerArmorPenPctRc5 : EndlessV2Defs.BossKillerArmorPenPct;
             float totalPen = Mathf.Min(1f, hs.ArmorPenPct + (innateBk ? innatePen : 0f));
             float effCrit, critMult;
             Session.ComputeV2CritStats(h, out effCrit, out critMult);
             float interval = Session.ComputeV2AttackInterval(h);
             float areaPct = (Session.ComputeV2AreaScale(h) - 1f) * 100f;
-            float cdrPct = (1f - Session.ComputeV2CooldownMul(h)) * 100f;
 
             if (v2InspectLeft != null)
-                v2InspectLeft.text = rc5
-                    ? string.Format(
-                        "攻击 <color=#7BFFB8>+{0:0}%</color> · " + (IsRc6 ? "对兵单发" : "单发") + " <color=#FFD67A>{1:0.00}×</color>\n暴击 <color=#F4C760>{2:0}%</color> · 暴伤 <color=#F4C760>{3:0}%</color>\n破将/精锐 <color=#FF8C7A>{4}</color>",
-                        hs.AtkPct * 100f, roleMul, effCrit * 100f, critMult * 100f,
-                        innateBk ? ("×1.55 独立" + (hs.BossElitePct > 0f ? string.Format(" (+{0:0}%)", hs.BossElitePct * 100f) : "")) : string.Format("+{0:0}%", hs.BossElitePct * 100f))
-                    : string.Format(
-                        "攻击 <color=#7BFFB8>+{0:0}%</color>\n暴击 <color=#F4C760>{1:0}%</color> · 暴伤 <color=#F4C760>{2:0}%</color>\n破将/精锐 <color=#FF8C7A>+{3:0}%</color>",
-                        hs.AtkPct * 100f, effCrit * 100f, critMult * 100f, totalBossBonus * 100f);
+                v2InspectLeft.text = string.Format(
+                    "攻击 <color=#7BFFB8>+{0:0}%</color> · 对兵单发 <color=#FFD67A>{1:0.00}×</color>\n暴击 <color=#F4C760>{2:0}%</color> · 暴伤 <color=#F4C760>{3:0}%</color>\n破将/精锐 <color=#FF8C7A>{4}</color>",
+                    hs.AtkPct * 100f, roleMul, effCrit * 100f, critMult * 100f,
+                    innateBk ? ("×1.55 独立" + (hs.BossElitePct > 0f ? string.Format(" (+{0:0}%)", hs.BossElitePct * 100f) : "")) : string.Format("+{0:0}%", hs.BossElitePct * 100f));
             if (v2InspectRight != null)
                 v2InspectRight.text = string.Format(
-                    "攻速 <color=#7BFFB8>+{0:0}%</color>（{1:0.00}秒/击）\n范围 <color=#7BFFB8>+{2:0}%</color> · 冷却 <color=#7BFFB8>-{3:0}%</color>\n破甲穿透 <color=#FF8C7A>{4:0}%</color>{5}",
-                    hs.SpeedPct * 100f, interval, areaPct, cdrPct, totalPen * 100f, (rc5 && innateBk) ? (IsRc6 ? " · 碎伤1.2%" : " · 碎伤1.5%") : "");
+                    "攻速 <color=#7BFFB8>+{0:0}%</color>（{1:0.00}秒/击）\n范围 <color=#7BFFB8>+{2:0}%</color> · 已出手 <color=#7BFFB8>{3}</color> 次\n破甲穿透 <color=#FF8C7A>{4:0}%</color>{5}",
+                    hs.SpeedPct * 100f, interval, areaPct, hs.AttackCounter, totalPen * 100f, innateBk ? " · 碎伤1.2%" : "");
             if (v2InspectAura != null)
                 v2InspectAura.text = string.Format("全军号令光环：攻+{0:0}% · 暴+{1:0}% · 速+{2:0}%",
                     v2.TeamAuraAtkPct * 100f, v2.TeamAuraCritPct * 100f, v2.TeamAuraSpeedPct * 100f);

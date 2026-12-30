@@ -8,6 +8,67 @@ namespace YanyiSandpan.Domain
     {
         public EndlessDraft Endless { get; private set; }
         private static readonly Point2[] endlessPosts = { new Point2(734, 399), new Point2(1240, 405), new Point2(916, 655), new Point2(556, 612), new Point2(1390, 612) };
+        private Point2[] sessionPosts = endlessPosts;
+        public bool IsDiexia { get; private set; }
+
+        public Point2 PostPosition(int seat)
+        {
+            return sessionPosts[Math.Max(0, Math.Min(sessionPosts.Length - 1, seat))];
+        }
+
+        // 叠峡原画 1870 × 841，横向居中铺至 2400 × 1080，两翼各出血 240。
+        private static Point2 Ford(int x, int y)
+        {
+            return new Point2(x * (2400f / 1870f) - 240f, y * (1080f / 841f));
+        }
+
+        // 在关卡副本上建路。正式新局、断点回放和独立演练共用同一条路与五座阵台。
+        private static void BuildDiexiaRoad(GameDatabase db, LevelDefinition copy)
+        {
+            var source = db.FindLevel("huangjin");
+            if (copy == null || copy == source || copy.Id != "huangjin" || copy.Routes.Count != 1 ||
+                copy.Routes[0].Id != "u_road" || copy.Routes[0] == source.Routes[0])
+                throw new ArgumentException("叠峡需要黄巾单路副本");
+            copy.Routes[0].Points = new List<Point2>
+            {
+                Ford(371, 123), Ford(382, 139), Ford(427, 151), Ford(451, 172), Ford(449, 191), Ford(430, 208),
+                Ford(397, 228), Ford(382, 254), Ford(405, 274), Ford(430, 286), Ford(505, 303), Ford(571, 321),
+                Ford(657, 351), Ford(730, 365), Ford(802, 354), Ford(866, 323), Ford(991, 284), Ford(1065, 278),
+                Ford(1153, 277), Ford(1174, 242), Ford(1165, 197), Ford(1177, 163), Ford(1221, 140), Ford(1289, 128),
+                Ford(1369, 127), Ford(1430, 135), Ford(1484, 154), Ford(1534, 187), Ford(1552, 230), Ford(1536, 289),
+                Ford(1513, 326), Ford(1473, 365), Ford(1418, 393), Ford(1356, 414), Ford(1260, 425), Ford(1187, 420),
+                Ford(1135, 411), Ford(1095, 413), Ford(1034, 426), Ford(950, 457), Ford(878, 483), Ford(714, 490),
+                Ford(666, 479), Ford(605, 450), Ford(553, 428), Ford(496, 421), Ford(425, 429), Ford(366, 449),
+                Ford(333, 484), Ford(332, 512), Ford(353, 547), Ford(388, 573), Ford(461, 586), Ford(547, 591),
+                Ford(632, 605), Ford(717, 633), Ford(794, 651), Ford(887, 660), Ford(954, 655), Ford(988, 651),
+                Ford(1053, 634), Ford(1148, 607), Ford(1215, 596), Ford(1274, 594), Ford(1326, 601), Ford(1390, 620),
+                Ford(1435, 634), Ford(1477, 612)
+            };
+        }
+
+        public static BattleSession CreateDiexia(GameDatabase db, LevelDefinition copy, int seed)
+        {
+            return CreateEndlessOnRoad(db, copy, seed, EndlessRoster.MaxPool, EndlessDraft.V2RulesVersion,
+                EndlessDraft.V2CombatRevision, true);
+        }
+
+        public static BattleSession CreateDiexiaTrial(GameDatabase db, LevelDefinition copy, int seed)
+        {
+            var session = CreateDiexia(db, copy, seed);
+            // 试玩提供五将齐备的开场。招募沿用战斗逻辑，补足每席的费用。
+            foreach (int hero in new[] { 0, 1, 2, 3, 5 })
+            {
+                var draft = session.Endless;
+                draft.Opening.Clear();
+                draft.Opening.Add(hero);
+                draft.Earn(draft.Price - draft.Funds);
+                bool hired = draft.Roster.Count == 0 ? session.HireEndlessOpening(hero) : session.HireEndlessChoice(hero, draft.Roster.Count);
+                if (!hired)
+                    throw new InvalidOperationException("叠峡演练组队失败");
+            }
+            return session;
+        }
+
         private readonly float[] readyEndless = new float[EndlessRoster.MaxPool];
         private readonly List<EndlessCommand> endlessJournal = new List<EndlessCommand>();
         private bool EndlessReplaying;
@@ -21,6 +82,8 @@ namespace YanyiSandpan.Domain
         public bool EndlessCombatRevisionAmbiguous { get; private set; }
         // 命令头区分 RC1 与未带此标记的旧演武回放，不改旧存档字段。
         private const int EndlessRc1Header = 9;
+        // 沿用命令头，1 为原路，2 为叠峡。旧客户端无法识别新头，避免误用原路续守。
+        private const int OriginalRoad = 1, DiexiaRoad = 2;
         private bool endlessRc1;
         private Point2? endlessFocus;
         private int endlessFocusSeat = -1;
@@ -220,7 +283,8 @@ namespace YanyiSandpan.Domain
                 V2PityRed = Endless.V2Rules && Endless.V2 != null ? Endless.V2.PityRed : 0,
                 V2TotalBuys = Endless.V2Rules && Endless.V2 != null ? Endless.V2.TotalBuys : 0,
                 V2MythicCycleMask = Endless.V2Rules && Endless.V2 != null ? Endless.V2.MythicCycleMask : 0,
-                Rc7State = IsV2Rc7 ? CaptureRc7State() : null
+                Rc7State = IsV2Rc7 ? CaptureRc7State() : null,
+                OrderState = HasOrderSystem ? CaptureOrderState() : null
             };
         }
         private bool ApplyEndlessCommand(EndlessCommand cmd)
@@ -257,7 +321,13 @@ namespace YanyiSandpan.Domain
                 case Rc7UpgradeCommand: return cmd.Arg >= 0 && cmd.Arg <= 1023 &&
                     ChooseRc7Upgrade(cmd.Arg & 3, ((cmd.Arg >> 2) & 15) - 1, ((cmd.Arg >> 6) & 15) - 1);
                 case Rc7FocusCommand: return SetRc7FocusEnemy(cmd.Arg);
-                case EndlessRc1Header: return cmd.Time == 0 && cmd.Arg == 1;
+                case OrderVolleyCommand:
+                case OrderReservedCaptureCommand:
+                case OrderGuardCommand:
+                case ContractSelectCommand:
+                case FordEventCommand:
+                    return ApplyOrderCommand(cmd);
+                case EndlessRc1Header: return cmd.Time == 0 && cmd.Arg == (IsDiexia ? DiexiaRoad : OriginalRoad);
             }
             return false;
         }
@@ -295,8 +365,11 @@ namespace YanyiSandpan.Domain
             if (cp == null || cp.Version != 1 || cp.Ended || cp.Roster == null || cp.Roster.Length == 0 ||
                 cp.Roster.Length > EndlessRoster.MaxSeats || cp.PoolSize < 3 || cp.PoolSize > EndlessRoster.MaxPool ||
                 float.IsNaN(cp.Time) || float.IsInfinity(cp.Time) || cp.Time < 0) return false;
-            hasRc1Header = cp.Commands != null && cp.Commands.Length > 0 && cp.Commands[0] != null &&
-                cp.Commands[0].Type == EndlessRc1Header && cp.Commands[0].Time == 0 && cp.Commands[0].Arg == 1;
+            var header = cp.Commands != null && cp.Commands.Length > 0 ? cp.Commands[0] : null;
+            hasRc1Header = header != null && header.Type == EndlessRc1Header;
+            if (hasRc1Header && (header.Time != 0 || (header.Arg != OriginalRoad && header.Arg != DiexiaRoad))) return false;
+            if (hasRc1Header && header.Arg == DiexiaRoad && (cp.DraftRules != EndlessDraft.V2RulesVersion ||
+                cp.CombatRevision < EndlessDraft.V2CombatRevisionRc10 || cp.PoolSize != EndlessRoster.MaxPool)) return false;
             // 旧 RC1 断点没有抽将规则版本，按原顺序回放；DraftRules 同时标记旧局战斗规则版本，续守沿用原值。
             if (cp.DraftRules > EndlessDraft.V2RulesVersion || cp.DraftRules < 0 || (cp.DraftRules >= 5 && (!hasRc1Header || cp.Offers == null))) return false;
             draftRules = hasRc1Header && cp.DraftRules > 0 ? cp.DraftRules : 1;
@@ -312,6 +385,7 @@ namespace YanyiSandpan.Domain
                 if (cp.V2PityGold < 0 || cp.V2PityRed < 0 || cp.V2TotalBuys < 0) return false;
                 if (cp.V2MythicCycleMask < 0 || cp.V2MythicCycleMask >= (1 << EndlessRoster.MaxPool)) return false;
                 if (cp.CombatRevision >= EndlessDraft.V2CombatRevisionRc7 && cp.Rc7State == null) return false;
+                if (cp.CombatRevision >= EndlessDraft.V2CombatRevisionRc11 && cp.OrderState == null) return false;
             }
             else if (draftRules == EndlessDraft.V13RulesVersion)
             {
@@ -361,7 +435,8 @@ namespace YanyiSandpan.Domain
         {
             matchedPrevious = false;
             if (copy == null) return null;
-            var s = CreateEndlessWithRevision(db, copy, cp.Seed, cp.PoolSize, draftRules, combatRevision);
+            bool diexia = hasRc1Header && cp.Commands[0].Arg == DiexiaRoad;
+            var s = CreateEndlessOnRoad(db, copy, cp.Seed, cp.PoolSize, draftRules, combatRevision, diexia);
             s.EndlessReplaying = true;
             s.endlessJournal.Clear();
             s.endlessRc1 = hasRc1Header;
@@ -429,6 +504,12 @@ namespace YanyiSandpan.Domain
                     int[] state = CaptureRc7State();
                     if (cp.Rc7State == null || state.Length != cp.Rc7State.Length) return false;
                     for (int i = 0; i < state.Length; i++) if (state[i] != cp.Rc7State[i]) return false;
+                }
+                if (IsV2Rc11)
+                {
+                    int[] oState = CaptureOrderState();
+                    if (cp.OrderState == null || oState.Length != cp.OrderState.Length) return false;
+                    for (int i = 0; i < oState.Length; i++) if (oState[i] != cp.OrderState[i]) return false;
                 }
             }
             // 规则 7 额外校验物理席位映射、换位状态与候选批次。
@@ -551,16 +632,25 @@ namespace YanyiSandpan.Domain
         }
         private static BattleSession CreateEndlessWithRevision(GameDatabase db, LevelDefinition copy, int seed, int poolSize, int draftRules, int combatRevision)
         {
+            return CreateEndlessOnRoad(db, copy, seed, poolSize, draftRules, combatRevision, false);
+        }
+
+        private static BattleSession CreateEndlessOnRoad(GameDatabase db, LevelDefinition copy, int seed, int poolSize, int draftRules, int combatRevision, bool diexia)
+        {
             if (copy == db.FindLevel("huangjin")) throw new ArgumentException("需要关卡副本");
+            if (diexia) BuildDiexiaRoad(db, copy);
             BuildDrill(copy); copy.TacticDraft.Enabled = false;
             string[] baseRoster = { "guan_yu", "zhao_yun", "zhou_yu", "zhang_fei", "ma_chao" };
             var s = new BattleSession(db, copy, baseRoster);
             s.Endless = new EndlessDraft(seed, poolSize, draftRules, combatRevision);
             s.Rc7SpecialWavesEnabled = s.IsV2Rc7;
+            if (s.IsV2Rc11) s.InitOrderSystem();
             if (draftRules == EndlessDraft.V13RulesVersion) s.V13Config = EndlessV13Config.ForRevision(combatRevision);
             if (draftRules == EndlessDraft.V2RulesVersion) copy.WavePacing.CountdownSeconds = EndlessV2Defs.WaveRestSeconds;
             s.endlessRc1 = true;
-            s.LogEndlessCommand(EndlessRc1Header, 1);
+            s.IsDiexia = diexia;
+            if (diexia) s.sessionPosts = new[] { Ford(729, 226), Ford(540, 244), Ford(1306, 241), Ford(599, 539), Ford(1184, 546) };
+            s.LogEndlessCommand(EndlessRc1Header, diexia ? DiexiaRoad : OriginalRoad);
             s.IsDrill = true;
             return s;
         }
@@ -596,7 +686,7 @@ namespace YanyiSandpan.Domain
             {
                 int h = draft.Roster[i];
                 if (h < 0 || h >= draft.PoolSize) return false;
-                Heroes.Add(new HeroUnit { Definition = database.FindHero(EndlessRoster.Get(h).Id), Position = endlessPosts[draft.V13Rules ? Math.Max(0, draft.PhysicalSeatOf(h)) : i], SlotId = (draft.V13Rules ? Math.Max(0, draft.PhysicalSeatOf(h)) : i) + 1 });
+                Heroes.Add(new HeroUnit { Definition = database.FindHero(EndlessRoster.Get(h).Id), Position = PostPosition(draft.V13Rules ? draft.PhysicalSeatOf(h) : i), SlotId = (draft.V13Rules ? Math.Max(0, draft.PhysicalSeatOf(h)) : i) + 1 });
                 readyEndless[h] = Time + .18f;
             }
             return true;
@@ -604,7 +694,7 @@ namespace YanyiSandpan.Domain
         private void AddEndlessHero(int h)
         {
             int seat = Endless.V13Rules ? Math.Max(0, Endless.PhysicalSeatOf(h)) : Endless.Roster.Count - 1;
-            Heroes.Add(new HeroUnit { Definition = database.FindHero(EndlessRoster.Get(h).Id), Position = endlessPosts[Math.Min(seat, endlessPosts.Length - 1)], SlotId = seat + 1 });
+            Heroes.Add(new HeroUnit { Definition = database.FindHero(EndlessRoster.Get(h).Id), Position = PostPosition(seat), SlotId = seat + 1 });
             readyEndless[h] = Time + .18f;
         }
         private HeroUnit EndlessUnit(int h)

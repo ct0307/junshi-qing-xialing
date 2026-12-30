@@ -51,7 +51,7 @@ namespace YanyiSandpan.Presentation
             public Color Tint;
             public Sprite[] Frames;
             public float FrameDuration;
-            public bool LoopFrames, AlignToDir, SigBloom;
+            public bool LoopFrames, AlignToDir, SigBloom, IsMissile;
         }
 
         private sealed class V2FireZoneView
@@ -86,6 +86,7 @@ namespace YanyiSandpan.Presentation
         private Texture2D v2SignatureTex;
         private readonly Sprite[] v2SignatureSprites = new Sprite[EndlessRoster.MaxPool * 3];
         private int v2LoadedSignatureCount;
+        private bool nightSignature;
 
         public int V2LoadedSignatureSpriteCount
         {
@@ -164,6 +165,8 @@ namespace YanyiSandpan.Presentation
             if (v2XiahouGuardBand != null) { Remove(v2XiahouGuardBand.rectTransform); v2XiahouGuardBand = null; }
             V2DashTriggerCount = 0;
             V2AwakenTransformCount = 0;
+            Array.Clear(veilPulse, 0, veilPulse.Length);
+            Array.Clear(nextEmber, 0, nextEmber.Length);
             V2SynergyBeamCount = 0;
             V2CalloutSpawnCount = 0;
             v2SpeedStep = 0;
@@ -172,7 +175,14 @@ namespace YanyiSandpan.Presentation
 
         private void EnsureV2SignatureSprites()
         {
-            if (v2LoadedSignatureCount >= EndlessRoster.MaxPool * 3) return;
+            if (v2LoadedSignatureCount >= EndlessRoster.MaxPool * 3 && nightSignature == IsGuijin) return;
+            if (nightSignature != IsGuijin)
+            {
+                Array.Clear(v2SignatureSprites, 0, v2SignatureSprites.Length);
+                v2LoadedSignatureCount = 0;
+                nightSignature = IsGuijin;
+            }
+            if (IsGuijin) { LoadNightEffects(); return; }
             if (v2SignatureTex == null) v2SignatureTex = Resources.Load<Texture2D>("Game/Endless/Vfx/Signature");
             if (v2SignatureTex == null || v2SignatureTex.width <= 0 || v2SignatureTex.height <= 0) return;
             int cellW = v2SignatureTex.width / 8;
@@ -311,10 +321,13 @@ namespace YanyiSandpan.Presentation
             for (int i = 0; i < v2SpritePool.Count; i++)
             {
                 if (!v2SpritePool[i].Active) { fx = v2SpritePool[i]; break; }
+                if (v2SpritePool[i].IsMissile && playTime < v2SpritePool[i].StartTime + v2SpritePool[i].Duration) continue;
                 if (v2SpritePool[i].StartTime < oldest) { oldest = v2SpritePool[i].StartTime; oldestIdx = i; }
             }
+            if (fx == null && oldest == float.MaxValue) return null;
             if (fx == null) fx = v2SpritePool[oldestIdx];
 
+            fx.IsMissile = false;
             fx.Active = true;
             fx.Start = start;
             fx.End = end;
@@ -359,7 +372,7 @@ namespace YanyiSandpan.Presentation
             }
         }
 
-        private V2SpriteFx SpawnV2GroundRing(Vector2 at, float width, float height, float duration, Color tint, float startScale, float endScale)
+        private V2SpriteFx SpawnV2GroundRing(Vector2 at, float width, float height, float duration, Color tint, float startScale, float endScale, bool fitPlatform = false)
         {
             EnsureV2GroundRingPool();
             Sprite ringSp = ui.LoadSprite(UiSkin.NodeGlowRing);
@@ -392,6 +405,8 @@ namespace YanyiSandpan.Presentation
             fx.Tint = tint;
             fx.Alpha = tint.a;
             fx.StartAngle = 0f;
+            // 对象池复用时恢复普通命中圈的比例，阵台光圈按地面透视压扁。
+            fx.Pic.preserveAspect = !fitPlatform;
             fx.Pic.sprite = ringSp;
             fx.Pic.color = tint;
             fx.Pic.rectTransform.sizeDelta = new Vector2(width, height);
@@ -552,7 +567,7 @@ namespace YanyiSandpan.Presentation
             if (amount <= 0f) return;
             EnsureV2DamagePool();
             if (v2DamagePool[0] == null) return;
-            if (IsRc7 && critTier == 0 && enemyId > 0)
+            if (IsV2 && critTier == 0 && enemyId > 0)
             {
                 foreach (V2DamageSlot entry in v2DamagePool)
                 {
@@ -564,6 +579,17 @@ namespace YanyiSandpan.Presentation
                 }
             }
 
+            // 只限制夜战同一区域内同时显示的飘字，不改变伤害或击破结算。
+            if (IsGuijin && enemyId > 0 && critTier < 2)
+            {
+                int nearby = 0;
+                foreach (var label in v2DamagePool)
+                {
+                    if (!label.Active || label.CritTier < critTier) continue;
+                    if (Mathf.Abs(label.Origin.x - worldPos.x) < 144 && Mathf.Abs(label.Origin.y - worldPos.y + 90) < 95)
+                        if (++nearby >= (critTier == 0 ? (Session.IsDiexia ? 1 : 2) : 1)) return;
+                }
+            }
             int chosen = -1;
             for (int i = 0; i < V2DamagePoolSize; i++)
             {
@@ -597,6 +623,11 @@ namespace YanyiSandpan.Presentation
             slot.Duration = critTier >= 2 ? 0.85f : critTier == 1 ? 0.72f : 0.52f;
             float spreadX = ((chosen * 71) % 210) - 105f;
             float spreadY = -((chosen * 37) % 126) - 34f;
+            if (IsGuijin)
+            {
+                spreadX *= .62f;
+                spreadY = critTier > 0 ? -104 : -66 - (chosen % 3) * 13;
+            }
             slot.Origin = worldPos + new Vector2(spreadX, spreadY);
             slot.VelX = spreadX * 0.58f;
             slot.VelY = critTier >= 2 ? 126f : critTier == 1 ? 108f : 86f;
@@ -612,8 +643,8 @@ namespace YanyiSandpan.Presentation
             }
             else if (critTier == 1)
             {
-                slot.Label.fontSize = 36;
-                slot.Label.text = "暴 " + numStr;
+                slot.Label.fontSize = IsGuijin ? 31 : 36;
+                slot.Label.text = IsGuijin ? numStr : "暴 " + numStr;
                 slot.Label.color = UiFactory.Hex("F4C760");
                 if (ol != null) ol.effectDistance = new Vector2(1.8f, -1.8f);
             }
@@ -760,6 +791,9 @@ namespace YanyiSandpan.Presentation
             if (stable == null || heroId < 0 || heroId >= EndlessRoster.MaxPool || string.IsNullOrEmpty(text)) return false;
             if (!bypassCooldown && playTime < v2CalloutReadyAt[heroId]) return false;
 
+            // 多将同场只报一次普通绝技，其他武将由头像亮边提示，保留高优先级预警和觉醒。
+            if (CoordinatedBattle && !bypassCooldown && priority <= 80 && v2Callouts.Count > 0)
+                return false;
             if (v2Callouts.Count >= V2MaxCallouts)
             {
                 int dropIdx = -1;
@@ -780,7 +814,7 @@ namespace YanyiSandpan.Presentation
 
             int seat = draft != null ? draft.Roster.IndexOf(heroId) : 0;
             if (seat < 0) seat = 0;
-            Vector2 home = Spot(BattleSession.EndlessPostPosition(seat));
+            Vector2 home = Spot(Session.PostPosition(seat));
             bool onRight = home.x > 960f;
             float width = 360f, height = 94f;
             float x = onRight ? (home.x - 92f - width) : (home.x + 92f);
@@ -789,7 +823,7 @@ namespace YanyiSandpan.Presentation
             x = Mathf.Clamp(x, 36f, 1884f - width);
             y = Mathf.Clamp(y, 134f, 822f - height);
             // 喊招只在创建时避开正在飘起的大字，避免逐帧追着数字跳动。
-            if (IsRc6)
+            if (IsV2)
                 foreach (var damage in v2DamagePool)
                 {
                     if (damage == null || !damage.Active || damage.CritTier < 2) continue;
@@ -799,6 +833,12 @@ namespace YanyiSandpan.Presentation
                     x = Mathf.Clamp(center - width * .5f, 36f, 1884f - width);
                 }
 
+            if (CoordinatedBattle && v2Callouts.Count > 0)
+            {
+                Vector2 other = v2Callouts[0].Anchor;
+                if (Mathf.Abs(other.x-x) < width && Mathf.Abs(other.y+y) < height)
+                    y = -other.y > 242 ? -other.y-height-10 : -other.y+height+10;
+            }
             Color accent = priority >= 95 ? UiFactory.Hex("F4C760")
                 : priority >= 88 ? UiFactory.Hex("FF7466")
                 : V2HeroDamageTint(heroId);
@@ -909,6 +949,22 @@ namespace YanyiSandpan.Presentation
             if (st == null) { st = new V2StanceState(); v2Stance[h] = st; }
             float facing = face[h] == 0 ? 1f : face[h];
             float elapsed = playTime - st.CastStart;
+            if (IsGuijin)
+            {
+                // 动作按当前姿势对齐脚点，关羽保持稳立。
+                rt.localScale = Vector3.one;
+                rt.localRotation = Quaternion.identity;
+                Position(rt, home + new Vector2(0f, 1.2f * Mathf.Sin(now * 2f + h)));
+                UpdateV2HeroAura(h, home, aura, now, st);
+                if (poses[h,0]) DrawStrike(h,home,rt);
+                if (h == 0 && originalLook[h])
+                {
+                    rt.sizeDelta = Vector2.one * 176;
+                    Pivot(rt,.5f,.04f);
+                }
+                if (nightCrests[h]) AnimateVeil(h, originalLook[h] ? 0 : draft.Awaken[h], home, nightCrests[h], aura);
+                return;
+            }
 
             Vector2 offset = Vector2.zero;
             float tilt = 0f;
@@ -945,12 +1001,19 @@ namespace YanyiSandpan.Presentation
             UpdateV2HeroAura(h, home, aura, now, st);
         }
 
+        // 顶栏下方留出整段上浮距离，避免上排武将的文字刚出现就被裁掉。
+        private static float UpgradeLabelY(float seatY, float progress)
+        {
+            const float rise = 65f;
+            return Mathf.Max(96f + rise, seatY - 245f) - progress * rise;
+        }
+
         private void PlayV2UpgradePillar(int heroId, EndlessV2Quality quality, string shortLabel)
         {
             if (air == null || draft == null) return;
             int seat = draft.Roster.IndexOf(heroId);
             if (seat < 0) return;
-            Vector2 p = Spot(BattleSession.EndlessPostPosition(seat));
+            Vector2 p = Spot(Session.PostPosition(seat));
             Color col = V2QualityColor(quality);
             Sprite glowSp = ui.LoadSprite(UiSkin.HeroAuraGlow);
             Sprite ringSp = ui.LoadSprite(UiSkin.NodeGlowRing);
@@ -972,7 +1035,7 @@ namespace YanyiSandpan.Presentation
             Position(ring.rectTransform, p);
             ring.rectTransform.localScale = new Vector3(0.65f, 0.65f * 0.56f, 1f);
 
-            Text txt = Type(stable != null ? stable : air, "【" + EndlessV2Defs.QualityName(quality) + "】" + shortLabel, p.x - 170f, p.y - 245f, 340f, 48f, 27, col);
+            Text txt = Type(stable != null ? stable : air, "【" + EndlessV2Defs.QualityName(quality) + "】" + shortLabel, p.x - 170f, UpgradeLabelY(p.y, 0f), 340f, 48f, 27, col);
             txt.raycastTarget = false;
             txt.horizontalOverflow = HorizontalWrapMode.Overflow;
             InkShadow(txt);
@@ -982,11 +1045,15 @@ namespace YanyiSandpan.Presentation
         private void PlayV2AwakenTransform(int heroId, int route)
         {
             V2AwakenTransformCount++;
+            PulseAwakening(heroId, route, true);
             int seat = draft != null ? draft.Roster.IndexOf(heroId) : -1;
             if (seat >= 0 && seat < v2SeatFlashUntil.Length) v2SeatFlashUntil[seat] = playTime + 0.45f;
             string ult = EndlessRoster.Get(heroId).Ultimates[Mathf.Clamp(route - 1, 0, 1)];
-            PlayV2UpgradePillar(heroId, EndlessV2Quality.Precious, "觉醒 · " + ult + "！");
+            // 已有贴身觉醒演出的武将不再叠通用光柱和第二个脚环。
+            if (AwakeningIndex(heroId,route) < 0 || !poses[heroId,0])
+                PlayV2UpgradePillar(heroId, EndlessV2Quality.Precious, "觉醒 · " + ult + "！");
             SpawnV2Callout(heroId, ult + "！", 95, true);
+            GameAudio.PlayGuijinAwakening();
             GameAudio.PlayHeroUltVoice(EndlessRoster.Get(heroId).Id, 95, true);
             if (!ReduceFlash) flashPower = Mathf.Max(flashPower, 0.24f);
             Announce(EndlessRoster.Get(heroId).Name + " 原地觉醒 · " + ult + "！");
@@ -1030,7 +1097,7 @@ namespace YanyiSandpan.Presentation
                 if (fx.Floating != null)
                 {
                     fx.Floating.color = new Color(fx.Hue.r, fx.Hue.g, fx.Hue.b, a);
-                    fx.Floating.rectTransform.anchoredPosition = new Vector2(fx.At.x - 170f, -(fx.At.y - 245f - t * 65f));
+                    fx.Floating.rectTransform.anchoredPosition = new Vector2(fx.At.x - 170f, -UpgradeLabelY(fx.At.y, t));
                 }
             }
         }
@@ -1059,19 +1126,42 @@ namespace YanyiSandpan.Presentation
         private void HandleV2Event(BattleEvent ev)
         {
             if (ev == null) return;
-            if (IsRc7 && (ev.Kind.StartsWith("rc7_", StringComparison.Ordinal) || ev.Kind.StartsWith("rc8_", StringComparison.Ordinal)))
+            if (IsV2 && (ev.Kind.StartsWith("rc7_", StringComparison.Ordinal) || ev.Kind.StartsWith("rc8_", StringComparison.Ordinal)))
                 HandleRc7Event(ev);
+            if (HasOrdersUI && ev.Kind.StartsWith("rc11_", StringComparison.Ordinal))
+                HandleRc11Event(ev);
+            switch (ev.Kind)
+            {
+                case "v2_attack": case "v2_synergy": case "v2_wave_clear":
+                case "rc11_order_guard": case "rc11_order_volley": case "rc11_guard_block":
+                case "wave": case "boss_warning": case "boss_phase": case "leak":
+                    PlayEventAudio(ev);
+                    break;
+            }
+            if (ev.Kind == "v2_route_contact")
+            {
+                int h = EndlessRoster.IndexOf(ev.HeroId);
+                if (h >= 0 && UsesContact(h)) QueueContact(h,ev,draft.Awaken[h],true);
+                return;
+            }
             if (ev.Kind == "hit" && ev.ActualDamage > 0f)
             {
                 HitCount++;
+                if (IsGuijin && ScheduleHit(ev)) return;
                 int hitHeroId = EndlessRoster.IndexOf(ev.HeroId);
-                if (IsRc7 && hitHeroId >= 0) PlayTacticHit(hitHeroId, ev);
+                if (IsV2 && hitHeroId >= 0) PlayTacticHit(hitHeroId, ev);
                 bool executed = ev.Text == "斩杀";
                 if (ev.CritTier >= 1) GameAudio.PlayV2CritHit(ev.CritTier >= 2 || executed);
                 RenderV2DamageNumber(Spot(ev.Target), ev.ActualDamage, ev.CritTier, executed, hitHeroId, ev.TargetEnemyId);
                 Troop s;
                 if (troops.TryGetValue(ev.TargetEnemyId, out s))
                 {
+                    if (IsV2)
+                    {
+                        float dir = hitHeroId >= 0 && face[hitHeroId] != 0 ? face[hitHeroId] : -s.Dir;
+                        ReactToStrike(s, ev.CritTier > 0 ? Weight.Solid : Weight.Brush,dir);
+                        return;
+                    }
                     s.Red = playTime + 0.12f;
                     s.HitDuration = 0.12f;
                     s.HitUntil = playTime + 0.085f;
@@ -1085,6 +1175,18 @@ namespace YanyiSandpan.Presentation
                 int h = EndlessRoster.IndexOf(ev.HeroId);
                 if (h < 0) return;
                 Vector2 a = Spot(ev.Position), b = Spot(ev.Target);
+                if (UsesContact(h))
+                {
+                    // 同一帧的绝技和普攻共用出手，普攻不打断多段绝技。
+                    if (castAt[h] != playTime || special[h] == 0)
+                    {
+                        if (castAt[h] != playTime || !HasBranch(h)) StartStrike(h,ev,0);
+                        QueueContact(h,ev,0,true);
+                    }
+                    ActionEventCount++;
+                    LastAction = ev.ActionKey;
+                    return;
+                }
                 if (b.x != a.x) face[h] = b.x < a.x ? -1f : 1f;
                 castAt[h] = playTime;
                 TriggerV2Stance(h, a, b);
@@ -1110,6 +1212,7 @@ namespace YanyiSandpan.Presentation
                 float flyDur = (h == 2 || h == 12 || h == 10) ? 0.25f : (h == 5 || h == 1 || h == 13 ? 0.20f : 0.22f);
                 float projW = (h == 0 || h == 3 || h == 7 || h == 8 ? 92f : h == 4 || h == 11 ? 96f : h == 5 ? 86f : 78f) * fxScale;
                 float projH = (h == 5 ? 44f : isArc ? 76f : 68f) * fxScale;
+                if (IsGuijin) { projW *= 1.28f; projH *= h == 1 ? .86f : 1.08f; }
                 if (sig0 != null)
                 {
                     SpawnV2DirectSpriteFx(sig0, fromChest, toBody, projW, projH, flyDur, new Color(1f, 1f, 1f, 0.84f), 0.82f, 1.06f,
@@ -1121,7 +1224,7 @@ namespace YanyiSandpan.Presentation
                     SpawnV2SpriteFx("vfx_slash_jade", null, fromChest, toBody, 84f * fxScale, 54f * fxScale, flyDur, new Color(hh.r, hh.g, hh.b, 0.82f), 0.80f, 1.05f, 0f, 0f, true);
                 }
 
-                float sparkDelay = flyDur * 0.70f;
+                float sparkDelay = flyDur * (IsGuijin ? .86f : .70f);
                 float burstSz = Mathf.Clamp(ev.SkillRange * 0.78f, 72f, 92f) * fxScale;
                 if (sig1 != null)
                 {
@@ -1155,6 +1258,11 @@ namespace YanyiSandpan.Presentation
                     SpawnV2GroundRing(b, r * 1.65f, r * 0.92f, 0.34f, new Color(rCol.r, rCol.g, rCol.b, 0.68f), 0.45f, 1.18f);
                     if (!ReduceFlash) shake = Mathf.Max(shake, 0.14f);
                 }
+                else if (key.Contains("ult_") && IsV2 && AwakeningIndex(h, draft.Awaken[h]) >= 0)
+                {
+                    StartStrike(h,ev,draft.Awaken[h]);
+                    if (HasBranch(h)) QueueContact(h,ev,draft.Awaken[h],true,0);
+                }
                 else if (key.Contains("ult_"))
                 {
                     Sprite sig2 = LoadV2SignatureSprite(h, 2);
@@ -1167,6 +1275,8 @@ namespace YanyiSandpan.Presentation
                     int seat = draft != null ? draft.Roster.IndexOf(h) : -1;
                     if (seat >= 0 && seat < v2SeatFlashUntil.Length) v2SeatFlashUntil[seat] = playTime + 0.30f;
                 }
+                else if (UsesContact(h) && (castAt[h] == playTime || BeforeBranchImpact(h,key)) && string.IsNullOrEmpty(ev.CalloutText))
+                    return;
                 else if (key == "v2.guan.wide" || key == "v2.guan.back" || key == "v2.guan.wave" || key == "v2.guan.quake" || key == "v2.guan.thunder"
                     || key == "v2.huang.rain" || key == "v2.zhou.phoenix" || key == "v2.zhang.roar" || key == "v2.ma.charge"
                     || key == "v2.sima.expand" || key == "v2.guo.avalanche" || key == "v2.luxun.lotus" || key == "v2.sx.nuke")
@@ -1269,10 +1379,17 @@ namespace YanyiSandpan.Presentation
 
                 if (!string.IsNullOrEmpty(ev.CalloutText))
                 {
-                    Announce(EndlessRoster.Get(h).Name + " · " + ev.CalloutText);
                     int prio = key.Contains("mythic") ? 88 : (key.Contains("ult_") ? 80 : 0);
-                    if (prio > 0 && SpawnV2Callout(h, ev.CalloutText, prio, false))
-                        GameAudio.PlayHeroUltVoice(EndlessRoster.Get(h).Id, prio >= 88 ? 84 : 84, false);
+                    bool shown = prio > 0 && SpawnV2Callout(h, ev.CalloutText, prio, false);
+                    if (!CoordinatedBattle || prio != 80 || shown)
+                        Announce(EndlessRoster.Get(h).Name + " · " + ev.CalloutText);
+                    if (shown) GameAudio.PlayHeroUltVoice(EndlessRoster.Get(h).Id,84,false);
+                    if (CoordinatedBattle && prio == 80 && !ReduceFlash)
+                    {
+                        int seat = draft.Roster.IndexOf(h);
+                        if (seat >= 0 && seat < v2SeatFlashUntil.Length)
+                            v2SeatFlashUntil[seat] = playTime + .26f;
+                    }
                 }
                 return;
             }
@@ -1285,8 +1402,17 @@ namespace YanyiSandpan.Presentation
                 if (sDef != null) SpawnV2Callout(sDef.HeroA, !string.IsNullOrEmpty(ev.CalloutText) ? ev.CalloutText : (sDef.Name + "！"), 88, false);
                 return;
             }
-            if (ev.Kind == "v2_skill_highlight" || ev.Kind == "v2_wave_clear" || ev.Kind == "boss_spawn" || ev.Kind == "boss_warning"
-                || (IsRc6 && (ev.Kind == "wave" || ev.Kind == "boss_phase")))
+            if (ev.Kind == "v2_skill_highlight")
+            {
+                // 此事件仅表示学会后的首次出手，并不代表条件技已经命中。
+                int hero = EndlessRoster.IndexOf(ev.HeroId);
+                int slot = (int)ev.Amount;
+                if (hero >= 0 && slot >= 0 && slot < EndlessV2Defs.BasicSkillsPerHero)
+                    Announce(EndlessRoster.Get(hero).Name + " 已学会 " + EndlessV2Defs.BasicSkills[hero][slot].Name);
+                return;
+            }
+            if (ev.Kind == "v2_wave_clear" || ev.Kind == "boss_spawn" || ev.Kind == "boss_warning"
+                || (IsV2 && (ev.Kind == "wave" || ev.Kind == "boss_phase")))
             {
                 Announce(ev.Text);
                 return;
@@ -1363,10 +1489,15 @@ namespace YanyiSandpan.Presentation
                 Position(beamB.rectTransform, mid + new Vector2(0f, 8f));
                 beamB.rectTransform.localRotation = Quaternion.Euler(0, 0, ang);
             }
-            Text lbl = Type(stable, text, mid.x - 160f, mid.y - 44f, 320f, 56f, 38, UiFactory.Hex("FFF3C4"));
-            lbl.raycastTarget = false;
-            lbl.horizontalOverflow = HorizontalWrapMode.Overflow;
-            InkShadow(lbl);
+            // 多将场已有稳定层题字，光束中点再写一次会横穿武将面部。
+            Text lbl = null;
+            if (!CoordinatedBattle)
+            {
+                lbl = Type(stable, text, mid.x - 160f, mid.y - 44f, 320f, 56f, 38, UiFactory.Hex("FFF3C4"));
+                lbl.raycastTarget = false;
+                lbl.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkShadow(lbl);
+            }
             v2SynergyBeams.Add(new V2SynergyBeamFx { BeamA = beamA, BeamB = beamB, Callout = lbl, Start = playTime, Duration = 0.45f, ColA = colA, ColB = colB, Mid = mid });
         }
 
@@ -1384,7 +1515,7 @@ namespace YanyiSandpan.Presentation
                     v2SynergyBeams.RemoveAt(i);
                     continue;
                 }
-                float a = Mathf.Clamp01(1f - elapsed / fx.Duration);
+                float a = Mathf.Clamp01(1f - elapsed / fx.Duration) * (CoordinatedBattle ? .53f : 1f);
                 if (fx.BeamA != null) fx.BeamA.color = new Color(fx.ColA.r, fx.ColA.g, fx.ColA.b, a * 0.90f);
                 if (fx.BeamB != null) fx.BeamB.color = new Color(fx.ColB.r, fx.ColB.g, fx.ColB.b, a * 0.90f);
                 if (fx.Callout != null)

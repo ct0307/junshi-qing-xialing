@@ -310,10 +310,11 @@ public static partial class UiEndlessChecks
         CellMappingChecks();
         StorageChecks();
         var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
-        string output = Path.GetFullPath("../docs/ui/runtime-endless-v1-closeout/" + DateTime.Now.ToString("yyyyMMdd-HHmmssfff"));
         string v11 = Environment.GetEnvironmentVariable("YANYI_V11_OUTPUT");
-        if (!string.IsNullOrEmpty(v11)) output = Path.Combine(v11, "rules4");
-        if (Directory.Exists(output)) throw new IOException("拒绝覆盖现场截图 " + output);
+        string output = string.IsNullOrEmpty(v11)
+            ? UiCheckOutput.Prepare("endless-v1-rules4")
+            : Path.Combine(v11, "rules4");
+        if (!string.IsNullOrEmpty(v11) && Directory.Exists(output)) throw new IOException("拒绝覆盖现场截图 " + output);
         Directory.CreateDirectory(output);
         var kv = new Dictionary<string, string>();
         var store = new EndlessStorage((k, f) => kv.ContainsKey(k) ? kv[k] : f, (k, v) => kv[k] = v, () => { });
@@ -335,8 +336,8 @@ public static partial class UiEndlessChecks
                 scene.Flow.ShowTitle();
                 PressHub(scene, "启动进入大厅");
                 var hotspot = RosterHotspot(scene);
-                if (!r.GetComponentsInChildren<Button>().Any(b => b.name == "黄巾旧档"))
-                    throw new Exception("旧 B3 入口丢失");
+                if (r.GetComponentsInChildren<Button>(true).Any(b => b.name == "黄巾旧档"))
+                    throw new Exception("已下线的旧 B3 黄巾旧档入口仍存在");
                 PressHub(scene, "无尽演武");
                 if (stage == null) throw new Exception("帅帐没有触发无尽演武");
                 if (!stage.InLobby || !r.GetComponentsInChildren<Button>(true).Any(b => b.name == "新开一局")) throw new Exception("大厅未显示开局入口");

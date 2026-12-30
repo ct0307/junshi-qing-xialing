@@ -185,5 +185,50 @@ namespace YanyiSandpan.Presentation
             write(Prefix + "records", JsonUtility.ToJson(new RecordEnvelope { Payload = payload, Checksum = Checksum(payload) }));
             save();
         }
+        // 演练战约印记与重演最佳：独立键存储，绝不污染正式战绩与断点。
+        public EndlessDrillRecords LoadDrillRecords()
+        {
+            string raw = read(Prefix + "drill_records", "");
+            if (string.IsNullOrEmpty(raw)) return new EndlessDrillRecords();
+            try
+            {
+                RecordEnvelope env = JsonUtility.FromJson<RecordEnvelope>(raw);
+                if (env == null || string.IsNullOrEmpty(env.Payload) || Checksum(env.Payload) != env.Checksum) return new EndlessDrillRecords();
+                EndlessDrillRecords r = JsonUtility.FromJson<EndlessDrillRecords>(env.Payload);
+                return r != null && r.Version == 1 ? r : new EndlessDrillRecords();
+            }
+            catch { return new EndlessDrillRecords(); }
+        }
+        public void SaveDrillRecords(EndlessDrillRecords records)
+        {
+            if (records == null) return;
+            records.Version = 1;
+            string payload = JsonUtility.ToJson(records);
+            write(Prefix + "drill_records", JsonUtility.ToJson(new RecordEnvelope { Payload = payload, Checksum = Checksum(payload) }));
+            save();
+        }
+        // 最近一次正式败局的首漏前断点只读副本（仅用于“重演险局”）。
+        public EndlessCheckpoint LoadLastDefeatSnapshot()
+        {
+            string raw = read(Prefix + "last_defeat_snap", "");
+            if (string.IsNullOrEmpty(raw)) return null;
+            try
+            {
+                RecordEnvelope env = JsonUtility.FromJson<RecordEnvelope>(raw);
+                if (env == null || string.IsNullOrEmpty(env.Payload) || Checksum(env.Payload) != env.Checksum) return null;
+                EndlessCheckpoint cp = JsonUtility.FromJson<EndlessCheckpoint>(env.Payload);
+                if (cp == null || cp.Version != 1 || cp.DraftRules != EndlessDraft.V2RulesVersion ||
+                    !EndlessDraft.IsValidCombatRevision(cp.DraftRules, cp.CombatRevision)) return null;
+                return cp;
+            }
+            catch { return null; }
+        }
+        public void SaveLastDefeatSnapshot(EndlessCheckpoint cp)
+        {
+            if (cp == null) return;
+            string payload = JsonUtility.ToJson(cp);
+            write(Prefix + "last_defeat_snap", JsonUtility.ToJson(new RecordEnvelope { Payload = payload, Checksum = Checksum(payload) }));
+            save();
+        }
     }
 }

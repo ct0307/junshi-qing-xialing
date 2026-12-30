@@ -137,6 +137,41 @@ namespace YanyiSandpan.Presentation
             instance.music.Request(preparing ? prepCue : boss ? "music.boss" : "music.battle." + instance.levelId, 1);
         }
 
+        // 博望 PvP 专用 4 态动态配乐同步（备战 -> 夜战交锋 -> 敌将压阵 -> 终局胜负），零改动战役与无尽音频链。
+        public static void SyncPvpMusic(bool preparing, bool bossActive, bool terminal, bool won)
+        {
+            if (instance == null) return;
+            if (!instance.battleOpen)
+            {
+                BeginBattle("chibi");
+            }
+            if (terminal)
+            {
+                instance.Finish(won);
+                return;
+            }
+            if (instance.terminal) return;
+            instance.battlePaused = false;
+            instance.musicIntensity = preparing ? .78f : bossActive ? 1f : .94f;
+            string prepCue = !string.IsNullOrEmpty(instance.catalog.MusicPath("music.prep")) ? "music.prep" : "music.menu";
+            string battleCue = !string.IsNullOrEmpty(instance.catalog.MusicPath("music.battle.chibi"))
+                ? "music.battle.chibi"
+                : "music.battle.huangjin";
+            instance.music.Request(preparing ? prepCue : bossActive ? "music.boss" : battleCue, 1);
+            instance.ApplyMusicGate();
+        }
+
+        // 博望 PvP 专用事件短音入口，复用既有声道池、冷却、音量与后台挂起门控。
+        public static bool PlayPvpCue(string cueId, bool critical = false, float cooldownSeconds = 0.12f, float gain = 0.9f)
+        {
+            if (instance == null || string.IsNullOrEmpty(cueId)) return false;
+            if (!instance.battleOpen && critical)
+            {
+                return instance.Play(cueId, instance.ui, false, cooldownSeconds, false, gain);
+            }
+            return instance.Play(cueId, critical ? instance.critical : instance.ordinary, true, cooldownSeconds, !critical, gain);
+        }
+
         public static void SetBattlePaused(bool paused)
         {
             if (instance == null) return;
@@ -181,6 +216,22 @@ namespace YanyiSandpan.Presentation
             if (instance == null || SystemSuspended || !SoundEnabled || SoundVolume <= 0) return;
             instance.Play("action.upgrade", instance.critical, true, .06, false);
         }
+        // 研习在暂停的军帐内完成，觉醒声只在回到战场后播放。
+        public static bool PlayStudy()
+        {
+            return instance != null && instance.Play("guijin.study", instance.ui, false, .1, true);
+        }
+
+        public static bool PlayGuijinFocus()
+        {
+            return instance != null && instance.battleOpen && instance.Play("guijin.focus", instance.critical, true, .25, false);
+        }
+
+        public static bool PlayGuijinAwakening()
+        {
+            return instance != null && instance.battleOpen && instance.Play("guijin.awaken", instance.critical, true, .42, false);
+        }
+
         public static bool HasHeroVoice(string heroId)
         {
             string cue = "voice.hero." + heroId;
@@ -349,6 +400,25 @@ namespace YanyiSandpan.Presentation
             double now = clock();
             switch (item.Kind)
             {
+                // 无尽仅用出手事件发声，多段伤害、视觉副段和新招提示不再重复触发。
+                case "v2_attack":
+                    if (!Ready("guijin.attack", .12, now)) break;
+                    string weapon = item.ActionKey == "v2.guan.slash" ? "guijin.blade"
+                        : item.ActionKey == "v2.zhao.thrust" ? "guijin.spear" : null;
+                    if (weapon == null || !catalog.HasSound(weapon)) weapon = "attack." + AttackGroup(item.HeroId);
+                    Play(weapon, ordinary, true, .25, true, .32f);
+                    break;
+                case "v2_synergy":
+                    Play("faction.combo", critical, true, .65, false, .68f);
+                    break;
+                case "v2_wave_clear":
+                    Play("guijin.river", ordinary, true, 10, false);
+                    // 无损守波偶尔回应两短一长的锅声，间隔由音效表控制。
+                    if (item.Phase == "flawless") Play("guijin.reply", ordinary, true, 0, false);
+                    break;
+                case "rc11_order_guard": PlayAlert("guijin.guard", now, .42); break;
+                case "rc11_order_volley": PlayAlert("guijin.volley", now, .55); break;
+                case "rc11_guard_block": Play("combat.hit", ordinary, true, .28, true, .46f); break;
                 case "stratagem_cast":
                     PlayAlert("stratagem.cast", now, .85);
                     if (!string.IsNullOrEmpty(item.HeroId))
@@ -363,9 +433,6 @@ namespace YanyiSandpan.Presentation
                     if (!string.IsNullOrEmpty(item.HeroId))
                         PlayVoice("voice.hero." + item.HeroId, now, 1.8, false);
                     break;
-                case "drill_slash": Play("attack.twin_blade", ordinary, true, .4, false, .72f); break;
-                case "drill_arrow": Play("attack.bow", ordinary, true, .25, false, .68f); break;
-                case "drill_fire": Play("attack.fire", ordinary, true, .85, false, .52f); break;
                 case "trio_cut": case "trio_dragon":
                     Play("attack.heavy_axe",ordinary,true,.24,true,.95f);break;
                 case "trio_cleave":

@@ -44,7 +44,7 @@ namespace YanyiSandpan.Presentation
             inputGuardRemaining = InputGuardSeconds;
 
             overlay = ui.Rect(parent, "波间军策弹窗遮罩", 0, 0, 1920, 1080);
-            Image shade = AppTheme.Box(ui, overlay, "军策背景遮罩", 0, 0, 1920, 1080, new Color(.02f, .06f, .05f, .76f), false);
+            Image shade = AppTheme.Box(ui, overlay, "军策背景遮罩", 0, 0, 1920, 1080, new Color(.02f, .055f, .10f, .76f), false);
             shade.raycastTarget = true;
             StageBleed.Attach(shade, true);
 
@@ -54,17 +54,13 @@ namespace YanyiSandpan.Presentation
             UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
             RectTransform content = panel.rectTransform;
 
-            Image topWash = ui.Box(content, "军策顶墨", 2, 2, 1636, 152, Color.white, false);
-            Sprite washSprite = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
-            if (washSprite != null) { topWash.sprite = washSprite; topWash.preserveAspect = false; }
-            else topWash.color = InkWash.Ink;
-            ui.Box(content, "军策顶分隔", 48, 150, 1544, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .62f), false);
+            GuijinTheme.Plate(ui, content, "军策顶墨", 2, 2, 1636, 152, GuijinTheme.Finish.Ink);
 
             UiSkin.SealBadge(ui, content, "军策印章", "策", 52, 34, 62, 66, BattlePalette.Danger, 34);
             headerTitle = AppTheme.Label(ui, content, "军师议策", 134, 24, 1372, 62, 42, InkWash.Silk, TextAnchor.MiddleCenter);
             headerTitle.gameObject.name = "军策标题";
             BattleTypography.Display(headerTitle, 42);
-            headerSub = AppTheme.Label(ui, content, "择一军策以定乾坤 · 当前已停表不计入竞速", 134, 92, 1372, 42, 22, InkWash.Gold, TextAnchor.MiddleCenter);
+            headerSub = AppTheme.Label(ui, content, "择一军策以定乾坤 · 当前已停表不计入竞速", 134, 92, 1372, 42, 25, InkWash.Gold, TextAnchor.MiddleCenter);
             headerSub.gameObject.name = "军策副标题";
 
             cardsContainer = ui.Rect(content, "军策候选区", 48, 174, 1544, 560);
@@ -148,7 +144,7 @@ namespace YanyiSandpan.Presentation
             cardObjects.Add(box.gameObject);
             UiStaggerReveal.Attach(box.gameObject, index * 0.07f, 26f, 0.22f);
 
-            ui.Box(rt, "墨底", 5, 5, width - 10, height - 10, UiFactory.Hex("102B29"), false);
+            ui.Box(rt, "墨底", 5, 5, width - 10, height - 10, GuijinTheme.Ink, false);
             if (card.Rarity == "epic" || card.Rarity == "rare")
             {
                 Color glowTint = card.Rarity == "epic" ? new Color(1f, .42f, .28f, .24f) : new Color(1f, .82f, .34f, .22f);
@@ -168,8 +164,8 @@ namespace YanyiSandpan.Presentation
                 painting.uvRect = new Rect(art / 3f + .005f, .42f, .323f, .52f);
             }
             painting.raycastTarget = false;
-            // 底部深松墨羽化渐变条，无缝衔接下方深松墨卡身
-            Image feather = ui.Box(rt, "绘卷羽化底", 6, 174, width - 12, 82, UiFactory.Hex("102B29"), false);
+            // 插图底部渐隐至卡身底色
+            Image feather = ui.Box(rt, "绘卷羽化底", 6, 174, width - 12, 82, GuijinTheme.Ink, false);
             feather.sprite = UiVisualEffects.GetLinearFadeSprite(1);
             feather.preserveAspect = false;
             feather.raycastTarget = false;
@@ -195,7 +191,7 @@ namespace YanyiSandpan.Presentation
             string stackLabel = card.MaxStacks > 1
                 ? (ownedStacks > 0 ? "叠层 " + ownedStacks + "/" + card.MaxStacks + " → " + (ownedStacks + 1) : "可叠 " + card.MaxStacks + " 层")
                 : "唯一奇效";
-            AppTheme.Label(ui, rt, stackLabel, width - 168, 200, 144, 40, 19, InkWash.Gold, TextAnchor.MiddleRight);
+            AppTheme.Label(ui, rt, stackLabel, width - 168, 200, 144, 40, 22, InkWash.Gold, TextAnchor.MiddleRight);
 
             Text title = AppTheme.Label(ui, rt, card.Name, 24, 248, width - 48, 66, 34, Color.white, TextAnchor.MiddleCenter);
             title.gameObject.name = "军策名_" + (index + 1);
@@ -205,19 +201,19 @@ namespace YanyiSandpan.Presentation
             ui.Box(rt, "卡内分隔", 36, 316, width - 72, 1.5f, new Color(borderColor.r, borderColor.g, borderColor.b, .55f), false);
 
             // 直接在深松墨卡身上呈现高对比暖宣纸白正文 + 亮鎏金数字，彻底消灭丑灰底框
-            Text summary = AppTheme.Label(ui, rt, HighlightCardNumbers(card.Summary), 36, 328, width - 72, 114, 25, UiFactory.Hex("F5EEDB"), TextAnchor.MiddleCenter);
+            Text summary = AppTheme.Label(ui, rt, HighlightCardNumbers(card.Summary), 36, 328, width - 72, 114, 27, UiFactory.Hex("F5EEDB"), TextAnchor.MiddleCenter);
             summary.supportRichText = true;
             summary.gameObject.name = "军策效果_" + (index + 1);
 
             string cardId = card.Id;
             box.raycastTarget = true;
             box.gameObject.AddComponent<Button>().onClick.AddListener(() => HandlePickCard(cardId));
-            UiCardHover.Attach(box.gameObject, 12f, 1.035f);
-            string btnSkin = card.Rarity == "epic" ? UiSkin.BtnCrimson9Slice : UiSkin.BtnJade9Slice;
+            UiCardHover.Attach(box.gameObject);
+            // 稀有度由题签和卡框表达，三个选择使用相同的操作颜色。
             UiButton pickBtn = AppTheme.Button(ui, rt, "采用此策", 36, height - 96, width - 72, 72, () => HandlePickCard(cardId),
-                card.Rarity == "epic" ? BattlePalette.Danger : BattlePalette.Jade, 27);
+                BattlePalette.Jade, 29);
             pickBtn.Rect.gameObject.name = "采用军策按钮_" + (index + 1);
-            UiSkin.ApplyButtonSkin(ui, pickBtn, btnSkin, 1.2f);
+            UiSkin.ApplyButtonSkin(ui, pickBtn, UiSkin.BtnJade9Slice, 1.2f);
             if (card.Rarity == "rare")
                 UiSkin.DrawRectBorder(ui, pickBtn.Rect, "良策金边", 0, 0, width - 72, 72, 2f, InkWash.Gold);
             pickBtn.Label.color = InkWash.Silk;
@@ -439,7 +435,7 @@ namespace YanyiSandpan.Presentation
             Func<string, string> findEpigraph = null)
         {
             RectTransform overlay = ui.Rect(parent, "已选军策浮窗", 0, 0, 1920, 1080);
-            Image shade = AppTheme.Box(ui, overlay, "军策总览遮罩", 0, 0, 1920, 1080, new Color(.02f, .06f, .05f, .58f), false);
+            Image shade = AppTheme.Box(ui, overlay, "军策总览遮罩", 0, 0, 1920, 1080, new Color(.02f, .055f, .10f, .58f), false);
             shade.raycastTarget = true;
             StageBleed.Attach(shade, true);
             Button closeBg = shade.gameObject.AddComponent<Button>();

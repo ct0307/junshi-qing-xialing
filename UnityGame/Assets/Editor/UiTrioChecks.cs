@@ -8,6 +8,25 @@ using YanyiSandpan.Presentation;
 
 public static class UiTrioChecks
 {
+    private static void CheckRecruitCards(RectTransform root)
+    {
+        foreach (var button in root.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("招募_") || b.name.StartsWith("候选_")))
+        {
+            var art = (RectTransform)button.transform.Find("招募立绘");
+            var strip = (RectTransform)button.transform.Find("招式墨底");
+            if (art == null || strip == null || art.anchoredPosition.y - art.rect.height <= strip.anchoredPosition.y)
+                throw new Exception("招募立绘侵入名签 " + button.name);
+            var lines = button.GetComponentsInChildren<Text>().Where(t => !string.IsNullOrEmpty(t.text)).ToArray();
+            if (lines.Length != 3) throw new Exception("招募卡缺少姓名招式、说明或费用 " + button.name);
+            float bottom = strip.anchoredPosition.y;
+            foreach (Text line in lines)
+            {
+                UiTypographyChecks.Check(line, button.name + line.text, true);
+                if (line.rectTransform.anchoredPosition.y > bottom) throw new Exception("招募卡图文重叠 " + button.name);
+                bottom = line.rectTransform.anchoredPosition.y - line.rectTransform.rect.height;
+            }
+        }
+    }
     private static void Press(RectTransform root,string name)
     {
         var b=root.GetComponentsInChildren<Button>().FirstOrDefault(x=>x.name==name);
@@ -59,19 +78,19 @@ public static class UiTrioChecks
     public static void Run()
     {
         var db=JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
-        string output=Path.GetFullPath("../docs/ui/runtime-trio-b7-20261217");
-        if(Directory.Exists(output)) output=Path.Combine(output,DateTime.Now.ToString("HHmmssfff"));
-        Directory.CreateDirectory(output);
+        string output = UiCheckOutput.Prepare("trio");
         using(var scene=new UiRefinementChecks.Scene(db))
         {
             Action<string> capture=file=>UiMobileChecks.Capture(scene,1920,1080,Path.Combine(output,file+".png"));
-            using(var stage=new TrioStage(new UiFactory(),scene.Root,db))
+            using(var stage=new TrioStage(new UiFactory(true),scene.Root,db))
             {
                 var r=scene.Root;
+                CheckRecruitCards(r);
                 capture("draft");
                 for(int h=0;h<3;h++)
                 {
                     Press(r,"招募_"+h);
+                    if(!r.GetComponentsInChildren<Text>().Any(t=>t.text.Contains("点研习")))throw new Exception("缺少触屏研习提示");
                     var s=stage.Session;var d=s.Trio;
                     Press(r,"强化");
                     if(h==0)capture("offer");
@@ -125,6 +144,7 @@ public static class UiTrioChecks
                 }
                 Press(r,"招募_0");Press(r,"招募");
                 int next=stage.Session.Trio.Guests[0];
+                CheckRecruitCards(r);
                 capture("recruit");
                 Press(r,"返回战场");Press(r,"招募");Press(r,"随机招募  100");
                 if(stage.Session.Trio.Roster[1]!=next || stage.Session.Trio.Funds!=0)throw new Exception("随机增援失败");

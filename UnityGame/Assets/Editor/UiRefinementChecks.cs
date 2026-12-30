@@ -256,7 +256,7 @@ public static class UiRefinementChecks
             Camera.clearFlags = CameraClearFlags.SolidColor; Camera.backgroundColor = UiFactory.Deep;
             Camera.nearClipPlane = .1f; Camera.farClipPlane = 200; canvas.worldCamera = Camera;
             Raycaster = canvasObject.GetComponent<GraphicRaycaster>();
-            var ui = new UiFactory(); Root = ui.Rect(rect, "精修逻辑画布", 0, 0, 1920, 1080);
+            ui = new UiFactory(); Root = ui.Rect(rect, "精修逻辑画布", 0, 0, 1920, 1080);
             var values = new Dictionary<string, int>();
             if (progress == null) progress = new GameProgress((key, fallback) => { int value; return values.TryGetValue(key, out value) ? value : fallback; },
                 (key, value) => values[key] = value, () => { });
@@ -264,7 +264,8 @@ public static class UiRefinementChecks
         }
         public void Begin()
         { LevelDefinition level = database.FindLevel("huangjin"); Flow.BeginBattle(level, new List<string>(level.RecommendedRoster)); }
+        private readonly UiFactory ui;
         public void Dispose()
-        { Flow.Dispose(); UnityEngine.Object.DestroyImmediate(canvasObject); Camera.targetTexture = null; UnityEngine.Object.DestroyImmediate(Camera.gameObject); RenderTexture.ReleaseTemporary(rayTarget); }
+        { Flow.Dispose(); ui.ReleaseArt(); UnityEngine.Object.DestroyImmediate(canvasObject); Camera.targetTexture = null; UnityEngine.Object.DestroyImmediate(Camera.gameObject); RenderTexture.ReleaseTemporary(rayTarget); }
     }
 }

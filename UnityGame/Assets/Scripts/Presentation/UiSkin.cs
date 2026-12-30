@@ -44,7 +44,7 @@ namespace YanyiSandpan.Presentation
         public const string EmblemDockDoctrine = CommercialRoot + "emblem_dock_doctrine";
         public const string EmblemMeritToken = CommercialRoot + "emblem_merit_token";
         public const string SealMeritCrest = CommercialRoot + "seal_merit_crest";
-        public const string HubCommandTentBg = CommercialRoot + "hub_command_tent_bg";
+        public const string HubCommandTentBg = "Game/Guijin/CommandPavilion";
 
         // 商业级国风 UI V2（异形器物战牌、卷轴横幅、专属背景、8 枚状态微标与 12 幅军策绘卷）
         public const string PlaqueCampaignCrimson = CommercialRoot + "plaque_campaign_crimson";
@@ -158,8 +158,9 @@ namespace YanyiSandpan.Presentation
             {
                 host.sprite = frameSprite;
                 host.type = Image.Type.Sliced;
-                host.pixelsPerUnitMultiplier = Mathf.Clamp(borderDensity, 1.0f, 3.6f);
                 host.color = Color.white;
+                if (!parchment) GuijinTheme.LinePanel(ui, host, GuijinTheme.Ink);
+                else host.pixelsPerUnitMultiplier = Mathf.Max(Mathf.Max(2.2f, borderDensity), 480f / Mathf.Min(w, h));
             }
             else
             {
@@ -172,7 +173,7 @@ namespace YanyiSandpan.Presentation
         public static Image ApplyButtonSkin(UiFactory ui, UiButton button, string skinPath, float ppuMult = 1.15f)
         {
             if (button == null || button.Rect == null) return null;
-            Sprite sprite = ui.LoadSprite(skinPath);
+            Sprite sprite = GuijinTheme.ButtonFace(ui, skinPath);
             if (sprite == null) return null;
             Transform existing = button.Rect.Find("器物漆金面");
             Image skin = existing != null ? existing.GetComponent<Image>() : null;
@@ -192,6 +193,8 @@ namespace YanyiSandpan.Presentation
             skin.sprite = sprite;
             skin.type = Image.Type.Sliced;
             skin.pixelsPerUnitMultiplier = ppuMult;
+            skin.rectTransform.offsetMin = skin.rectTransform.offsetMax = Vector2.zero;
+            button.Button.targetGraphic = skin;
             skin.color = Color.white;
             return skin;
         }
@@ -230,19 +233,7 @@ namespace YanyiSandpan.Presentation
         // 商业级顶部资源胶囊（雕花暗墨底槽 + 玉璧军功徽章 + 等宽醒目金字）
         public static Text MeritCapsule(UiFactory ui, Transform parent, string name, float x, float y, float w, float h, string text, string textObjectName = "军功余额文本")
         {
-            Image pill = ui.Box(parent, name, x, y, w, h, Color.white, false);
-            Sprite cap = ui.LoadSprite(PillCapsule9Slice);
-            if (cap != null)
-            {
-                pill.sprite = cap;
-                pill.type = Image.Type.Sliced;
-                pill.pixelsPerUnitMultiplier = 1.1f;
-            }
-            else
-            {
-                pill.color = UiFactory.Hex("0B2223");
-                DrawRectBorder(ui, pill.rectTransform, "胶囊边", 0, 0, w, h, 1.5f, BattlePalette.Copper);
-            }
+            Image pill = GuijinTheme.Plate(ui, parent, name, x, y, w, h, GuijinTheme.Finish.Ink, 1.2f);
             float iconSize = h + 10f;
             Icon(ui, pill.transform, EmblemMeritToken, -6f, -5f, iconSize, Color.white, "军功玉璧图标");
             Text val = AppTheme.Title(ui, pill.transform, text, iconSize + 2f, 2f, w - iconSize - 16f, h - 4f, 27, InkWash.Gold, TextAnchor.MiddleCenter);

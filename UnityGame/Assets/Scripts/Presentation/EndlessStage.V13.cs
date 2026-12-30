@@ -216,7 +216,7 @@ namespace YanyiSandpan.Presentation
 
             for (int seat = 0; seat < PostNames.Length; seat++)
             {
-                Point2 pos = BattleSession.EndlessPostPosition(seat);
+                Point2 pos = Session.PostPosition(seat);
                 Vector2 sp = Spot(pos);
                 int occupant = d.HeroAtSeat(seat);
                 bool isTarget = seat == targetSeat;
@@ -366,7 +366,7 @@ namespace YanyiSandpan.Presentation
                 int h = draft.Roster[i];
                 int physSeat = draft.PhysicalSeatOf(h);
                 if (physSeat < 0) continue;
-                Vector2 p = Spot(BattleSession.EndlessPostPosition(physSeat));
+                Vector2 p = Spot(Session.PostPosition(physSeat));
                 if (officers[h] != null) Position(officers[h].rectTransform, p);
                 if (officerAura[h] != null) Position(officerAura[h].rectTransform, p + new Vector2(0, -86));
                 Transform area = stable != null ? stable.Find("查阅武将_" + i) : null;

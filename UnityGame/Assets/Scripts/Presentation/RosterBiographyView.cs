@@ -67,20 +67,20 @@ namespace YanyiSandpan.Presentation
                 foreach (var item in catalog.Entries)
                     if (item != null && !string.IsNullOrEmpty(item.HeroId)) entries[item.HeroId] = item;
 
-            intro = ui.Rect(stage, "人物身份", 344, 104, 312, 204);
-            byline = AppTheme.Label(ui, intro, "", 0, 0, 312, 40, 25, InkWash.Gold);
-            AppTheme.Box(ui, intro, "小传金线", 0, 48, 296, 1, BattlePalette.Copper);
-            identity = AppTheme.Label(ui, intro, "", 0, 61, 306, 140, 24, InkWash.Silk, TextAnchor.UpperLeft);
+            intro = ui.Rect(stage, "人物身份", 394, 114, 356, 206);
+            byline = AppTheme.Label(ui, intro, "", 0, 0, 356, 42, 27, InkWash.Gold);
+            AppTheme.Box(ui, intro, "小传金线", 0, 52, 356, 1, BattlePalette.Copper);
+            identity = AppTheme.Label(ui, intro, "", 0, 63, 306, 140, 24, InkWash.Silk, TextAnchor.UpperLeft);
 
-            paper = AppTheme.Box(ui, panel, "人物生涯", 36, 434, 674, 286, MetaRosterView.PaperCard);
-            UiSkin.DrawRectBorder(ui, paper.rectTransform, "生涯金边", 0, 0, 674, 286, 1.2f, BattlePalette.Copper);
-            Text headline = AppTheme.Title(ui, paper.transform, "生涯概括", 22, 10, 264, 44, 30, BattlePalette.Jade);
-            source = AppTheme.Label(ui, paper.transform, "", 290, 12, 360, 40, 20, MetaRosterView.PaperMuted, TextAnchor.MiddleRight);
-            careerSummary = AppTheme.Label(ui, paper.transform, "", 22, 60, 630, 124, 24, BattlePalette.Ink, TextAnchor.UpperLeft);
-            AppTheme.Box(ui, paper.transform, "布阵分隔线", 22, 189, 630, 1, BattlePalette.Copper);
-            Image mark = AppTheme.Box(ui, paper.transform, "布阵印", 22, 214, 76, 42, UiFactory.Hex("943F2B"));
+            paper = AppTheme.Box(ui, panel, "人物生涯", 36, 452, 774, 286, MetaRosterView.PaperCard);
+            UiSkin.DrawRectBorder(ui, paper.rectTransform, "生涯金边", 0, 0, 774, 286, 1.2f, BattlePalette.Copper);
+            Text headline = AppTheme.Title(ui, paper.transform, "生涯概括", 72, 10, 264, 44, 30, BattlePalette.Jade);
+            source = AppTheme.Label(ui, paper.transform, "", 340, 12, 360, 40, 20, MetaRosterView.PaperMuted, TextAnchor.MiddleRight);
+            careerSummary = AppTheme.Label(ui, paper.transform, "", 72, 60, 630, 124, 24, BattlePalette.Ink, TextAnchor.UpperLeft);
+            AppTheme.Box(ui, paper.transform, "布阵分隔线", 72, 189, 630, 1, BattlePalette.Copper);
+            Image mark = AppTheme.Box(ui, paper.transform, "布阵印", 72, 214, 76, 42, UiFactory.Hex("943F2B"));
             AppTheme.Label(ui, mark.transform, "布阵", 0, 0, 76, 42, 22, InkWash.Silk, TextAnchor.MiddleCenter);
-            tip = AppTheme.Label(ui, paper.transform, "", 116, 195, 536, 80, 23, BattlePalette.Ink);
+            tip = AppTheme.Label(ui, paper.transform, "", 166, 195, 536, 80, 23, BattlePalette.Ink);
             byline.name = "小传名号";
             identity.name = "小传身份";
             headline.name = "小传标题";
@@ -88,14 +88,14 @@ namespace YanyiSandpan.Presentation
             careerSummary.name = "小传生涯";
             tip.name = "小传布阵";
 
-            related = AppTheme.Box(ui, panel, "相关人物", 36, 736, 674, 130, MetaRosterView.DeepInk);
-            UiSkin.DrawRectBorder(ui, related.rectTransform, "人物金边", 0, 0, 674, 130, 1.5f, BattlePalette.Copper);
-            AppTheme.Label(ui, related.transform, "相关人物", 22, 5, 236, 38, 22, InkWash.Gold);
-            AppTheme.Label(ui, related.transform, "点击查看简介", 350, 5, 302, 38, 19, InkWash.Silk, TextAnchor.MiddleRight);
+            related = AppTheme.Box(ui, panel, "相关人物", 36, 748, 774, 118, MetaRosterView.DeepInk);
+            UiSkin.DrawRectBorder(ui, related.rectTransform, "人物金边", 0, 0, 774, 118, 1.5f, BattlePalette.Copper);
+            AppTheme.Label(ui, related.transform, "相关人物", 24, 1, 236, 34, 22, InkWash.Gold);
+            AppTheme.Label(ui, related.transform, "点击查看简介", 448, 1, 302, 34, 20, InkWash.Silk, TextAnchor.MiddleRight);
             for (int i = 0; i < links.Length; i++)
             {
                 int index = i;
-                UiButton button = AppTheme.Button(ui, related.transform, "", 16 + i * 326, 44, 316, 74, () =>
+                UiButton button = AppTheme.Button(ui, related.transform, "", 18 + i * 374, 37, 364, 72, () =>
                 {
                     if (targets[index] != null) visit(targets[index]);
                 }, InkWash.Ink);
@@ -104,9 +104,9 @@ namespace YanyiSandpan.Presentation
                 button.Background.color = new Color(1, 1, 1, .01f);
                 portraits[i] = ui.Box(button.Rect, "关联头像", 12, 6, 62, 62, Color.white, false);
                 portraits[i].preserveAspect = true;
-                names[i] = AppTheme.Title(ui, button.Rect, "", 77, 10, 98, 54, 24, InkWash.Silk);
-                labels[i] = AppTheme.Label(ui, button.Rect, "", 173, 10, 108, 54, 20, InkWash.Gold, TextAnchor.MiddleRight);
-                AppTheme.Label(ui, button.Rect, "›", 282, 8, 24, 54, 28, InkWash.Gold, TextAnchor.MiddleCenter);
+                names[i] = AppTheme.Title(ui, button.Rect, "", 84, 10, 108, 54, 26, InkWash.Silk);
+                labels[i] = AppTheme.Label(ui, button.Rect, "", 194, 10, 130, 54, 22, InkWash.Gold, TextAnchor.MiddleRight);
+                AppTheme.Label(ui, button.Rect, "›", 326, 8, 24, 54, 28, InkWash.Gold, TextAnchor.MiddleCenter);
                 links[i] = button;
             }
         }

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>无尽演武 · 觉醒图鉴</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141f22;color:#f2ebdb;font:16px/1.6 "Microsoft YaHei",sans-serif}
+main{width:min(96%,1230px);margin:auto;padding:36px 0}header{border-top:1px solid #9f8458;padding-top:22px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+h1,h2{font-family:STKaiti,KaiTi,serif;margin:0;font-weight:500}h1{font-size:clamp(32px,5vw,48px);letter-spacing:.08em}h2{font-size:25px}
+a{color:#edcd92}small{letter-spacing:.1em;color:#d2b579}p{color:#b9c7c6;margin:4px 0 18px;font-size:14px}
+nav{display:flex;flex-direction:column;flex-wrap:wrap;gap:7px;padding:14px 0;position:sticky;top:0;background:#141f22f5;z-index:5}
+button{background:#213236;border:1px solid #5a6e70;color:#ecede3;font:inherit;font-size:14px;padding:7px 14px;cursor:pointer;border-radius:4px}
+button:hover{border-color:#f2cc8e}button[aria-pressed=true]{color:#181f20;background:#e5c690;border-color:#e5c690}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(365px,100%),1fr));gap:16px}
+article{background:#203034;border:1px solid #405153;overflow:hidden;border-radius:5px}
+.head{display:flex;justify-content:space-between;align-items:center;padding:10px 15px}.head span{font-size:13px;color:#c1cdce}
+.pics{display:grid;grid-template-columns:repeat(3,1fr);background:#faf8f3}figure{margin:0;min-width:0}figure+figure{border-left:1px solid #d6cdbd}
+.pic{display:block;aspect-ratio:1/1;overflow:hidden;position:relative;margin:auto}img{position:absolute;display:block;width:300%;height:200%;max-width:none}img.base{width:112%;height:112%;top:-10%;left:-6%}
+figcaption{font-size:13px;line-height:34px;color:#493c28;text-align:center;background:#f0e8d8;white-space:nowrap}
+.hide .head,.hide figcaption{visibility:hidden}.hide .pics:hover figcaption{visibility:visible}
+.tiny .pic{max-width:72px}.mono .pic{filter:grayscale(1) contrast(1.15)}
+footer{margin-top:24px;display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
+@media(max-width:520px){main{padding:16px 0}button{padding:5px 9px}.head{padding:4px 10px}nav{padding:8px 0}}
+
+[hidden]{display:none!important}
+nav{border-bottom:1px solid #445250;margin-bottom:16px}
+nav button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #f4ce8a;outline-offset:3px}
+.mode{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mode button{border-radius:24px}
+.mode a{margin-left:auto;font-size:14px}
+#tools{display:flex;gap:7px;flex-wrap:wrap}
+#lab{display:grid;grid-template-columns:minmax(300px,1.05fr) minmax(330px,1fr);gap:15px;align-items:start}
+#lab>div,#quiz{background:#203034;border:1px solid #405153;border-radius:6px;padding:18px}
+#lab .head{padding:12px 0}
+#lab h3{font-size:18px;color:#f0cf91;margin:10px 0 4px}
+#lab .pics{border-radius:4px;overflow:hidden}
+#lab .choices,#answerList,.actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+#lab select{font:inherit;padding:7px;border:1px solid #69817c;background:#162529;color:#fff4d9;border-radius:4px}
+#lab p{font-size:15px;color:#dae0d9;margin:6px 0 14px}
+#lab .note{font-size:14px;color:#b8cacb}
+#copyState{font-size:13px}
+textarea{width:100%;min-height:156px;background:#122023;color:#e1e7d9;border:1px solid #688581;padding:10px;font-size:14px;line-height:1.65}
+#quiz{max-width:760px;margin:0 auto;text-align:center}
+#quiz h2{font-size:22px}
+#quiz .pic{width:72px;background:#faf8f3;margin:24px auto}
+#quiz .pics .pic{width:auto;max-width:165px;margin:0 auto}
+#quiz .pics{max-width:500px;margin:14px auto}
+#answerList{justify-content:center;margin:16px auto}
+#answerList button{min-width:100px}
+#feedback{color:#f6d28d}
+#quiz button:disabled{opacity:.66}
+#quiz .mono{filter:grayscale(1)}
+@media(max-width:780px){#lab{grid-template-columns:1fr}#lab>div{padding:12px}nav{position:static}.mode a{margin:0}}
+</style><main>
+<header><div><small>军师请下令　/　无尽演武</small><h1>觉醒图鉴</h1></div><a href="https://flow.google.com/u/1/project/f1499439-75df-4e4b-b2e5-60772ebb355e" target="_blank" rel="noreferrer">在 Google Flow 中查看原稿 ↗</a></header>
+<p>对比战场原画和两条觉醒路线。坐骑与兵器为下一轮设计提案，页面中的图片来自此前的 Flow 设定稿。</p>
+<nav>
+<a href="../endless-v1-1/flow-20261219/index.html">V1.1 觉醒定稿</a>
+<div class="mode"><button data-tab="lab">坐骑与兵器</button><button data-tab="gallery">全将图鉴</button><button data-tab="quiz">72 像素盲测</button><a href="equipment.md">十五将设计记录 ↗</a></div>
+<div id="tools" hidden><button aria-pressed="true" id="latest">专属特效版</button><button id="runtime" aria-pressed="false">V1.1 战场预览</button><button aria-pressed="false" id="old">灵兽版</button><button aria-pressed="false" data-style="tiny">缩至 72 像素</button><button aria-pressed="false" data-style="hide">隐藏名字</button><button aria-pressed="false" data-style="mono">灰度对照</button><button id="mix">打乱顺序</button></div></nav>
+<div id="lab" hidden><div><small>现有设定稿　/　点击插画查看原图</small>
+<div id="compare"></div><h3>重点对照</h3><div id="quick" class="choices"></div>
+<p class="note">前四位的识别重点依次为斜枪与佩剑、马背高枪、近身夺戟、阔袖与短甲。关羽单独对照赤兔骑乘和步战。</p>
+<label>查看其他武将　<select id="choose"></select></label></div>
+<div><small>下一轮提案　/　尚未生成</small><div id="plan"></div>
+<div class="actions"><button id="copy">复制本将提示词</button><button id="batch">复制五将整组提示词</button><span id="copyState" role="status"></span></div>
+<details id="details"><summary>展开提示词</summary><textarea id="prompt" readonly aria-label="Flow 生成提示词"></textarea></details>
+</div></div>
+<div id="gallery" hidden><section></section><footer></footer></div>
+<div id="quiz" hidden><h2>只看觉醒形态，你能认出谁？</h2>
+<p>每轮 15 题，每位武将随机出现一条觉醒路线。仅在本页计分。</p>
+<div class="actions" style="justify-content:center"><button id="gray" aria-pressed="false">灰度辨认</button><button id="restart">重新开始</button></div>
+<div id="score"></div><div id="question"></div><div id="answerList"></div>
+<div id="feedback" role="status"></div><div id="reveal"></div><button id="next" hidden>下一题</button></div>
+<script>
+const data=[["zhao_yun","赵云","长坂回龙","七进七出","高马尾 · 斜长枪"],["zhou_yu","周瑜","烈火封江","赤壁鏖兵","金冠 · 水师战帆"],["guo_jia","郭嘉","千里冰封","碎玉惊雷","银冠 · 冰折扇"],["guan_yu","关羽","青龙过关","单刀赴会","长髯 · 偃月刀"],["zhang_fei","张飞","长坂当阳","声震九军","炸须 · 蛇矛"],["ma_chao","马超","西凉铁骑","铁骑回环","高缨狮盔 · 金枪"],["huang_zhong","黄忠","百步穿杨","万箭归心","白髯 · 满弓"],["zhang_liao","张辽","威震逍遥津","八百破阵","蓝黑盔 · 月牙戟"],["dian_wei","典韦","古之恶来","独守辕门","宽肩 · 成对短戟"],["xiahou_dun","夏侯惇","刚烈回潮","独眼怒神","眼罩 · 横刀"],["sima_yi","司马懿","鹰顾狼视","十面埋伏","高冠 · 黑羽扇"],["sun_ce","孙策","横江破阵","江东小霸王","红头带 · 挺枪破浪"],["lu_xun","陆逊","火烧连营","夷陵伏火","青襟 · 红羽扇"],["gan_ning","甘宁","百骑劫营","锦帆夜袭","双翎 · 铜铃弯刀"],["sun_shangxiang","孙尚香","枭姬连珠","一炮定音","双髻 · 朱绸弓弩"]];
+let mode='hero',order=data.map((_,i)=>i);
+const folder='../../../UnityGame/Assets/Resources/Game/CharactersRelief/';
+const file=g=>mode==='runtime'?'../endless-v1-1/reuse/review/dark.png':mode+'-0'+(g+1)+'.'+(mode==='hero'?'jpg':'webp');
+const ideas=[[41,"赵云夺青釭剑，插剑提枪冲阵。","银枪主攻，青釭配腰。高马尾，不戴高盔。","白披风从背后反卷，侧身返刺，腰侧露出深色剑鞘和青金剑格。","靛蓝短披，收枪时才拔剑，七道枪痕汇成一道短促剑光。","全程步战，保留斜枪长线，避免剑和枪缠成一团。"],[44,"孙权挥剑斩去奏案一角，将剑赐予周瑜。","金冠、红白帅袍、指挥剑。","逆风挺立，斜举出鞘汉剑，背后只露一片朱帆。","黑金肩甲，剑尖下压号令，火船从远端向前排开。","保留水师统帅姿态，军令依靠出鞘剑传达。"],[33,"郭嘉遗计定辽东。","银冠、折扇、密策。","白蓝宽袖，全开冰扇，另一手持折好的封缄军书。","紫衣收袖，合扇敲开封缄，碎玉从掌缘斜向飞出。","冰与雷沿用游戏技能，军书取意遗计。"],[25,"曹操将赤兔赠予关羽，关羽提青龙刀、跨赤兔出战。","长髯、绿巾、青龙偃月刀。","红鬃赤兔抬起前蹄，关羽横刀压阵，青绿袍角沿马背扬起。","步战，刀柄略竖，一手轻拢长髯，另一手压低偃月刀，赤金半月刀锋。","只在甲路完整骑乘。乙路靠长髯和偃月刀识别。"],[1,"张飞打造丈八点钢矛。","宽肩、炸须、长矛。","双腿扎地，蛇形矛刃横封，桥板碎屑向两侧迸开。","赤色短披翻起，矛尾顿地，三段声波从胸前向外展开。","蛇形刃取自游戏原画，桥头气势参考第四十二回。"],[58,"马超于潼关阵前着白袍银铠，持长枪立马。","三位枪将中唯一常驻骑乘。银甲、金缨狮盔、长枪。","高坐沙青战马，枪身近竖，金色高缨和白氅逆风扬起，战旗压在身后。","战马拧身回转，骑手从马背扭腰回枪，青金短披，半弧蹄印。","马色为美术选择，不赋予未经证实的坐骑名。"],[53,"黄忠用箭射中关羽盔缨。","白髯老将、巨弓、箭囊。","侧身满弓，箭尖穿过一缕红缨，视线沿箭杆指向前方。","错步仰射，箭囊羽尾呈扇形，副箭向中心收拢。","让观众看见准头，无需另编神弓名称。"],[67,"张辽威震逍遥津。","蓝黑盔、竖戟、先锋旗。","月牙戟竖在肩侧，一面破边长旗向后舒展。","弓步向前，戟刃压低横斩，斜长红缨和三道斩痕带出速度。","戟据《三国志》卷十七，战旗来自游戏玩法。"],[10,"典韦能同时运使两枝铁戟。","体格最宽，左右各一枝铁戟。","两戟向两边展开，虎皮肩领低伏，戟刃带出两道切弧。","两戟交叉封门，臂铠包铜，背后只留门钉和崩断的锁链。","轮廓分别做成展开和交叉，区别于张飞的单根长矛。"],[18,"夏侯惇左目中箭。","左眼眼罩、短须、横握重刀。","肩甲向前顶，刀背横拦，盾形回浪压在下半身。","深红高缨，重刀高举，眼罩边只露一道细红焰。","用眼罩和反击姿势提示经历，避免伤口细节。"],[103,"司马懿在上方谷遇火，大雨后脱险。","高冠、黑羽扇、深紫长袍。","黑羽扇半遮下颌，眼神侧转，金色鹰瞳掠过肩后。","羽扇展开，斜雨化作星阵，棋格只在掌心延伸。","雨与棋局为原创视觉联想。"],[15,"孙策与太史慈交锋，弃枪近搏时夺了对方的短戟。","红头带、无盔、前倾短打。","身体前压，双手横枪齐腰突进，白浪被枪锋向两侧推开。","长枪斜收于身后，前手夺戟逼近，白金短甲与红头带扬起，特效集中于戟尖。","短戟是交锋时夺来的兵器，只在该分支出现。"],[83,"孙权把自己的佩剑交给陆逊，授予军令之权。","青玉小冠、红羽扇、佩剑入鞘。","白色阔袖文袍，展开红羽扇向前横挥，腰悬入鞘佩剑，三处低矮火点沿地面依次相连。","墨青窄袖短甲、半肩披风和分叉战裙，低身按住剑柄，收拢红羽扇，袖下藏三枚将燃未燃的火种。","依靠长袍与短甲区分，灰度下仍能辨认。"],[38,"甘宁腰悬铜铃，以西川锦作为帆幔。","双长翎、铜铃、两把弯刀。","双刀反向展开，腰间三枚放大的铜铃甩出金色音痕。","回身交错挥刀，锦帆裁成半幅肩披，铃绳牵起一道低矮水浪。","让铜铃成为动作的一部分，区别于周瑜身后的舰帆。"],[55,"孙夫人喜观武事，房中陈列兵器，侍婢佩剑。","双髻、红绸、弓弩。","红色窄袖劲装，开弓连射，三枚短红箭尾沿同一方向。","白金重护臂，双手托横弩，橙红爆破星芒集中在弩口。","弓弩为游戏设定，原著没有在此处给她指定这把武器。"]];
+const stylePrompt="以该武将的原始立绘为人物参考，绘制一张 2:1 横向双形态设定稿。左右各一个独立正方形区域，人物同一张脸、同年龄、同主武器，五头身左右，保留原画发型、体格与主色。国风幻想手绘，利落墨线，哑光分层色块，鲜明飘逸，避免照片写实和塑料手办感。纯浅色背景，无文字、分隔线、底座或场景。保持全身、兵器和坐骑完整，左右互不重叠，各自留白。只画明确指定的坐骑，不能自动添加。特效局部集中，不挡脸和手，优先让人从外轮廓认出角色。";
+const byId=id=>document.getElementById(id);
+function pic(i,k,edition='hero',blind=false){
+  if(edition==='runtime'&&k){
+    const path=folder.replace('CharactersRelief','Endless/Awaken')+data[i][0]+(k===1?'_a':'_b')+'.png';
+    return '<a class="pic" href="'+path+'" target="_blank" rel="noopener"><img class="base" alt="战场预览" src="'+path+'"></a>';
+  }
+  const path=edition+'-0'+(Math.floor(i/3)+1)+(edition==='hero'?'.jpg':'.webp');
+  const image=k?'<img alt="觉醒设计" src="'+path+'" style="left:-'+(i%3*100)+'%;top:-'+((k-1)*100)+'%">':'<img class="base" alt="原始立绘" src="'+folder+data[i][0]+'.png">';
+  if(blind)return '<div class="pic">'+image+'</div>';
+  return '<a class="pic" target="_blank" rel="noopener" href="'+(k?path:folder+data[i][0]+'.png')+'">'+image+'</a>';
+}
+function pictures(i,edition){
+  return '<div class="pics">'+['原画',data[i][2],data[i][3]].map((name,k)=>'<figure>'+pic(i,k,edition)+'<figcaption>'+name+'</figcaption></figure>').join('')+'</div>';
+}
+function card(i,edition){
+  return '<div class="head"><h2>'+data[i][1]+'</h2><span>'+data[i][4]+'</span></div>'+pictures(i,edition);
+}
+function draw(){
+  document.querySelector('section').innerHTML=order.map(i=>'<article>'+card(i,mode)+'</article>').join('');
+  document.querySelector('footer').innerHTML=mode==='runtime'?'<a href="../endless-v1-1/reuse/review/grey72.png">72 像素无字对照</a> · 复用旧稿，骑乘待补':'整张设定稿 '+[0,1,2,3,4].map(g=>'<a target="_blank" href="'+file(g)+'">第'+(g+1)+'组 ↗</a>').join('')+'<a href="prompts.md">设计记录</a>'}
+for(const el of document.querySelectorAll('[data-style]'))el.onclick=()=>el.setAttribute('aria-pressed',byId("gallery").classList.toggle(el.dataset.style));
+for(const id of ['latest','old','runtime'])document.getElementById(id).onclick=()=>{mode=id==='runtime'?'runtime':id==='latest'?'hero':'spirit';for(const key of ['latest','old','runtime'])document.getElementById(key).setAttribute('aria-pressed',id===key);draw()};
+document.getElementById('mix').onclick=()=>{for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}draw()};
+
+const featured=[0,5,11,12,3];
+function heroBrief(i){
+  const [,name,a,b]=data[i], [,,mark,one,two]=ideas[i];
+  return [name+'。'+mark,'左侧「'+a+'」'+one,'右侧「'+b+'」'+two].join('\n');
+}
+const batchPrompt=['仅生成静态图片，分五次独立出图，每名武将一张双形态横图，共五张。按人物文字设定创作，沿用本项目上一轮精美国漫画风。以下要求适用于每一张。',stylePrompt.replace('以该武将的原始立绘为人物参考，',''),...featured.map((i,n)=>'第'+(n+1)+'张 · '+heroBrief(i))].join('\n\n');
+function displayPlan(i){
+  const [id,name,a,b]=data[i], [n,story,mark,one,two,note]=ideas[i];
+  byId('choose').value=String(i);
+  byId('compare').innerHTML=card(i,'hero');
+  byId('quick').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',+el.value===i));
+  const book='https://zh.wikisource.org/zh-hans/三國演義/第'+String(n).padStart(3,'0')+'回';
+  byId('plan').innerHTML='<h2>'+name+'</h2><p><a target="_blank" rel="noreferrer" href="'+book+'">《三国演义》第'+n+'回 ↗</a> '+story+'</p><p>'+mark+'</p><h3>甲 · '+a+'</h3><p>'+one+'</p><h3>乙 · '+b+'</h3><p>'+two+'</p><p class="note">'+note+'</p>';
+  byId('prompt').value=stylePrompt+'\n'+heroBrief(i);
+  byId('details').querySelector('summary').textContent='展开'+name+'提示词';
+  byId('copyState').textContent='';
+}
+data.forEach((d,i)=>byId('choose').add(new Option(d[1],i)));
+for(const i of featured){
+  const el=document.createElement('button');el.textContent=data[i][1];el.value=i;
+  el.onclick=()=>displayPlan(i);byId('quick').append(el);
+}
+byId('choose').onchange=e=>displayPlan(+e.target.value);
+async function copyPrompt(batch){
+  const i=+byId('choose').value;
+  byId('prompt').value=batch?batchPrompt:stylePrompt+'\n'+heroBrief(i);
+  byId('details').querySelector('summary').textContent=batch?'展开五将整组提示词':'展开'+data[i][1]+'提示词';
+  try{await navigator.clipboard.writeText(byId('prompt').value);byId('copyState').textContent='已复制'}
+  catch{byId('details').open=true;byId('prompt').select();byId('copyState').textContent='已选中文字，按 Ctrl+C 复制'}
+}
+byId('copy').onclick=()=>copyPrompt(false);
+byId('batch').onclick=()=>copyPrompt(true);
+displayPlan(0);
+function shuffle(a){
+  for(let k=a.length-1;k>0;k--){let j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}
+  return a;
+}
+let q,score,deck,mistakes;
+function start(){
+  deck=shuffle(data.map((_,i)=>i));q=score=0;mistakes=[];ask();
+}
+function ask(){
+  const i=deck[q],k=Math.random()<.5?1:2;
+  const similar=[[0,5,11],[1,2,10,12],[3,4,7,8,9,13],[6,14,11]].find(a=>a.includes(i));
+  const opts=shuffle([i,...shuffle(similar.filter(x=>x!==i)).slice(0,2)]);
+  byId('score').textContent='第 '+(q+1)+' / 15 题　答对 '+score+' 题';
+  byId('question').innerHTML=pic(i,k,'hero',true);
+  byId('answerList').replaceChildren();
+  byId('feedback').textContent='';byId('reveal').replaceChildren();byId('next').hidden=true;
+  for(const candidate of opts){
+    const el=document.createElement('button');el.textContent=data[candidate][1];
+    el.onclick=()=>{
+      byId('answerList').querySelectorAll('button').forEach(b=>b.disabled=true);
+      const right=candidate===i;
+      if(right)score++;else mistakes.push(data[i][1]+' → '+data[candidate][1]);
+      byId('feedback').textContent=(right?'答对了！':'再看看原画。')+data[i][1]+' · '+data[i][1+k]+'　'+data[i][4];
+      byId('reveal').innerHTML=pictures(i,'hero');
+      byId('score').textContent='已答 '+(q+1)+' / 15 题　答对 '+score+' 题';
+      byId('next').hidden=false;byId('next').textContent=q===14?'查看结果':'下一题';
+    };
+    byId('answerList').append(el);
+  }
+}
+byId('next').onclick=()=>{
+  if(++q<deck.length){ask();return}
+  byId('question').replaceChildren();byId('reveal').replaceChildren();byId('answerList').replaceChildren();byId('next').hidden=true;
+  byId('feedback').textContent=mistakes.length?'容易混淆的武将（原角色 → 所选角色）　'+mistakes.join('　／　'):'全部答对！';
+};
+byId('restart').onclick=start;
+byId('gray').onclick=()=>byId('gray').setAttribute('aria-pressed',byId('question').classList.toggle('mono'));
+function tab(){
+  const which=['lab','gallery','quiz'].includes(location.hash.slice(1))?location.hash.slice(1):'lab';
+  for(const b of document.querySelectorAll('[data-tab]')){
+    b.setAttribute('aria-pressed',b.dataset.tab===which);byId(b.dataset.tab).hidden=b.dataset.tab!==which;
+    b.onclick=()=>{location.hash=b.dataset.tab};
+  }
+  byId('tools').hidden=which!=='gallery';
+  if(which==='gallery')draw();
+  if(which==='quiz'&&!deck)start();
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',tab);tab();
+</script></html>

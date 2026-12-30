@@ -2,6 +2,26 @@
 
 本页按构建目录日期整理自根目录 [AGENTS.md](../../AGENTS.md)。以下保留当时的原文，“当前”“最新”“本轮”和验收结论仅指对应版本。路径均相对仓库根目录，旧命令可能覆盖已有产物。
 
+## 2026-12-23 · V1.0.0 RC8 演示整合版（当前基线）
+
+- 整合五关战役（44 将、28 张军策）、归津志整卷与无尽演武 V2（规则 8 修订 10，`v2.0-rc8`，含背水一战、短按集火、军议界面优化与旧局兼容）。提交 `84bdbdc`，详阅 [RC8 验收](endless-v2-rc8-release.md)。
+- 2026-12-25 工作区瘦身清理了历史构建包与过程缓存，RC8 基线包已外置归档至 `F:\Development\JunshiBuilds\Baseline-RC8\`（`Android\YanyiSandpan.apk` 与 Windows 目录中 5/5 现有核心文件 SHA-256 匹配；原 `YanyiSandpan-1.0.0-RC8-Windows-x64.zip` 清理前已不在源目录，原 `Windows\YanyiSandpan.exe` 启动壳已由同哈希构建补全）；后续开发统一使用 `WindowsLatest` / `AndroidLatest` 滚动输出至 `F:\Development\JunshiBuilds\Latest\`。
+
+## 2026-12-22 · 无尽演武 V2 RC7 Windows 试玩
+
+- 新局规则 8 rev9，新增主将培养、15 将深修、14 敌将反制、三次军议、名条集火及六类军情。旧局按原修订续守。
+- 独立 Windows x64 试玩通过冒烟。固定主将过 30 波为 53/60 与 47/60，旧集中策略的早败率和陆逊首发仍需后续试玩验证。 [试玩包](../../UnityGame/Builds/EndlessV2/20261222-183613/Windows/YanyiSandpan.exe) · [RC7 验收](endless-v2-rc7-playtest.md)
+
+## 2026-12-21 · V1.0.0 RC3 商业 UI V3 + V4.6 新国漫立绘双端封箱版
+
+- 最新双端独立交付目录：`UnityGame/Builds/ReleaseV1RC3/20261221-183951/`（保留历史 `ReleaseV1RC3/20261220-193221/`、`20261220-190353/` 与 `ReleaseV1RC2/20261220-174531/`）：
+  - Windows x64：`UnityGame/Builds/ReleaseV1RC3/20261221-183951/Windows/YanyiSandpan.exe`（整包 `805.61 MB`，主程序 SHA256 `6BCFBEECE56920791F00A04BECD2F6B58C7FD984E4CBC4FC4293A8053A8DA698`）；
+  - Android ARM64 IL2CPP APK：`UnityGame/Builds/ReleaseV1RC3/20261221-183951/Android/YanyiSandpan.apk`（`269.63 MB` / `282,722,550` 字节，`versionCode=10002`，本机调试证书，SHA256 `639847B017070B92933F6F59C84E5290CF336758B973C595EDA6A0D2B6F53E66`）。
+- 视觉与资产升格：
+  - 完成商业 UI V3 封箱（无尽弹窗卷轴/细金框/阵营分层、高清半身战绩头像、已选军策缩略图、敌将情报右侧卡片、战报排版与暮雨失败石台底景、双模式战斗 HUD 器物九宫格皮肤、归津志/军策宣纸水墨水印及 `GameAssetImporter.cs` 精确九宫格 border 对齐）；
+  - 落地 **V4.6 精致新国漫双轨制立绘体系**（`tools/build_hero_showcase_v4.py`）：全部 27 位核心及老画风将升级为统一深松墨暗底新国漫七分身立绘（`Game/HeroShowcase/`）与黄金居中高清半身头像（`Game/PortraitsShowcase/`），彻底消灭 44 将图鉴简笔画断层与陆逊白底问题；同时将落差最大的 4 位高人气将（貂蝉、吕布、曹操、陆逊）战场棋子升格为 4.5 头身精修国漫全身战姿（`CharactersRelief/`，旧图已备份至 `tools/battle_chibi_v4_backup/`），无尽战斗底栏 5 席同步换用描金暗槽高清半身头像。
+- 自动化校验：`build_hero_showcase_v4.py --verify-only`（27/27 严格模式）、`build_commercial_ui_v3.py --verify-only`、`build_commercial_ui_v2.py --verify-only`、`build_meta_content.py --verify-only`、`check_story_content.py`、以及 Unity 5 套全量回归（`Meta` / `Roguelite` / `EndlessV1` / `StoryV1` / `AudioRegressions`）全部 Exit 0；关键实机截图全部目视复核通过。未验项：Windows 实窗动态游玩手感、外放/耳机真实听感及 Android 真机安装实测。
+
 ## 2026-12-17 · B6 三将演武
 
 - 承接 B5 单图独立样板，保留三将、9×3 武技与每将双觉醒、200 开局军功、100/100/150 招募、100 强化/20 重抽及无存档规则；不扩充武将，不改战役配置、共享 `DrillWave` 与军功口径。
@@ -143,3 +163,11 @@
 - 新增独立构建入口 `WindowsReleaseRC3` 与 `AndroidReleaseRC3`，输出至 `UnityGame/Builds/ReleaseV1RC3/20261220-190353/`（未覆盖 `ReleaseV1RC2` 与任何历史包）。Windows x64 使用 Mono、Direct3D 11，ZIP 共 147 项、246,022,952 字节、CRC 正常，SHA256 `cd4a5f5b234719a7fe99ad797d9e1ec226d22b58fb92d19b519d897a42111bda`；实包 `-batchmode -checkReleaseRC1`（Direct3D 11）冒烟退出 0，无报错。
 - Android 使用纯英文副本 `F:\Development\YanyiReleaseRC3_20261220-190353` 构建（ARM64、IL2CPP、最低 API 26、目标 API 36、`BEE_BUILD_THREADS=6`），包名 `com.course.yanyisandpan`，**`versionCode` 递增至 `10002`**，`versionName` `1.0.0`，APK 共 1,052 项、241,411,562 字节（230.23 MB），CRC 正常，SHA256 `d80e3f88fbb0a1078e12873b4a15d70c927738e15dbad7c75b76a47743d91888`。Android Debug 证书（SHA-256 `baa132746c4e66ff0d3c5a1b62f9f44eff883e7335112bcf054f950912f741f8`）、`apksigner` v2 验签与 16 KB `zipalign` 校验均通过。
 - 回归验证：内容校验通过、`Run-Tests.ps1 -Simulate` 141/141、`Run-EndlessTests.ps1` 119,726 项断言（含 6 项 `Rc3Checks`）、`MetaDomainTests` 9/9、`StoryDomainTests` 8/8、`RogueliteDomainTests` 11/11、`FeedbackTests` 7/7、`RaceTests` 16/16 + 24/24；Unity `Verify`、`EndlessV1`、`StoryV1`、`Meta`、`AudioRegressions` 全部退出 0，关键新图已目视复核。真窗口手感/听感与 Android 真机实测仍待验收。
+
+## 2026-12-20 · 《军师请下令》V1.0.0 RC3（商业级 UI 升格版）
+
+- [本机直接启动](../../UnityGame/Builds/ReleaseV1RC3/20261220-193221/Windows/YanyiSandpan.exe) · [Windows x64 ZIP](../../UnityGame/Builds/ReleaseV1RC3/20261220-193221/Junshi-V1.0.0-RC3-Windows-x64.zip) · [Android ARM64 APK](../../UnityGame/Builds/ReleaseV1RC3/20261220-193221/Android/Junshi-V1.0.0-RC3-Android-arm64.apk) · [SHA256](../../UnityGame/Builds/ReleaseV1RC3/20261220-193221/SHA256SUMS.txt) · [清单](../../UnityGame/Builds/ReleaseV1RC3/20261220-193221/manifest.json)（保留初版 RC3 `20261220-190353` 与 RC2 `20261220-174531`）。
+- 在 29 项缺陷修复基线上，零新增外部美术/依赖完成商业级 UI 升格（Phase 1→3）与 2 处边距收口精修：`BattleTypography` 三层排版分级、`AppTheme.Button` 全站漆金九宫格皮肤、`GameFlow` 雕花宣纸弹窗、无尽暂停深墨战况底板与行内缩（`x=80, w=1488`）、战役结算页龙纹印章/阵容头像排/对称内缩（`main`/`details` `x=72, w=1096`、底栏 4 按钮 `256px`）、顶栏微胶囊分组、帅帐「旧档」降噪与「归津志」纹章、军策/研习数值高亮与角标、三档飘字、EditMode 安全动效（`UiStaggerReveal` / `UiStampSlam` / `UiNumberRoll`）及归津志宣纸肌理与左侧高亮竖标。
+- Windows x64 ZIP 共 147 项、`246,026,563` 字节、CRC 正常，SHA256 `3e763edf3ecfcb0172d0c53b81b8eeca5636b7ab8fd6b946127d2e79cffeac9b`；Direct3D 11 `-batchmode -checkReleaseRC1` 冒烟退出 0，无报错。
+- Android ARM64 APK（`com.course.yanyisandpan`、`versionCode=10002`、`versionName=1.0.0`、最低 API 26、目标 API 36）共 1,052 项、`241,422,754` 字节，CRC 正常，SHA256 `d64e37a8ebe2bdd296c92f68a68c5cf4fb7a08bcee44169519ce915d2c481f14`；`apksigner` v2 验签与 16 KB `zipalign` 通过（证书 SHA-256 `baa132746c4e66ff0d3c5a1b62f9f44eff883e7335112bcf054f950912f741f8`）。
+- 验证：纯 C# 领域回归（`Run-Tests.ps1 -Simulate` 141/141、`EndlessTests` 119,726、`MetaDomainTests` 9/9、`StoryDomainTests` 8/8）与 Unity 6 套（`Verify`、`Meta`、`Roguelite`、`EndlessV1`、`StoryV1`、`AudioRegressions`）全部通过，关键截图已目视复核。真窗口交互/听感与 Android 真机实测待验收。

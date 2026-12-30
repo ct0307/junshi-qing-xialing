@@ -14,6 +14,10 @@ internal static partial class EndlessRc7Audit
     private static readonly List<EnemyUnit> EmptyThreats = new List<EnemyUnit>();
     private static string mapJson;
     private static GameDatabase database;
+    private static string auditRoad = "original";
+    private static int auditRevision = EndlessDraft.V2CombatRevisionRc10;
+    private static bool auditPerRunRandom;
+    private static bool auditDumpCommands;
 
     private sealed class Trial
     {
@@ -76,6 +80,7 @@ internal static partial class EndlessRc7Audit
         public readonly List<string> Waves = new List<string>();
         public readonly List<string> Bosses = new List<string>();
         public readonly List<string> Upgrades = new List<string>();
+        public readonly List<string> Commands = new List<string>();
     }
 
     private sealed class BossRow
@@ -126,7 +131,10 @@ internal static partial class EndlessRc7Audit
     {
         var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         var map = json.Deserialize<LevelDefinition>(mapJson);
-        var s = BattleSession.CreateEndless(database, map, trial.Seed, 15, 8);
+        bool diexia = auditRoad == "diexia";
+        var s = diexia
+            ? (auditRevision >= EndlessDraft.V2CombatRevisionRc11 ? BattleSession.CreateDiexiaRc11(database, map, trial.Seed) : BattleSession.CreateDiexia(database, map, trial.Seed))
+            : BattleSession.CreateEndless(database, map, trial.Seed, 15, 8);
         if (trial.Variant == "ordinary") s.SetRc7SpecialWavesEnabledForAudit(false);
         var d = s.Endless;
         string strat = trial.Strategy;
@@ -293,10 +301,16 @@ internal static partial class EndlessRc7Audit
             result.Bosses.Add(Csv(key, boss.Wave, boss.Id, boss.Deputy ? 1 : 0, boss.Spawn, boss.FirstWarning, boss.FirstCast,
                 boss.Warnings, boss.Casts, boss.Interrupts, boss.Broken, boss.Leaked, boss.CastleDamage,
                 boss.Resolved >= 0 ? boss.Resolved - boss.Spawn : -1));
+        if (auditDumpCommands && s.LastCheckpoint != null && s.LastCheckpoint.Commands != null)
+        {
+            foreach (EndlessCommand cmd in s.LastCheckpoint.Commands)
+                result.Commands.Add(Csv(key, auditRoad, auditRevision, cmd.Time, cmd.Type, cmd.Arg));
+        }
         result.Row = Csv(key, trial.Seed, strat, trial.Variant, trial.Captain, trial.Route, trial.Team, defeat ? "defeat" : "timeout",
             defeat ? lastWave : 0, lastClosedWave, s.Time, s.CastleHealth, d.V2.TotalBuys, firstTwelve, refreshes, paid, free,
             firstWake, fullWake, s.LeakedCount, s.DefeatedCount, defeat && s.LastBreach != null ? s.LastBreach.EnemyName : "",
-            lateNormal, buyNormal, lateBoss, buyBoss, s.EndlessDamage.Sum(), s.Rc7OverkillDamage.Sum(), s.Rc7SuccessfulRetargets, manualOrders, s.Rc8LastStandWave);
+            lateNormal, buyNormal, lateBoss, buyBoss, s.EndlessDamage.Sum(), s.Rc7OverkillDamage.Sum(), s.Rc7SuccessfulRetargets, manualOrders, s.Rc8LastStandWave,
+            auditRoad, auditRevision, s.FirstLeakWave);
         return result;
     }
 
@@ -376,25 +390,42 @@ internal static partial class EndlessRc7Audit
             string mode = args[0], path = args[3];
             int from = int.Parse(args[1]), to = int.Parse(args[2]), parallelism = int.Parse(args[4]);
             int hero = args.Length > 5 ? int.Parse(args[5]) : -1;
+            if (args.Length > 6 && !string.IsNullOrEmpty(args[6])) auditRoad = args[6];
+            if (args.Length > 7 && !string.IsNullOrEmpty(args[7])) auditRevision = int.Parse(args[7]);
+            if (args.Length > 8 && args[8] == "per-run") auditPerRunRandom = true;
+            if (args.Length > 9 && args[9] == "dump-commands") auditDumpCommands = true;
             var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
             database = json.Deserialize<GameDatabase>(File.ReadAllText("UnityGame/Assets/Resources/Game/database-meta.json"));
             mapJson = json.Serialize(database.FindLevel("huangjin"));
             List<Trial> trials = Plan(mode, from, to, hero);
             var results = new TrialResult[trials.Count];
-            var work = Enumerable.Range(0, trials.Count).Where(i => trials[i].Strategy != "MixRandom")
-                .Select(i => new[] { i }).ToList();
-            work.Add(Enumerable.Range(0, trials.Count).Where(i => trials[i].Strategy == "MixRandom").ToArray());
-            Parallel.ForEach(work, new ParallelOptions { MaxDegreeOfParallelism = parallelism }, slice =>
+            if (auditPerRunRandom)
             {
-                var policyRng = new EndlessRng(98765u);
-                foreach (int i in slice) results[i] = RunTrial(trials[i], policyRng);
-            });
+                Parallel.For(0, trials.Count, new ParallelOptions { MaxDegreeOfParallelism = parallelism }, i =>
+                {
+                    var policyRng = new EndlessRng(unchecked((uint)(trials[i].Seed * 2654435761u + 98765u)));
+                    results[i] = RunTrial(trials[i], policyRng);
+                });
+            }
+            else
+            {
+                var work = Enumerable.Range(0, trials.Count).Where(i => trials[i].Strategy != "MixRandom")
+                    .Select(i => new[] { i }).ToList();
+                work.Add(Enumerable.Range(0, trials.Count).Where(i => trials[i].Strategy == "MixRandom").ToArray());
+                Parallel.ForEach(work, new ParallelOptions { MaxDegreeOfParallelism = parallelism }, slice =>
+                {
+                    var policyRng = new EndlessRng(98765u);
+                    foreach (int i in slice) results[i] = RunTrial(trials[i], policyRng);
+                });
+            }
             Directory.CreateDirectory(path);
-            File.WriteAllLines(Path.Combine(path, "runs.csv"), new[] { "key,seed,strategy,variant,captain,route,team,result,deathWave,cleared,t,castle,buys,firstTwelve,refreshes,paid,free,firstWake,fullWake,leaks,kills,deathEnemy,lateNormal,buyNormal,lateBoss,buyBoss,effective,overkill,retargets,orders,lastStandWave" }.Concat(results.Select(x => x.Row)));
+            File.WriteAllLines(Path.Combine(path, "runs.csv"), new[] { "key,seed,strategy,variant,captain,route,team,result,deathWave,cleared,t,castle,buys,firstTwelve,refreshes,paid,free,firstWake,fullWake,leaks,kills,deathEnemy,lateNormal,buyNormal,lateBoss,buyBoss,effective,overkill,retargets,orders,lastStandWave,road,revision,firstLeakWave" }.Concat(results.Select(x => x.Row)));
             File.WriteAllLines(Path.Combine(path, "waves.csv"), new[] { "key,wave,kind,boss,cleared,buys,castleLost,leaks,cardRng" }.Concat(results.SelectMany(x => x.Waves)));
             File.WriteAllLines(Path.Combine(path, "bosses.csv"), new[] { "key,wave,boss,deputy,spawn,firstWarning,firstCast,warnings,casts,interrupts,broken,leaked,castleLost,aliveSeconds" }.Concat(results.SelectMany(x => x.Bosses)));
             File.WriteAllLines(Path.Combine(path, "upgrades.csv"), new[] { "key,wave,option,hero,secondHero,fullLegal" }.Concat(results.SelectMany(x => x.Upgrades)));
-            Console.WriteLine("RC7_AUDIT " + mode + " runs=" + results.Length + " seeds=" + from + "-" + to + " " + path);
+            if (auditDumpCommands)
+                File.WriteAllLines(Path.Combine(path, "commands.csv"), new[] { "key,road,revision,time,type,arg" }.Concat(results.SelectMany(x => x.Commands)));
+            Console.WriteLine("RC7_AUDIT " + mode + " road=" + auditRoad + " rev=" + auditRevision + " runs=" + results.Length + " seeds=" + from + "-" + to + " " + path);
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }

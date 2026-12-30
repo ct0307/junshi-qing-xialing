@@ -1,0 +1,1395 @@
+{
+  "SchemaVersion": 2,
+  "ProtocolVersion": "pvp-campaign-v1",
+  "MapHash": "b1faabbc802b5593",
+  "Maps": [
+    {
+      "Id": "pvp_bowang",
+      "Name": "博望古道",
+      "Subtitle": "月夜林隘 · 均衡沙盘对弈",
+      "Story": "北路设伏仅需 2.0s，南路粮仓产粮额外 +15%。两翼伏兵卡住粮道，正面斗将争中隘。",
+      "Theme": "bowang_night",
+      "MapResource": "Game/MapsPvp/pvp_bowang",
+      "AmbushPrepSecondsOverride": 2.0,
+      "SouthFoodMultiplier": 1.15,
+      "MidFireDamageMultiplier": 1.0,
+      "MidFireSpreads": false,
+      "SouthScoutRevealRadius": 0.0,
+      "SouthSpeedMultiplier": 1.0,
+      "NorthVisionBonus": 0.0,
+      "RecommendedRoster": [
+        "guan_yu",
+        "zhang_fei",
+        "zhao_yun",
+        "zhuge_liang",
+        "lv_meng",
+        "hua_tuo"
+      ],
+      "Nodes": [
+        {
+          "Id": "camp_west",
+          "Name": "西军大营",
+          "Position": {
+            "X": 235.0,
+            "Y": 515.0
+          },
+          "IsCamp": true,
+          "InitialOwner": 1,
+          "FoodPerSecond": 4.5,
+          "Lv2FoodPerSecond": 4.5,
+          "UpgradeCost": 0,
+          "Lv2TowerDps": 0.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 340.0
+        },
+        {
+          "Id": "camp_east",
+          "Name": "东军大营",
+          "Position": {
+            "X": 1760.0,
+            "Y": 455.0
+          },
+          "IsCamp": true,
+          "InitialOwner": 2,
+          "FoodPerSecond": 4.5,
+          "Lv2FoodPerSecond": 4.5,
+          "UpgradeCost": 0,
+          "Lv2TowerDps": 0.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 340.0
+        },
+        {
+          "Id": "pass_west_mid",
+          "Name": "西前哨关",
+          "Position": {
+            "X": 568.0,
+            "Y": 514.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 1,
+          "FoodPerSecond": 1.6,
+          "Lv2FoodPerSecond": 2.6,
+          "UpgradeCost": 120,
+          "Lv2TowerDps": 28.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_east_mid",
+          "Name": "东前哨关",
+          "Position": {
+            "X": 1394.0,
+            "Y": 464.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 2,
+          "FoodPerSecond": 1.6,
+          "Lv2FoodPerSecond": 2.6,
+          "UpgradeCost": 120,
+          "Lv2TowerDps": 28.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_center",
+          "Name": "中军要隘",
+          "Position": {
+            "X": 960.0,
+            "Y": 465.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.4,
+          "Lv2FoodPerSecond": 3.6,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 35.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_north",
+          "Name": "北路粮仓",
+          "Position": {
+            "X": 965.0,
+            "Y": 226.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.8,
+          "Lv2FoodPerSecond": 4.2,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 26.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_south",
+          "Name": "南路渡口",
+          "Position": {
+            "X": 980.0,
+            "Y": 695.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.4,
+          "Lv2FoodPerSecond": 3.6,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 26.0,
+          "StratagemChargeBonus": 0.18,
+          "VisionRadius": 280.0
+        }
+      ],
+      "Edges": [
+        {
+          "Id": "e_w_mid",
+          "NodeA": "camp_west",
+          "NodeB": "pass_west_mid",
+          "TravelLength": 360.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 515.0
+            },
+            {
+              "X": 568.0,
+              "Y": 514.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_mid",
+          "NodeA": "pass_east_mid",
+          "NodeB": "camp_east",
+          "TravelLength": 360.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 1394.0,
+              "Y": 464.0
+            },
+            {
+              "X": 1760.0,
+              "Y": 455.0
+            }
+          ]
+        },
+        {
+          "Id": "e_wm_c",
+          "NodeA": "pass_west_mid",
+          "NodeB": "pass_center",
+          "TravelLength": 400.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 568.0,
+              "Y": 514.0
+            },
+            {
+              "X": 960.0,
+              "Y": 465.0
+            }
+          ]
+        },
+        {
+          "Id": "e_em_c",
+          "NodeA": "pass_center",
+          "NodeB": "pass_east_mid",
+          "TravelLength": 400.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 960.0,
+              "Y": 465.0
+            },
+            {
+              "X": 1394.0,
+              "Y": 464.0
+            }
+          ]
+        },
+        {
+          "Id": "e_w_n",
+          "NodeA": "camp_west",
+          "NodeB": "pass_north",
+          "TravelLength": 620.0,
+          "IsShortcut": false,
+          "LaneTag": "north",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 515.0
+            },
+            {
+              "X": 543.0,
+              "Y": 450.0
+            },
+            {
+              "X": 715.0,
+              "Y": 320.0
+            },
+            {
+              "X": 965.0,
+              "Y": 226.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_n",
+          "NodeA": "pass_north",
+          "NodeB": "camp_east",
+          "TravelLength": 620.0,
+          "IsShortcut": false,
+          "LaneTag": "north",
+          "Waypoints": [
+            {
+              "X": 965.0,
+              "Y": 226.0
+            },
+            {
+              "X": 1175.0,
+              "Y": 285.0
+            },
+            {
+              "X": 1440.0,
+              "Y": 290.0
+            },
+            {
+              "X": 1760.0,
+              "Y": 455.0
+            }
+          ]
+        },
+        {
+          "Id": "e_w_s",
+          "NodeA": "camp_west",
+          "NodeB": "pass_south",
+          "TravelLength": 760.0,
+          "IsShortcut": false,
+          "LaneTag": "south",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 515.0
+            },
+            {
+              "X": 545.0,
+              "Y": 650.0
+            },
+            {
+              "X": 695.0,
+              "Y": 688.0
+            },
+            {
+              "X": 980.0,
+              "Y": 695.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_s",
+          "NodeA": "pass_south",
+          "NodeB": "camp_east",
+          "TravelLength": 760.0,
+          "IsShortcut": false,
+          "LaneTag": "south",
+          "Waypoints": [
+            {
+              "X": 980.0,
+              "Y": 695.0
+            },
+            {
+              "X": 1365.0,
+              "Y": 690.0
+            },
+            {
+              "X": 1560.0,
+              "Y": 610.0
+            },
+            {
+              "X": 1760.0,
+              "Y": 455.0
+            }
+          ]
+        },
+        {
+          "Id": "e_x_nc",
+          "NodeA": "pass_north",
+          "NodeB": "pass_center",
+          "TravelLength": 270.0,
+          "IsShortcut": true,
+          "LaneTag": "shortcut",
+          "Waypoints": [
+            {
+              "X": 965.0,
+              "Y": 226.0
+            },
+            {
+              "X": 962.0,
+              "Y": 345.0
+            },
+            {
+              "X": 960.0,
+              "Y": 465.0
+            }
+          ]
+        },
+        {
+          "Id": "e_x_sc",
+          "NodeA": "pass_south",
+          "NodeB": "pass_center",
+          "TravelLength": 280.0,
+          "IsShortcut": true,
+          "LaneTag": "shortcut",
+          "Waypoints": [
+            {
+              "X": 980.0,
+              "Y": 695.0
+            },
+            {
+              "X": 970.0,
+              "Y": 582.0
+            },
+            {
+              "X": 960.0,
+              "Y": 465.0
+            }
+          ]
+        }
+      ],
+      "AmbushSpots": [
+        {
+          "Id": "amb_nw",
+          "Name": "北坡西林",
+          "EdgeId": "e_w_n",
+          "EdgeT": 0.665,
+          "Position": {
+            "X": 715.0,
+            "Y": 320.0
+          }
+        },
+        {
+          "Id": "amb_ne",
+          "Name": "北坡东林",
+          "EdgeId": "e_e_n",
+          "EdgeT": 0.259,
+          "Position": {
+            "X": 1175.0,
+            "Y": 285.0
+          }
+        },
+        {
+          "Id": "amb_sw",
+          "Name": "南湾西苇",
+          "EdgeId": "e_w_s",
+          "EdgeT": 0.634,
+          "Position": {
+            "X": 695.0,
+            "Y": 688.0
+          }
+        },
+        {
+          "Id": "amb_se",
+          "Name": "南湾东苇",
+          "EdgeId": "e_e_s",
+          "EdgeT": 0.454,
+          "Position": {
+            "X": 1365.0,
+            "Y": 690.0
+          }
+        },
+        {
+          "Id": "amb_xn",
+          "Name": "北中隘林",
+          "EdgeId": "e_x_nc",
+          "EdgeT": 0.498,
+          "Position": {
+            "X": 962.0,
+            "Y": 345.0
+          }
+        },
+        {
+          "Id": "amb_xs",
+          "Name": "南中溪林",
+          "EdgeId": "e_x_sc",
+          "EdgeT": 0.491,
+          "Position": {
+            "X": 970.0,
+            "Y": 582.0
+          }
+        }
+      ]
+    },
+    {
+      "Id": "pvp_chibi",
+      "Name": "赤壁连环岸",
+      "Subtitle": "江火夜战 · 水火奇谋对弈",
+      "Story": "中路连环艨艟最短直冲，火烧连营与中路火攻伤害 +25% 且引燃同路敌军；南湾芦苇遮蔽斥候探伏至 155px。",
+      "Theme": "chibi_firewater",
+      "MapResource": "Game/MapsPvp/pvp_chibi",
+      "AmbushPrepSecondsOverride": 0.0,
+      "SouthFoodMultiplier": 1.0,
+      "MidFireDamageMultiplier": 1.25,
+      "MidFireSpreads": true,
+      "SouthScoutRevealRadius": 155.0,
+      "SouthSpeedMultiplier": 1.0,
+      "NorthVisionBonus": 0.0,
+      "RecommendedRoster": [
+        "zhou_yu",
+        "lu_xun",
+        "lv_meng",
+        "sun_ce",
+        "taishi_ci",
+        "lu_su"
+      ],
+      "Nodes": [
+        {
+          "Id": "camp_west",
+          "Name": "西军大营",
+          "Position": {
+            "X": 235.0,
+            "Y": 512.0
+          },
+          "IsCamp": true,
+          "InitialOwner": 1,
+          "FoodPerSecond": 4.5,
+          "Lv2FoodPerSecond": 4.5,
+          "UpgradeCost": 0,
+          "Lv2TowerDps": 0.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 340.0
+        },
+        {
+          "Id": "camp_east",
+          "Name": "东军大营",
+          "Position": {
+            "X": 1748.0,
+            "Y": 465.0
+          },
+          "IsCamp": true,
+          "InitialOwner": 2,
+          "FoodPerSecond": 4.5,
+          "Lv2FoodPerSecond": 4.5,
+          "UpgradeCost": 0,
+          "Lv2TowerDps": 0.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 340.0
+        },
+        {
+          "Id": "pass_west_mid",
+          "Name": "西前哨关",
+          "Position": {
+            "X": 595.0,
+            "Y": 510.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 1,
+          "FoodPerSecond": 1.6,
+          "Lv2FoodPerSecond": 2.6,
+          "UpgradeCost": 120,
+          "Lv2TowerDps": 28.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_east_mid",
+          "Name": "东前哨关",
+          "Position": {
+            "X": 1388.0,
+            "Y": 502.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 2,
+          "FoodPerSecond": 1.6,
+          "Lv2FoodPerSecond": 2.6,
+          "UpgradeCost": 120,
+          "Lv2TowerDps": 28.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_center",
+          "Name": "中军要隘",
+          "Position": {
+            "X": 981.0,
+            "Y": 502.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.4,
+          "Lv2FoodPerSecond": 3.6,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 35.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_north",
+          "Name": "北路粮仓",
+          "Position": {
+            "X": 1040.0,
+            "Y": 205.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.8,
+          "Lv2FoodPerSecond": 4.2,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 26.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_south",
+          "Name": "南路渡口",
+          "Position": {
+            "X": 980.0,
+            "Y": 752.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.4,
+          "Lv2FoodPerSecond": 3.6,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 26.0,
+          "StratagemChargeBonus": 0.18,
+          "VisionRadius": 280.0
+        }
+      ],
+      "Edges": [
+        {
+          "Id": "e_w_mid",
+          "NodeA": "camp_west",
+          "NodeB": "pass_west_mid",
+          "TravelLength": 320.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 512.0
+            },
+            {
+              "X": 595.0,
+              "Y": 510.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_mid",
+          "NodeA": "pass_east_mid",
+          "NodeB": "camp_east",
+          "TravelLength": 320.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 1388.0,
+              "Y": 502.0
+            },
+            {
+              "X": 1748.0,
+              "Y": 465.0
+            }
+          ]
+        },
+        {
+          "Id": "e_wm_c",
+          "NodeA": "pass_west_mid",
+          "NodeB": "pass_center",
+          "TravelLength": 350.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 595.0,
+              "Y": 510.0
+            },
+            {
+              "X": 981.0,
+              "Y": 502.0
+            }
+          ]
+        },
+        {
+          "Id": "e_em_c",
+          "NodeA": "pass_center",
+          "NodeB": "pass_east_mid",
+          "TravelLength": 350.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 981.0,
+              "Y": 502.0
+            },
+            {
+              "X": 1388.0,
+              "Y": 502.0
+            }
+          ]
+        },
+        {
+          "Id": "e_w_n",
+          "NodeA": "camp_west",
+          "NodeB": "pass_north",
+          "TravelLength": 640.0,
+          "IsShortcut": false,
+          "LaneTag": "north",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 512.0
+            },
+            {
+              "X": 548.0,
+              "Y": 445.0
+            },
+            {
+              "X": 767.0,
+              "Y": 305.0
+            },
+            {
+              "X": 1040.0,
+              "Y": 205.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_n",
+          "NodeA": "pass_north",
+          "NodeB": "camp_east",
+          "TravelLength": 640.0,
+          "IsShortcut": false,
+          "LaneTag": "north",
+          "Waypoints": [
+            {
+              "X": 1040.0,
+              "Y": 205.0
+            },
+            {
+              "X": 1215.0,
+              "Y": 210.0
+            },
+            {
+              "X": 1460.0,
+              "Y": 275.0
+            },
+            {
+              "X": 1748.0,
+              "Y": 465.0
+            }
+          ]
+        },
+        {
+          "Id": "e_w_s",
+          "NodeA": "camp_west",
+          "NodeB": "pass_south",
+          "TravelLength": 780.0,
+          "IsShortcut": false,
+          "LaneTag": "south",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 512.0
+            },
+            {
+              "X": 575.0,
+              "Y": 665.0
+            },
+            {
+              "X": 740.0,
+              "Y": 700.0
+            },
+            {
+              "X": 980.0,
+              "Y": 752.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_s",
+          "NodeA": "pass_south",
+          "NodeB": "camp_east",
+          "TravelLength": 780.0,
+          "IsShortcut": false,
+          "LaneTag": "south",
+          "Waypoints": [
+            {
+              "X": 980.0,
+              "Y": 752.0
+            },
+            {
+              "X": 1365.0,
+              "Y": 712.0
+            },
+            {
+              "X": 1565.0,
+              "Y": 625.0
+            },
+            {
+              "X": 1748.0,
+              "Y": 465.0
+            }
+          ]
+        },
+        {
+          "Id": "e_x_nc",
+          "NodeA": "pass_north",
+          "NodeB": "pass_center",
+          "TravelLength": 260.0,
+          "IsShortcut": true,
+          "LaneTag": "shortcut",
+          "Waypoints": [
+            {
+              "X": 1040.0,
+              "Y": 205.0
+            },
+            {
+              "X": 1010.0,
+              "Y": 354.0
+            },
+            {
+              "X": 981.0,
+              "Y": 502.0
+            }
+          ]
+        },
+        {
+          "Id": "e_x_sc",
+          "NodeA": "pass_south",
+          "NodeB": "pass_center",
+          "TravelLength": 270.0,
+          "IsShortcut": true,
+          "LaneTag": "shortcut",
+          "Waypoints": [
+            {
+              "X": 980.0,
+              "Y": 752.0
+            },
+            {
+              "X": 980.0,
+              "Y": 626.0
+            },
+            {
+              "X": 981.0,
+              "Y": 502.0
+            }
+          ]
+        }
+      ],
+      "AmbushSpots": [
+        {
+          "Id": "amb_nw",
+          "Name": "栈桥西松",
+          "EdgeId": "e_w_n",
+          "EdgeT": 0.666,
+          "Position": {
+            "X": 767.0,
+            "Y": 305.0
+          }
+        },
+        {
+          "Id": "amb_ne",
+          "Name": "栈桥东松",
+          "EdgeId": "e_e_n",
+          "EdgeT": 0.226,
+          "Position": {
+            "X": 1215.0,
+            "Y": 210.0
+          }
+        },
+        {
+          "Id": "amb_sw",
+          "Name": "芦苇西湾",
+          "EdgeId": "e_w_s",
+          "EdgeT": 0.688,
+          "Position": {
+            "X": 740.0,
+            "Y": 700.0
+          }
+        },
+        {
+          "Id": "amb_se",
+          "Name": "芦苇东湾",
+          "EdgeId": "e_e_s",
+          "EdgeT": 0.456,
+          "Position": {
+            "X": 1365.0,
+            "Y": 712.0
+          }
+        },
+        {
+          "Id": "amb_xn",
+          "Name": "江心北隙",
+          "EdgeId": "e_x_nc",
+          "EdgeT": 0.502,
+          "Position": {
+            "X": 1010.0,
+            "Y": 354.0
+          }
+        },
+        {
+          "Id": "amb_xs",
+          "Name": "江心南隙",
+          "EdgeId": "e_x_sc",
+          "EdgeT": 0.504,
+          "Position": {
+            "X": 980.0,
+            "Y": 626.0
+          }
+        }
+      ]
+    },
+    {
+      "Id": "pvp_dingjun",
+      "Name": "定军山险道",
+      "Subtitle": "秋山白昼 · 山地奇袭对弈",
+      "Story": "南路急坡行军移速 +14%，北路悬崖高地明视野半径 +45px，中路曲折最长最易遭小道截粮。",
+      "Theme": "dingjun_day",
+      "MapResource": "Game/MapsPvp/pvp_dingjun",
+      "AmbushPrepSecondsOverride": 0.0,
+      "SouthFoodMultiplier": 1.0,
+      "MidFireDamageMultiplier": 1.0,
+      "MidFireSpreads": false,
+      "SouthScoutRevealRadius": 0.0,
+      "SouthSpeedMultiplier": 1.14,
+      "NorthVisionBonus": 45.0,
+      "RecommendedRoster": [
+        "huang_zhong",
+        "zhao_yun",
+        "ma_chao",
+        "wei_yan",
+        "fa_zheng",
+        "liu_bei"
+      ],
+      "Nodes": [
+        {
+          "Id": "camp_west",
+          "Name": "西军大营",
+          "Position": {
+            "X": 235.0,
+            "Y": 515.0
+          },
+          "IsCamp": true,
+          "InitialOwner": 1,
+          "FoodPerSecond": 4.5,
+          "Lv2FoodPerSecond": 4.5,
+          "UpgradeCost": 0,
+          "Lv2TowerDps": 0.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 340.0
+        },
+        {
+          "Id": "camp_east",
+          "Name": "东军大营",
+          "Position": {
+            "X": 1715.0,
+            "Y": 455.0
+          },
+          "IsCamp": true,
+          "InitialOwner": 2,
+          "FoodPerSecond": 4.5,
+          "Lv2FoodPerSecond": 4.5,
+          "UpgradeCost": 0,
+          "Lv2TowerDps": 0.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 340.0
+        },
+        {
+          "Id": "pass_west_mid",
+          "Name": "西前哨关",
+          "Position": {
+            "X": 640.0,
+            "Y": 535.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 1,
+          "FoodPerSecond": 1.6,
+          "Lv2FoodPerSecond": 2.6,
+          "UpgradeCost": 120,
+          "Lv2TowerDps": 28.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_east_mid",
+          "Name": "东前哨关",
+          "Position": {
+            "X": 1350.0,
+            "Y": 567.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 2,
+          "FoodPerSecond": 1.6,
+          "Lv2FoodPerSecond": 2.6,
+          "UpgradeCost": 120,
+          "Lv2TowerDps": 28.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_center",
+          "Name": "中军要隘",
+          "Position": {
+            "X": 1052.0,
+            "Y": 607.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.4,
+          "Lv2FoodPerSecond": 3.6,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 35.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_north",
+          "Name": "北路粮仓",
+          "Position": {
+            "X": 1040.0,
+            "Y": 192.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.8,
+          "Lv2FoodPerSecond": 4.2,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 26.0,
+          "StratagemChargeBonus": 0.0,
+          "VisionRadius": 280.0
+        },
+        {
+          "Id": "pass_south",
+          "Name": "南路渡口",
+          "Position": {
+            "X": 920.0,
+            "Y": 762.0
+          },
+          "IsCamp": false,
+          "InitialOwner": 0,
+          "FoodPerSecond": 2.4,
+          "Lv2FoodPerSecond": 3.6,
+          "UpgradeCost": 140,
+          "Lv2TowerDps": 26.0,
+          "StratagemChargeBonus": 0.18,
+          "VisionRadius": 280.0
+        }
+      ],
+      "Edges": [
+        {
+          "Id": "e_w_mid",
+          "NodeA": "camp_west",
+          "NodeB": "pass_west_mid",
+          "TravelLength": 420.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 515.0
+            },
+            {
+              "X": 640.0,
+              "Y": 535.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_mid",
+          "NodeA": "pass_east_mid",
+          "NodeB": "camp_east",
+          "TravelLength": 420.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 1350.0,
+              "Y": 567.0
+            },
+            {
+              "X": 1715.0,
+              "Y": 455.0
+            }
+          ]
+        },
+        {
+          "Id": "e_wm_c",
+          "NodeA": "pass_west_mid",
+          "NodeB": "pass_center",
+          "TravelLength": 480.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 640.0,
+              "Y": 535.0
+            },
+            {
+              "X": 1052.0,
+              "Y": 607.0
+            }
+          ]
+        },
+        {
+          "Id": "e_em_c",
+          "NodeA": "pass_center",
+          "NodeB": "pass_east_mid",
+          "TravelLength": 480.0,
+          "IsShortcut": false,
+          "LaneTag": "mid",
+          "Waypoints": [
+            {
+              "X": 1052.0,
+              "Y": 607.0
+            },
+            {
+              "X": 1350.0,
+              "Y": 567.0
+            }
+          ]
+        },
+        {
+          "Id": "e_w_n",
+          "NodeA": "camp_west",
+          "NodeB": "pass_north",
+          "TravelLength": 660.0,
+          "IsShortcut": false,
+          "LaneTag": "north",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 515.0
+            },
+            {
+              "X": 535.0,
+              "Y": 360.0
+            },
+            {
+              "X": 665.0,
+              "Y": 245.0
+            },
+            {
+              "X": 1040.0,
+              "Y": 192.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_n",
+          "NodeA": "pass_north",
+          "NodeB": "camp_east",
+          "TravelLength": 660.0,
+          "IsShortcut": false,
+          "LaneTag": "north",
+          "Waypoints": [
+            {
+              "X": 1040.0,
+              "Y": 192.0
+            },
+            {
+              "X": 1340.0,
+              "Y": 152.0
+            },
+            {
+              "X": 1545.0,
+              "Y": 265.0
+            },
+            {
+              "X": 1715.0,
+              "Y": 455.0
+            }
+          ]
+        },
+        {
+          "Id": "e_w_s",
+          "NodeA": "camp_west",
+          "NodeB": "pass_south",
+          "TravelLength": 560.0,
+          "IsShortcut": false,
+          "LaneTag": "south",
+          "Waypoints": [
+            {
+              "X": 235.0,
+              "Y": 515.0
+            },
+            {
+              "X": 540.0,
+              "Y": 620.0
+            },
+            {
+              "X": 660.0,
+              "Y": 720.0
+            },
+            {
+              "X": 920.0,
+              "Y": 762.0
+            }
+          ]
+        },
+        {
+          "Id": "e_e_s",
+          "NodeA": "pass_south",
+          "NodeB": "camp_east",
+          "TravelLength": 560.0,
+          "IsShortcut": false,
+          "LaneTag": "south",
+          "Waypoints": [
+            {
+              "X": 920.0,
+              "Y": 762.0
+            },
+            {
+              "X": 1260.0,
+              "Y": 740.0
+            },
+            {
+              "X": 1505.0,
+              "Y": 620.0
+            },
+            {
+              "X": 1715.0,
+              "Y": 455.0
+            }
+          ]
+        },
+        {
+          "Id": "e_x_nc",
+          "NodeA": "pass_north",
+          "NodeB": "pass_center",
+          "TravelLength": 260.0,
+          "IsShortcut": true,
+          "LaneTag": "shortcut",
+          "Waypoints": [
+            {
+              "X": 1040.0,
+              "Y": 192.0
+            },
+            {
+              "X": 1046.0,
+              "Y": 400.0
+            },
+            {
+              "X": 1052.0,
+              "Y": 607.0
+            }
+          ]
+        },
+        {
+          "Id": "e_x_sc",
+          "NodeA": "pass_south",
+          "NodeB": "pass_center",
+          "TravelLength": 260.0,
+          "IsShortcut": true,
+          "LaneTag": "shortcut",
+          "Waypoints": [
+            {
+              "X": 920.0,
+              "Y": 762.0
+            },
+            {
+              "X": 986.0,
+              "Y": 684.0
+            },
+            {
+              "X": 1052.0,
+              "Y": 607.0
+            }
+          ]
+        }
+      ],
+      "AmbushSpots": [
+        {
+          "Id": "amb_nw",
+          "Name": "悬崖西松",
+          "EdgeId": "e_w_n",
+          "EdgeT": 0.574,
+          "Position": {
+            "X": 665.0,
+            "Y": 245.0
+          }
+        },
+        {
+          "Id": "amb_ne",
+          "Name": "悬崖东松",
+          "EdgeId": "e_e_n",
+          "EdgeT": 0.382,
+          "Position": {
+            "X": 1340.0,
+            "Y": 152.0
+          }
+        },
+        {
+          "Id": "amb_sw",
+          "Name": "急坡西林",
+          "EdgeId": "e_w_s",
+          "EdgeT": 0.645,
+          "Position": {
+            "X": 660.0,
+            "Y": 720.0
+          }
+        },
+        {
+          "Id": "amb_se",
+          "Name": "急坡东林",
+          "EdgeId": "e_e_s",
+          "EdgeT": 0.387,
+          "Position": {
+            "X": 1260.0,
+            "Y": 740.0
+          }
+        },
+        {
+          "Id": "amb_xn",
+          "Name": "盘山北道",
+          "EdgeId": "e_x_nc",
+          "EdgeT": 0.501,
+          "Position": {
+            "X": 1046.0,
+            "Y": 400.0
+          }
+        },
+        {
+          "Id": "amb_xs",
+          "Name": "盘山南道",
+          "EdgeId": "e_x_sc",
+          "EdgeT": 0.502,
+          "Position": {
+            "X": 986.0,
+            "Y": 684.0
+          }
+        }
+      ]
+    }
+  ],
+  "Stratagems": [
+    {
+      "Id": "camp_fire_chain",
+      "Name": "火烧连营",
+      "Description": "目标 175px 点燃 8 秒火带：每秒 38 灼烧与 -5 士气，并临时阻断覆盖路段通行与粮道连通。",
+      "Radius": 175.0,
+      "DurationSeconds": 8.0,
+      "Dps": 38.0,
+      "MoraleDrainPerSecond": 5.0,
+      "SlowRatio": 0.0,
+      "HasteBonus": 0.0,
+      "InstantMoraleBoost": 0.0,
+      "BlocksSupplyAndRoad": true,
+      "CloaksAlliesAndBreaksFlank": false
+    },
+    {
+      "Id": "camp_eight_mist",
+      "Name": "八阵迷雾",
+      "Description": "目标 220px 布下 8 秒寒雾：敌军减速 40%，阵内己方对外隐形并立刻解除腹背受敌锁退。",
+      "Radius": 220.0,
+      "DurationSeconds": 8.0,
+      "Dps": 0.0,
+      "MoraleDrainPerSecond": 0.0,
+      "SlowRatio": 0.4,
+      "HasteBonus": 0.0,
+      "InstantMoraleBoost": 0.0,
+      "BlocksSupplyAndRoad": false,
+      "CloaksAlliesAndBreaksFlank": true
+    },
+    {
+      "Id": "camp_forced_rally",
+      "Name": "疾行鼓舞",
+      "Description": "目标 260px 鼓舞己方部曲 8 秒：移速 +35%、士气立即 +25、斗将攻速 +25%。",
+      "Radius": 260.0,
+      "DurationSeconds": 8.0,
+      "Dps": 0.0,
+      "MoraleDrainPerSecond": 0.0,
+      "SlowRatio": 0.0,
+      "HasteBonus": 0.35,
+      "InstantMoraleBoost": 25.0,
+      "BlocksSupplyAndRoad": false,
+      "CloaksAlliesAndBreaksFlank": false
+    }
+  ],
+  "AuxUnits": [
+    {
+      "Id": "aux_scout",
+      "Name": "轻骑斥候",
+      "Kind": "scout",
+      "FoodCost": 30,
+      "CooldownSeconds": 8.0,
+      "UnlockAct": 1,
+      "MaxHealth": 140.0,
+      "MoveSpeed": 124.0,
+      "AttackDamage": 12.0,
+      "SiegeMultiplier": 0.5,
+      "VisionRadius": 340.0,
+      "RevealAmbushRadius": 185.0
+    },
+    {
+      "Id": "aux_decoy",
+      "Name": "疑兵虚旗",
+      "Kind": "decoy",
+      "FoodCost": 35,
+      "CooldownSeconds": 14.0,
+      "UnlockAct": 1,
+      "MaxHealth": 1.0,
+      "MoveSpeed": 76.0,
+      "AttackDamage": 0.0,
+      "SiegeMultiplier": 0.0,
+      "VisionRadius": 150.0,
+      "RevealAmbushRadius": 0.0
+    },
+    {
+      "Id": "aux_siege",
+      "Name": "护粮冲车",
+      "Kind": "siege",
+      "FoodCost": 65,
+      "CooldownSeconds": 18.0,
+      "UnlockAct": 2,
+      "MaxHealth": 520.0,
+      "MoveSpeed": 64.0,
+      "AttackDamage": 20.0,
+      "SiegeMultiplier": 2.2,
+      "VisionRadius": 200.0,
+      "RevealAmbushRadius": 0.0
+    }
+  ],
+  "Balance": {
+    "PrepSeconds": 20,
+    "MaxMatchSeconds": 720,
+    "Act2StartSeconds": 180,
+    "Act3StartSeconds": 450,
+    "CampMaxHealth": 1000.0,
+    "MaxMomentum": 1000.0,
+    "InitialFood": 260.0,
+    "BaseCampFoodPerSecond": 4.5,
+    "ConvoyStartSeconds": 120.0,
+    "ConvoyIntervalSeconds": 20.0,
+    "ConvoyHealth": 260.0,
+    "ConvoySpeed": 58.0,
+    "ConvoyDeliverFood": 55.0,
+    "ConvoyRaidFood": 65.0,
+    "ConvoyRaidMomentumLoss": 25.0,
+    "SquadRoutMomentumLoss": 24.0,
+    "OutpostFlipMomentumLoss": 22.0,
+    "SquadRecoverySeconds": 28.0,
+    "RedeployCostRatio": 0.45,
+    "MaxSimultaneousAmbushes": 2,
+    "AmbushPrepSeconds": 2.5,
+    "AmbushAutoRadius": 150.0,
+    "AmbushAutoMultiplier": 1.75,
+    "AmbushAutoMoraleHit": 25.0,
+    "AmbushManualRadius": 240.0,
+    "AmbushManualMultiplier": 1.35,
+    "AmbushManualMoraleHit": 15.0,
+    "ScoutRevealRadius": 185.0,
+    "FogDetectRadius": 480.0,
+    "StratagemMaxCharge": 100.0,
+    "StratagemPassiveChargePerSecond": 0.09,
+    "OutOfSupplyMoraleLossPerSecond": 4.0,
+    "FlankedDamageBonus": 0.25,
+    "FlankedMoraleLossPerSecond": 7.0,
+    "SnapshotIntervalSteps": 3
+  }
+}

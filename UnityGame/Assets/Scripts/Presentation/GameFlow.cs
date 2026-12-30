@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -31,6 +31,7 @@ namespace YanyiSandpan.Presentation
         private BattleView battle;
         private BattleSession completedSession;
         private LevelDefinition currentLevel;
+        private readonly Dictionary<LevelDefinition, LevelDefinition> campaignMaps = new Dictionary<LevelDefinition, LevelDefinition>();
         private List<string> currentRoster = new List<string>();
         private string lastBattleLevelId;
         private List<KeyValuePair<string, int>> lastBattlePlacements = new List<KeyValuePair<string, int>>();
@@ -58,6 +59,8 @@ namespace YanyiSandpan.Presentation
             if (firstBattle != null) orderedLevels.Add(firstBattle);
             foreach (LevelDefinition level in database.Levels)
                 if (level != firstBattle) orderedLevels.Add(level);
+            if (Meta.MetaEnabled)
+                foreach (var level in orderedLevels) campaignMaps[level] = CampaignTerrain.Create(level);
             CampaignLevels = orderedLevels.AsReadOnly();
             menus = new MenuViews(this, ui, database);
             if (database.Meta != null && database.Meta.Enabled && Meta != null) ShowTitle();
@@ -68,7 +71,6 @@ namespace YanyiSandpan.Presentation
         {
             CloseStory();
             CloseModal();
-            if (kind != "Battle") InDrill = false;
             if (battle != null) { battle.Dispose(); battle = null; }
             Remove(page);
             GameAudio.ShowMenu();
@@ -79,7 +81,7 @@ namespace YanyiSandpan.Presentation
         }
 
         public void ShowTitle() { menus.Title(NewPage("Title")); }
-        // V1.0 无尽的正式入口：由平台层打开独立演武舞台；旧 B3 黄巾无尽仍走 ShowDrill。
+        // V1.0 无尽的正式入口：由平台层打开独立演武舞台。
         public Action OnOpenEndless;
         public void ShowEndlessV1()
         {
@@ -87,6 +89,15 @@ namespace YanyiSandpan.Presentation
             // 先退出帅帐，避免战场空白处把点击传给名将录等底层按钮。
             NewPage("Endless");
             OnOpenEndless();
+        }
+
+        // 博望古道非对称攻守演武（PvP）独立舞台入口。
+        public Action OnOpenPvp;
+        public void ShowPvp()
+        {
+            if (OnOpenPvp == null || PageKind != "Main") return;
+            NewPage("Pvp");
+            OnOpenPvp();
         }
 
         public void ShowMainMenu()
@@ -101,6 +112,13 @@ namespace YanyiSandpan.Presentation
         public void ShowMetaAchievements() { MetaAchievementsView.Build(NewPage("MetaAchievements"), this, ui, database, Meta); }
         public void ShowMetaDoctrine() { MetaDoctrineView.Build(NewPage("MetaDoctrine"), this, ui, database, Meta); }
         public bool IsMetaBonusActiveForBattle() { return Meta != null && Meta.IsMetaBonusActiveForBattle(); }
+        // 导航层保留原对象，战场和预览共用单独标定的地图，剧情返回和战役续关仍按同一关卡引用寻址。
+        internal LevelDefinition ResolveCampaign(LevelDefinition level)
+        {
+            LevelDefinition map;
+            return level != null && campaignMaps.TryGetValue(level, out map) ? map : level;
+        }
+
         public void ShowIntel(LevelDefinition level) { currentLevel = level; menus.Intel(NewPage("Intel"), level); }
         public void ShowRoster(LevelDefinition level) { currentLevel = level; menus.Roster(NewPage("Roster"), level); }
         public void AdjustRoster()
@@ -119,7 +137,7 @@ namespace YanyiSandpan.Presentation
             completedSession = null;
             RectTransform content = NewPage("Battle");
             GameAudio.BeginBattle(level.Id);
-            battle = new BattleView(this, ui, content, database, level, currentRoster);
+            battle = new BattleView(this, ui, content, database, ResolveCampaign(level), currentRoster);
             GameAudio.SyncBattle(battle.Session);
         }
 
@@ -170,18 +188,15 @@ namespace YanyiSandpan.Presentation
                 if (battle.IsRequestingTacticReward) return;
                 if (modalKind == "BattleExit") { ReturnToPause(); return; }
                 if (modalKind == "PreparationExit") { CloseModal(); return; }
-                if (InDrill && modalKind == "Result") { ShowMainMenu(); return; }
                 if (modalKind == "Pause") { ResumeBattle(); return; }
                 BattleState state = battle.Session.State;
                 if (state == BattleState.Preparation) ShowPreparationExit();
                 else if (state == BattleState.Running || state == BattleState.TacticDraft) PauseBattle();
                 else if (state == BattleState.Paused) ResumeBattle();
-                else if (InDrill) ShowMainMenu();
                 else ShowLevels();
                 return;
             }
-            if (PageKind == "Drill") ShowMainMenu();
-            else if (PageKind == "Roster") ShowIntel(currentLevel);
+            if (PageKind == "Roster") ShowIntel(currentLevel);
             else if (PageKind == "Intel") ShowLevels();
             else if (PageKind == "Levels" || PageKind == "MetaRoster" || PageKind == "MetaAchievements" || PageKind == "MetaDoctrine") ShowMainMenu();
             else if (PageKind == "Main" && Meta != null && Meta.MetaEnabled) ShowTitle();
@@ -191,7 +206,7 @@ namespace YanyiSandpan.Presentation
         {
             if (modal != null) return;
             RectTransform content = ShowModal("离开布阵", "继续布阵将保留部署；重新选将或返回关卡将结束本次布阵。", "PreparationExit");
-            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "继续布阵", 80, 235, 640, 76, CloseModal).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "继续布阵", 80, 235, 640, 76, () => CloseModal(true)).Background, 8);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "重新选将", 80, 335, 305, 68, AdjustRoster, BattlePalette.Mist, 26).Background, 8);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, ShowLevels, BattlePalette.Mist, 26).Background, 8);
         }
@@ -203,19 +218,17 @@ namespace YanyiSandpan.Presentation
             battle.CloseDetails(false);
             battle.CancelGridDrag();
             if (battle.Session.StratagemAiming) battle.Session.CancelStratagemAim();
-            battle.Session.FocusPoint = null;
             BattleSession session = battle.Session;
             if (session.State != BattleState.Running && session.State != BattleState.Paused && session.State != BattleState.TacticDraft) return;
             if (session.State == BattleState.Running) session.SetPaused(true);
             GameAudio.SetBattlePaused(true);
             if (modal != null) return;
-            if (InDrill) { PauseDrill(session); return; }
             FastestRecord fastest = Progress.GetFastestRecord(currentLevel.Id, session.RuleVersion);
             string best = fastest == null ? "—" : BattleResultView.FormatRecordTime(fastest.ElapsedMilliseconds / 1000.0) + " · " + fastest.SpeedSummary;
             RaceRecord race = Progress.GetRaceRecord(currentLevel.Id, session.RuleVersion);
             string raceBest = race == null ? "—（全部敌将击退后建立）" : BattleResultView.FormatRecordTime(race.ElapsedMilliseconds / 1000.0);
             RectTransform content = ShowModal("推演暂停", "战斗、军饷收入与所有战场动画已暂停。\n竞速最快 " + raceBest + "\n本关个人最佳（历史参考） " + best, "Pause", 745);
-            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "继续守关", 80, 235, 640, 76, ResumeBattle).Background, 8);
+            UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "继续守关", 80, 235, 640, 76, ResumeBattle, BattlePalette.Danger, 32).Background, 8);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "重新推演", 80, 335, 305, 68, () => ConfirmBattleExit("重新推演", RetryBattle), BattlePalette.Mist, 26).Background, 8);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "返回关卡", 415, 335, 305, 68, () => ConfirmBattleExit("返回关卡", ShowLevels), BattlePalette.Mist, 26).Background, 8);
             UiFactory.ExpandHitArea(AppTheme.Button(ui, content, "声音设置", 80, 435, 640, 66, ShowAudioSettings, BattlePalette.Mist, 26).Background, 8);
@@ -257,7 +270,7 @@ namespace YanyiSandpan.Presentation
 
         private void CloseAudioSettings()
         {
-            Remove(audioSettings);
+            UiMotion.Dismiss(audioSettings);
             audioSettings = null;
             RefreshMarchControls();
         }
@@ -310,7 +323,7 @@ namespace YanyiSandpan.Presentation
             if (battle == null || !AcceptsApplicationInput) return;
             BattleState state = battle.Session.State;
             if (state != BattleState.Paused && state != BattleState.TacticDraft && !(modalKind == "Pause" && state == BattleState.Running)) return;
-            CloseModal();
+            CloseModal(true);
             if (state == BattleState.Paused) battle.Session.SetPaused(false);
             GameAudio.SetBattlePaused(false);
             GameAudio.SyncBattle(battle.Session);
@@ -322,7 +335,6 @@ namespace YanyiSandpan.Presentation
                 (session.State != BattleState.Victory && session.State != BattleState.Defeat)) return;
             completedSession = session;
             battle.HideStoryPrep();
-            if (session.IsDrill) { FinishDrill(session); return; }
             lastBattleLevelId = currentLevel == null ? null : currentLevel.Id;
             lastBattlePlacements = new List<KeyValuePair<string, int>>();
             foreach (HeroUnit unit in session.Heroes)
@@ -402,7 +414,6 @@ namespace YanyiSandpan.Presentation
             battle.CloseDetails(false);
             battle.CancelGridDrag();
             if (battle.Session.StratagemAiming) battle.Session.CancelStratagemAim();
-            battle.Session.FocusPoint = null;
             BattleSession session = battle.Session;
             resumeAfterMarchRules = session.State == BattleState.Running;
             marchRulesInterrupted = false;
@@ -411,7 +422,7 @@ namespace YanyiSandpan.Presentation
             GameAudio.SetBattlePaused(session.State == BattleState.Paused);
             CloseModal(); modalKind = "MarchRules";
             modal = ui.Rect(root, "倍率规则遮罩", 0, 0, 1920, 1080);
-            Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .72f), false); shade.raycastTarget = true; StageBleed.Attach(shade, true);
+            Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .055f, .10f, .72f), false); shade.raycastTarget = true; StageBleed.Attach(shade, true);
             Image rulesShadow = AppTheme.Box(ui, modal, "倍率规则投影", 468, 140, 1000, 820, new Color(0f, 0f, 0f, .42f), false);
             rulesShadow.raycastTarget = false;
             RectTransform panel = UiSkin.OrnatePanel(ui, modal, "倍率规则纸面", 460, 130, 1000, 820, true, 2.45f, true);
@@ -422,11 +433,7 @@ namespace YanyiSandpan.Presentation
                 grain.sprite = rulesGrain; grain.preserveAspect = false; grain.raycastTarget = false;
             }
             UiPanelReveal.Attach(panel.gameObject, 0.94f, 0.16f);
-            Image rulesTop = ui.Box(panel, "规则墨顶", 6, 6, 988, 110, Color.white, false);
-            Sprite rulesWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
-            if (rulesWash != null) { rulesTop.sprite = rulesWash; rulesTop.preserveAspect = false; }
-            else rulesTop.color = InkWash.Ink;
-            ui.Box(panel, "规则顶玉条", 48, 106, 904, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
+            GuijinTheme.Plate(ui, panel, "规则墨顶", 6, 6, 988, 110, GuijinTheme.Finish.Ink);
             Text rulesTitle = AppTheme.Title(ui, panel, "进军倍率 · 以压力换时间", 55, 18, 890, 75, 40, InkWash.Silk);
             BattleTypography.HeroTitle(rulesTitle, 40, false);
             AppTheme.Label(ui, panel, "当前选择 " + session.Speed.ToString("0") + "× · 同关同规则共用一个竞速榜。", 55, 125, 890, 65, 27);
@@ -461,9 +468,9 @@ namespace YanyiSandpan.Presentation
             CloseModal();
             modalKind = kind;
             modal = ui.Rect(root, "弹窗遮罩", 0, 0, 1920, 1080);
-            Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .09f, .07f, .64f), false);
+            Image shade = AppTheme.Box(ui, modal, "遮罩", 0, 0, 1920, 1080, new Color(.02f, .055f, .10f, .64f), false);
             shade.raycastTarget = true; StageBleed.Attach(shade, true);
-            float py = height > 470 ? 210 : 290;
+            float py = (1080 - height) * .5f;
             Image modalShadow = AppTheme.Box(ui, modal, "弹窗投影", 568, py + 10, 800, height, new Color(0f, 0f, 0f, .42f), false);
             modalShadow.raycastTarget = false;
             RectTransform box = UiSkin.OrnatePanel(ui, modal, "弹窗", 560, py, 800, height, true, 2.45f, true);
@@ -474,24 +481,24 @@ namespace YanyiSandpan.Presentation
                 grain.sprite = modalGrain; grain.preserveAspect = false; grain.raycastTarget = false;
             }
             UiPanelReveal.Attach(box.gameObject, 0.94f, 0.16f);
-            Image modalTop = ui.Box(box, "弹窗墨顶", 6, 6, 788, 108, Color.white, false);
-            Sprite modalWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
-            if (modalWash != null) { modalTop.sprite = modalWash; modalTop.preserveAspect = false; }
-            else modalTop.color = InkWash.Ink;
-            ui.Box(box, "弹窗顶玉条", 48, 104, 704, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float dx = 400 + side * 195;
-                ui.Box(box, "弹窗菱饰", dx - 4, 50, 8, 8, InkWash.Gold, false).rectTransform.localRotation = Quaternion.Euler(0, 0, -45);
-                ui.Box(box, "弹窗金线", side < 0 ? dx - 92 : dx + 10, 53, 82, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .65f), false);
-            }
+            GuijinTheme.Plate(ui, box, "弹窗墨顶", 6, 6, 788, 108, GuijinTheme.Finish.Ink);
+            GuijinTheme.Rule(ui, box, 113, 53, 82);
+            GuijinTheme.Rule(ui, box, 605, 53, 82);
             Text modalTitle = AppTheme.Title(ui, box, title, 60, 16, 680, 76, 44, InkWash.Silk, TextAnchor.MiddleCenter);
             BattleTypography.HeroTitle(modalTitle, 44, false);
             AppTheme.Label(ui, box, message, 60, 118, 680, 108, 25, BattlePalette.Ink, TextAnchor.MiddleCenter);
             return box;
         }
 
-        private void CloseModal() { CloseAudioSettings(); Remove(modal); modal = null; modalKind = null; pauseMarchControls = null; }
+        private void CloseModal(bool resume = false)
+        {
+            CloseAudioSettings();
+            if (resume) UiMotion.Dismiss(modal);
+            else Remove(modal);
+            modal = null;
+            modalKind = null;
+            pauseMarchControls = null;
+        }
 
         private static void Remove(RectTransform target)
         {
@@ -505,7 +512,6 @@ namespace YanyiSandpan.Presentation
         {
             CloseStory();
             CloseModal();
-            InDrill = false;
             if (battle != null) { battle.Dispose(); battle = null; }
             Remove(page); page = null;
             PageKind = "Closed";

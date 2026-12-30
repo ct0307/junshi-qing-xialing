@@ -181,11 +181,23 @@ namespace YanyiSandpan.Domain
         // 记录触发波，供清波断点校验和战报使用。只在本波内免除后续小兵扣城。
         public int Rc8LastStandWave { get; private set; }
         private bool rc8Guarding;
-        private bool IsV2Rc8 { get { return V2Rules && Endless.CombatRevision == EndlessDraft.V2CombatRevisionRc8; } }
+        private bool IsV2Rc8 { get { return V2Rules && Endless.CombatRevision >= EndlessDraft.V2CombatRevisionRc8; } }
+        public bool IsV2Rc10 { get { return V2Rules && Endless.CombatRevision >= EndlessDraft.V2CombatRevisionRc10; } }
+        public bool IsV2Rc9 { get { return V2Rules && Endless.CombatRevision >= EndlessDraft.V2CombatRevisionRc9; } }
+        public bool IsRc9FocusCounterWindow(EnemyUnit target)
+        {
+            return IsV2Rc9 && target != null && target.Health > 0f && target.Id == Rc7FocusEnemyId &&
+                (target.WarningUntil > Time || target.V2Shield > 0f || target.Rc7ActiveUntil > Time);
+        }
 
         private int Rc8CastleLoss(EnemyUnit enemy)
         {
-            int damage = enemy.Definition.CastleDamage;
+            return Rc8CastleLoss(enemy, enemy.Definition.CastleDamage);
+        }
+
+        private int Rc8CastleLoss(EnemyUnit enemy, int overrideDamage)
+        {
+            int damage = overrideDamage;
             if (enemy.Definition.IsBoss || CurrentWave < 21) return damage;
             if (rc8Guarding) return 0;
             if (Rc8LastStandWave != 0 || damage < CastleHealth) return damage;

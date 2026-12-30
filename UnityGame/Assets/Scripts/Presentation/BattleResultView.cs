@@ -23,11 +23,7 @@ namespace YanyiSandpan.Presentation
             Image panel = AppTheme.Box(ui, overlay, "结算弹窗", 480, 150, 960, 780, BattlePalette.Silk);
             UiSkin.DoubleFrame(ui, panel.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 6);
             RectTransform content = panel.rectTransform;
-            Image bTop = ui.Box(content, "结算墨顶", 2, 2, 956, 182, Color.white, false);
-            Sprite bWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
-            if (bWash != null) { bTop.sprite = bWash; bTop.preserveAspect = false; }
-            else bTop.color = InkWash.Ink;
-            ui.Box(content, "结算分隔", 48, 174, 864, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .60f), false);
+            GuijinTheme.Plate(ui, content, "结算墨顶", 2, 2, 956, 182, GuijinTheme.Finish.Ink);
 
             UiSkin.SealBadge(ui, content, "结算印章", won ? "捷" : "失", 48, 39, 62, 66,
                 won ? BattlePalette.FactionShu : BattlePalette.Danger, 36);

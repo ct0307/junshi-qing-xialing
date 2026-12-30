@@ -1,10 +1,14 @@
-param(
+﻿param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [ValidateSet('strategies','heroes','controls')][string]$Mode = 'strategies',
     [int]$FirstSeed = 1,
     [int]$LastSeed = 60,
     [int]$Workers = 8,
     [int]$Hero = -1,
+    [ValidateSet('original','diexia')][string]$Road = 'original',
+    [int]$Revision = 12,
+    [switch]$PerRunRandom,
+    [switch]$DumpCommands,
     [switch]$CompileOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -21,5 +25,7 @@ if ($LASTEXITCODE -ne 0) { throw 'RC7 审计编译失败' }
 & $binary --self-test
 if ($LASTEXITCODE -ne 0) { throw 'RC7 审计自检失败' }
 if ($CompileOnly) { return }
-& $binary $Mode $FirstSeed $LastSeed $output $Workers $Hero
+$rngMode = if ($PerRunRandom) { 'per-run' } else { 'shared' }
+$cmdMode = if ($DumpCommands) { 'dump-commands' } else { '' }
+& $binary $Mode $FirstSeed $LastSeed $output $Workers $Hero $Road $Revision $rngMode $cmdMode
 if ($LASTEXITCODE -ne 0) { throw 'RC7 审计执行失败' }

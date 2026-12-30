@@ -189,6 +189,7 @@ namespace YanyiSandpan.Domain
             AdvanceV2Delayed();
             AdvanceV2PersistentStates();
             if (IsV2Rc7) AdvanceRc7Aftereffects();
+            if (HasOrderSystem) AdvanceOrderTick();
 
             for (int i = 0; i < Endless.Roster.Count; i++)
             {
@@ -388,11 +389,31 @@ namespace YanyiSandpan.Domain
                     if (host != null)
                     {
                         EmitV2Effect("v2.luxun.flare", 12, seat, host.Position, host.Position, 65f, "火焰燎身");
-                        ApplyV2Hit(12, seat, host, 0.35f, "v2.luxun.flare", false, false);
+                        float flareCoef = IsV2Rc9 ? (Endless.V2.Heroes[12].BasicLearned[5] ? 0.50f : 0.28f) : 0.35f;
+                        ApplyV2Hit(12, seat, host, flareCoef, "v2.luxun.flare", false, false);
                     }
                 }
                 for (int i = 0; i < expired.Count; i++) v2LuXunFlares.Remove(expired[i]);
             }
+        }
+
+        private void BurnOut(V2FireZone z, float fraction)
+        {
+            if (!z.HasBurnout || fraction <= 0f) return;
+            float radius = z.Radius * 1.35f;
+            EmitV2Effect("v2.zhou.burnout", z.HeroId, z.Seat, z.At, z.At, radius, "熄灭大爆");
+            foreach (EnemyUnit enemy in Enemies.ToArray())
+                if (enemy.Health > 0 && Point2.Distance(enemy.Position, z.At) <= radius)
+                    ApplyV2Hit(z.HeroId, z.Seat, enemy, 0.95f * fraction, "v2.zhou.burnout", false, false);
+        }
+
+        // 多名武将共用场地列表，旧火场被挤出时按已燃时间结算一次。
+        private void RetireOldestZone()
+        {
+            var zone = v2FireZones[0];
+            v2FireZones.RemoveAt(0);
+            if (IsV2Rc10 && zone.HasBurnout)
+                BurnOut(zone, Math.Max(0f, Math.Min(1f, 1f - (zone.End - Time) / 4f)));
         }
 
         private void AdvanceV2FireZones()
@@ -446,17 +467,7 @@ namespace YanyiSandpan.Domain
                 }
                 if (Time >= z.End)
                 {
-                    if (z.HasBurnout)
-                    {
-                        float bR = z.Radius * 1.35f;
-                        EmitV2Effect("v2.zhou.burnout", z.HeroId, z.Seat, z.At, z.At, bR, "熄灭大爆");
-                        foreach (EnemyUnit e in Enemies.ToArray())
-                        {
-                            if (e.Health <= 0) continue;
-                            if (Point2.Distance(e.Position, z.At) <= bR)
-                                ApplyV2Hit(z.HeroId, z.Seat, e, 0.95f, "v2.zhou.burnout", false, false);
-                        }
-                    }
+                    BurnOut(z, 1f);
                     v2FireZones.RemoveAt(i);
                 }
             }
@@ -538,6 +549,19 @@ namespace YanyiSandpan.Domain
             hs.PendingHighlightSkill = -1;
         }
 
+        // 命中点由战斗层决定，包括被护盾完全吸收的攻击。序号只控制画面错峰。
+        private void RouteStrike(int hero, int seat, EnemyUnit enemy, float power, string key, bool proc, bool crit, int index)
+        {
+            if (IsV2Rc10 && enemy != null && enemy.Health > 0f)
+            {
+                BattleEvent impact = Emit("v2_route_contact", EndlessRoster.Get(hero).Id, EndlessUnit(hero).Position,
+                    enemy.Position, index, key, enemy.Id);
+                impact.ActionKey = key;
+                impact.FromHeroSeat = seat;
+            }
+            ApplyV2Hit(hero, seat, enemy, power, key, proc, crit);
+        }
+
         private bool ApplyV2Hit(int heroId, int seat, EnemyUnit target, float coef, string actionKey, bool allowProc, bool forceCrit)
         {
             if (target == null || target.Health <= 0) return false;
@@ -575,6 +599,7 @@ namespace YanyiSandpan.Domain
             {
                 Rc7OverkillDamage[heroId] += Math.Max(0f, dmg - before);
                 RecordRc7Hit(heroId, target, actual, rc7InPrimaryCast && v2ProcDepth == 0);
+                if (HasOrderSystem) OrderObserveControlledHit(target);
                 if (rc7InPrimaryCast && v2ProcDepth == 0 && target.Health <= 0f && !IsRc7Strong(target))
                 {
                     if (rc7FirstKill == null) rc7FirstKill = target;
@@ -728,6 +753,19 @@ namespace YanyiSandpan.Domain
             bool apexA = hs.HasMythicRouteApex && Endless.Awaken[heroId] == 1;
             bool doUlt = Endless.Awaken[heroId] > 0 && (hs.AttackCounter == 1 || (apexA ? (hs.AttackCounter % 2 == 0) : (hs.AttackCounter % 3 == 0)) || (!IsV2Rc7 && hs.HasMythicEchoUlt && hs.AttackCounter % 3 == 0));
 
+            // 首发只借用下一次自然大招，不重置普攻、立招和专精各自的计数。
+            if (hs.OpeningUltimate)
+            {
+                hs.OpeningUltimate = false;
+                hs.BorrowedUltimate = !doUlt;
+                doUlt = true;
+            }
+            else if (doUlt && hs.BorrowedUltimate)
+            {
+                hs.BorrowedUltimate = false;
+                doUlt = false;
+            }
+
             if (IsV2Rc6)
                 v2MainTarget = heroId == 14 && !IsV2Rc7 ? FindV2FrontlineTarget(true, true) : target;
             if (IsV2Rc7) BeginRc7HeroCast(heroId, target, commandTarget != null);
@@ -810,6 +848,16 @@ namespace YanyiSandpan.Domain
         {
             bool rc4 = IsV2Rc4;
             float area = ComputeV2AreaScale(h);
+            // 绝技先落到活目标上。旧版本保持普攻先结算，以兼容历史回放。
+            if (IsV2Rc10 && doUlt)
+            {
+                DianWeiUltimate(h, seat, unit, hs, target, area);
+                if (target.Health <= 0f)
+                {
+                    target = FindV2FrontlineTarget(false, false);
+                    if (target == null) return;
+                }
+            }
             Point2 at = target.Position;
             int frontCount = 0;
             for (int i = 0; i < Enemies.Count; i++)
@@ -892,35 +940,45 @@ namespace YanyiSandpan.Domain
                     cnt++;
                 }
             }
-            if (doUlt)
+            if (!IsV2Rc10 && doUlt) DianWeiUltimate(h, seat, unit, hs, target, area);
+        }
+
+        private void DianWeiUltimate(int h, int seat, HeroUnit unit, HeroV2Stats hs, EnemyUnit target, float area)
+        {
+            bool rc4 = IsV2Rc4;
+            int route = Endless.Awaken[h];
+            string ultName = route == 2 ? "独守辕门" : "古之恶来";
+            float apexMul = hs.HasMythicRouteApex ? 2.0f : 1.0f;
+            float coef = (route == 2 ? 1.65f : 1.45f) * apexMul;
+            EnemyUnit strong = Rc7ActualTarget(target, true);
+            bool apexCrit = hs.HasMythicRouteApex && route == 2;
+            EmitV2Effect(route == 2 ? "v2.dian.ult_b" : "v2.dian.ult_a", h, seat, unit.Position, strong.Position, (rc4 ? 115f : 185f) * area, ultName, ultName + "！");
+            if (rc4)
             {
-                int route = Endless.Awaken[h];
-                string ultName = route == 2 ? "独守辕门" : "古之恶来";
-                float apexMul = hs.HasMythicRouteApex ? 2.0f : 1.0f;
-                float coef = (route == 2 ? 1.65f : 1.45f) * apexMul;
-                EnemyUnit strong = Rc7ActualTarget(target, true);
-                bool apexCrit = hs.HasMythicRouteApex && route == 2;
-                EmitV2Effect(route == 2 ? "v2.dian.ult_b" : "v2.dian.ult_a", h, seat, unit.Position, strong.Position, (rc4 ? 115f : 185f) * area, ultName, ultName + "！");
-                if (rc4)
+                if (route == 2)
                 {
-                    if (route == 2)
+                    for (int s = 0; s < 3; s++)
                     {
-                        for (int s = 0; s < 3; s++)
-                            ApplyV2Hit(h, seat, strong, 0.78f * apexMul, "v2.dian.ult_b", s == 0, apexCrit);
-                    }
-                    else
-                    {
-                        var ultHits = FindV2NearestTargets(strong.Position, 130f * area, 5, strong);
-                        for (int i = 0; i < ultHits.Count; i++)
-                            ApplyV2Hit(h, seat, ultHits[i], coef, "v2.dian.ult_a", true, apexCrit);
+                        if (IsV2Rc10 && strong.Health <= 0f)
+                        {
+                            strong = FindV2FrontlineTarget(true, false);
+                            if (strong == null) break;
+                        }
+                        RouteStrike(h, seat, strong, 0.78f * apexMul, "v2.dian.ult_b", s == 0, apexCrit, s);
                     }
                 }
                 else
                 {
-                    foreach (EnemyUnit e in Enemies.ToArray())
-                        if (e.Health > 0 && Point2.Distance(e.Position, strong.Position) <= 185f * area)
-                            ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.dian.ult_b" : "v2.dian.ult_a", true, apexCrit);
+                    var ultHits = FindV2NearestTargets(strong.Position, 130f * area, 5, strong);
+                    for (int i = 0; i < ultHits.Count; i++)
+                        RouteStrike(h, seat, ultHits[i], coef, "v2.dian.ult_a", true, apexCrit, i);
                 }
+            }
+            else
+            {
+                foreach (EnemyUnit e in Enemies.ToArray())
+                    if (e.Health > 0 && Point2.Distance(e.Position, strong.Position) <= 185f * area)
+                        ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.dian.ult_b" : "v2.dian.ult_a", true, apexCrit);
             }
         }
 
@@ -1314,7 +1372,7 @@ namespace YanyiSandpan.Domain
             if (hs.BasicLearned[1]) // 寒冰雾阵
             {
                 EmitV2Effect("v2.guo.fog", h, seat, at, at, r * 1.15f, "寒冰雾阵");
-                if (v2FireZones.Count >= 4) v2FireZones.RemoveAt(0);
+                if (v2FireZones.Count >= 4) RetireOldestZone();
                 v2FireZones.Add(new V2FireZone { HeroId = h, Seat = seat, At = at, Radius = r, End = Time + 3.0f, NextTick = Time + 0.8f, Kind = "fog" });
             }
             if (hs.BasicLearned[2] && highlight == 2) EmitV2Effect("v2.guo.icicle", h, seat, at, at, 95f * area, "冰锥天降");
@@ -1352,7 +1410,7 @@ namespace YanyiSandpan.Domain
         private void CastV2LuXun(int h, int seat, HeroUnit unit, HeroV2Stats hs, EnemyUnit target, int highlight, bool doUlt)
         {
             float area = ComputeV2AreaScale(h);
-            int maxJumps = 2 + (hs.BasicLearned[0] ? 2 : 0);
+            int maxJumps = (IsV2Rc9 ? 4 : 2) + (hs.BasicLearned[0] ? 2 : 0);
             int fires = hs.BasicLearned[1] ? 2 : 1;
             Point2 firstAt = target.Position;
             EmitV2Attack("v2.luxun.fire", h, seat, unit.Position, firstAt, 90f * area, target);
@@ -1372,7 +1430,13 @@ namespace YanyiSandpan.Domain
                     {
                         if (rc7ForceTarget && a != b && (a == target || b == target)) return a == target ? -1 : 1;
                         int rank = Rc7HasLuFire(a).CompareTo(Rc7HasLuFire(b));
-                        return rank != 0 ? rank : a.Id.CompareTo(b.Id);
+                        if (rank != 0) return rank;
+                        if (IsV2Rc9)
+                        {
+                            int prog = b.Travelled.CompareTo(a.Travelled);
+                            if (prog != 0) return prog;
+                        }
+                        return a.Id.CompareTo(b.Id);
                     });
                 EnemyUnit lastEnemy = null;
                 foreach (EnemyUnit e in candidates)
@@ -1380,7 +1444,7 @@ namespace YanyiSandpan.Domain
                     if (e.Health <= 0 || jumped >= maxJumps || (IsV2Rc7 && !visited.Add(e.Id))) continue;
                     lastEnemy = e;
                     last = e.Position;
-                    ApplyV2Hit(h, seat, e, 0.78f, "v2.luxun.fire", jumped == 0 && f == 0, false);
+                    ApplyV2Hit(h, seat, e, IsV2Rc9 ? 1.05f : 0.78f, "v2.luxun.fire", jumped == 0 && f == 0, false);
                     if (hs.BasicLearned[2]) // 跳点爆燃
                     {
                         EmitV2Effect("v2.luxun.ring", h, seat, e.Position, e.Position, 110f * area, "跳点爆燃");
@@ -1391,7 +1455,14 @@ namespace YanyiSandpan.Domain
                     if (hs.BasicLearned[3] && jumped > 0) // 火线炙路
                         EmitV2Effect("v2.luxun.line", h, seat, prev, e.Position, 55f * area, "火线炙路");
                     if (hs.BasicLearned[5]) // 火焰燎身
-                        v2LuXunFlares[e.Id] = Time + 3.0f;
+                        v2LuXunFlares[e.Id] = Time + (IsV2Rc9 ? 3.5f : 3.0f);
+                    else if (IsV2Rc9)
+                    {
+                        float cur;
+                        float baseEnd = Time + 2.0f;
+                        if (!v2LuXunFlares.TryGetValue(e.Id, out cur) || cur < baseEnd)
+                            v2LuXunFlares[e.Id] = baseEnd;
+                    }
                     prev = e.Position;
                     jumped++;
                 }
@@ -1548,6 +1619,16 @@ namespace YanyiSandpan.Domain
         {
             float area = ComputeV2AreaScale(h);
             float scale = hs.VisualEffectScale;
+            // 绝技先落到活目标上。旧版本保持普攻先结算，以兼容历史回放。
+            if (IsV2Rc10 && doUlt)
+            {
+                ZhaoYunUltimate(h, seat, unit, hs, target, area);
+                if (target.Health <= 0f)
+                {
+                    target = FindV2FrontlineTarget(false, false);
+                    if (target == null) return;
+                }
+            }
             Point2 at = target.Position;
             EmitV2Attack("v2.zhao.thrust", h, seat, unit.Position, at, 72f * area * scale, target);
 
@@ -1612,41 +1693,51 @@ namespace YanyiSandpan.Domain
                 ApplyV2Hit(h, seat, st, 0.95f, "v2.zhao.armor", true, false);
                 hs.ArmorPenPct = oldPen;
             }
-            if (doUlt)
+            if (!IsV2Rc10 && doUlt) ZhaoYunUltimate(h, seat, unit, hs, target, area);
+        }
+
+        private void ZhaoYunUltimate(int h, int seat, HeroUnit unit, HeroV2Stats hs, EnemyUnit target, float area)
+        {
+            Point2 at = target.Position;
+            int route = Endless.Awaken[h];
+            string ultName = route == 2 ? "七进七出" : "长坂回龙";
+            float coef = (route == 2 ? 1.55f : 1.35f) * (hs.HasMythicRouteApex ? 2.0f : 1.0f);
+            EmitV2Effect(route == 2 ? "v2.zhao.ult_b" : "v2.zhao.ult_a", h, seat, unit.Position, at, 165f * area, ultName, ultName + "！");
+            int hits = route == 2 ? 4 + (hs.RouteSpecialBCount > 0 ? 2 : 0) : 3;
+            bool apexCrit = hs.HasMythicRouteApex && route == 2;
+            if (IsV2Rc7 && route == 2)
             {
-                int route = Endless.Awaken[h];
-                string ultName = route == 2 ? "七进七出" : "长坂回龙";
-                float coef = (route == 2 ? 1.55f : 1.35f) * (hs.HasMythicRouteApex ? 2.0f : 1.0f);
-                EmitV2Effect(route == 2 ? "v2.zhao.ult_b" : "v2.zhao.ult_a", h, seat, unit.Position, at, 165f * area, ultName, ultName + "！");
-                int hits = route == 2 ? 4 + (hs.RouteSpecialBCount > 0 ? 2 : 0) : 3;
-                bool apexCrit = hs.HasMythicRouteApex && route == 2;
-                if (IsV2Rc7 && route == 2)
+                EnemyUnit aim = target;
+                bool redirected = false;
+                for (int strike = 0; strike < hits; strike++)
                 {
-                    EnemyUnit aim = target;
-                    bool redirected = false;
-                    for (int strike = 0; strike < hits; strike++)
+                    if (aim.Health <= 0)
                     {
-                        if (aim.Health <= 0)
-                        {
-                            if (redirected) break;
-                            aim = FindV2NearestTargets(aim.Position, float.MaxValue, 1, null).Find(x => x.Health > 0);
-                            if (aim == null) break;
-                            redirected = true;
-                            Rc7SuccessfulRetargets++;
-                        }
-                        string key = strike + 1 == hits && Rc7DeepStudyHero == h && aim == target && IsRc7Strong(aim)
-                            ? "v2.zhao.last_armor" : "v2.zhao.ult_b";
-                        ApplyV2Hit(h, seat, aim, coef * .67f, key, strike == 0, apexCrit && strike == 0);
+                        if (redirected) break;
+                        aim = FindV2NearestTargets(aim.Position, float.MaxValue, 1, null).Find(x => x.Health > 0);
+                        if (aim == null) break;
+                        redirected = true;
+                        Rc7SuccessfulRetargets++;
                     }
-                    return;
+                    string key = strike + 1 == hits && Rc7DeepStudyHero == h && aim == target && IsRc7Strong(aim)
+                        ? "v2.zhao.last_armor" : "v2.zhao.ult_b";
+                    RouteStrike(h, seat, aim, coef * .67f, key, strike == 0, apexCrit && strike == 0, strike);
                 }
-                int done = 0;
-                foreach (EnemyUnit e in Enemies.ToArray())
-                {
-                    if (e.Health <= 0 || done >= hits) continue;
-                    ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.zhao.ult_b" : "v2.zhao.ult_a", true, apexCrit);
-                    done++;
-                }
+                return;
+            }
+            if (IsV2Rc10)
+            {
+                var line = FindV2NearestTargets(at, float.MaxValue, hits, target);
+                for (int i = 0; i < line.Count; i++)
+                    RouteStrike(h, seat, line[i], coef, "v2.zhao.ult_a", true, apexCrit, i);
+                return;
+            }
+            int done = 0;
+            foreach (EnemyUnit e in Enemies.ToArray())
+            {
+                if (e.Health <= 0 || done >= hits) continue;
+                ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.zhao.ult_b" : "v2.zhao.ult_a", true, apexCrit);
+                done++;
             }
         }
 
@@ -1709,7 +1800,7 @@ namespace YanyiSandpan.Domain
                 if (hs.BasicLearned[4]) // 碎岩震带
                 {
                     EmitV2Effect("v2.zhang.rift", h, seat, at, at, 125f * area, "碎岩震带");
-                    if (v2FireZones.Count >= 4) v2FireZones.RemoveAt(0);
+                    if (v2FireZones.Count >= 4) RetireOldestZone();
                     v2FireZones.Add(new V2FireZone
                     {
                         HeroId = h, Seat = seat, At = at, Radius = 120f * area,
@@ -2035,22 +2126,56 @@ namespace YanyiSandpan.Domain
             {
                 int route = Endless.Awaken[h];
                 string ultName = route == 2 ? "单刀赴会" : "青龙过关";
-                float coef = (route == 2 ? 1.80f : 1.35f) * (hs.HasMythicRouteApex ? 2.0f : 1.0f);
-                EmitV2Effect(route == 2 ? "v2.guan.ult_b" : "v2.guan.ult_a", h, seat, unit.Position, at, 160f * area, ultName, ultName + "！");
+                float baseGuanCoef = route == 2 ? 1.80f : (IsV2Rc11 && EnableRc11HeroRoutes ? 1.42f : 1.35f);
+                float coef = baseGuanCoef * (hs.HasMythicRouteApex ? 2.0f : 1.0f);
                 EnemyUnit boss = Rc7ActualTarget(target, true);
+                string key = route == 2 ? "v2.guan.ult_b" : "v2.guan.ult_a";
+                float radius = (route == 2 ? 120f : 175f) * area;
+                EmitV2Effect(key, h, seat, unit.Position, IsV2Rc10 ? boss.Position : at,
+                    IsV2Rc10 ? radius : 160f * area, ultName, ultName + "！");
                 bool apexCrit = hs.HasMythicRouteApex && route == 2;
                 bool forceCrit = apexCrit || (route == 2 && hs.RouteSpecialBCount > 0 && boss.Definition.IsBoss);
                 if (IsV2Rc7 && route == 2 && Rc7DeepStudyHero == h && IsRc7Strong(boss))
                 {
                     for (int strike = 0; strike < 3 && boss.Health > 0f; strike++)
-                        ApplyV2Hit(h, seat, boss, coef / 3f * (strike == 2 ? 1.25f : 1f), "v2.guan.ult_b", strike == 0, forceCrit);
+                        RouteStrike(h, seat, boss, coef / 3f * (strike == 2 ? 1.25f : 1f), key, strike == 0, forceCrit, strike);
                     return;
                 }
+                if (IsV2Rc11 && EnableRc11HeroRoutes && route == 2 && IsRc7Strong(boss))
+                {
+                    // 乙「单刀赴会」：主目标强敌拆成四成、六成双斩；中途死亡即停，不转劈小兵。
+                    RouteStrike(h, seat, boss, coef * 0.40f, key, true, forceCrit, 0);
+                    if (boss.Health > 0f)
+                        RouteStrike(h, seat, boss, coef * 0.60f, key, false, forceCrit, 1);
+                    return;
+                }
+                var guanTargets = new List<EnemyUnit>();
                 foreach (EnemyUnit e in Enemies.ToArray())
                 {
                     if (e.Health <= 0) continue;
-                    if (Point2.Distance(e.Position, boss.Position) <= (route == 2 ? 120f : 175f) * area)
-                        ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.guan.ult_b" : "v2.guan.ult_a", true, forceCrit);
+                    if (Point2.Distance(e.Position, boss.Position) <= radius)
+                        guanTargets.Add(e);
+                }
+                bool guanBackBlade = IsV2Rc11 && EnableRc11HeroRoutes && route == 1 && guanTargets.Count >= 3;
+                float firstCoef = guanBackBlade ? coef * 0.75f : coef;
+                for (int gi = 0; gi < guanTargets.Count; gi++)
+                {
+                    EnemyUnit e = guanTargets[gi];
+                    if (e.Health <= 0) continue;
+                    // 整片斩击只从主目标发出一条刀光，邻兵沿用各自的真实命中。
+                    if (e == boss) RouteStrike(h, seat, e, firstCoef, key, true, forceCrit, 0);
+                    else ApplyV2Hit(h, seat, e, firstCoef, key, true, forceCrit);
+                }
+                if (guanBackBlade)
+                {
+                    // 甲「青龙过关」：命中至少 3 人时将 25% 原伤害留给回刀，同批存活目标各结算一次余段。
+                    EmitV2Effect("v2.guan.ult_a_back", h, seat, boss.Position, unit.Position, radius * 0.9f, "青龙回刀");
+                    for (int gi = 0; gi < guanTargets.Count; gi++)
+                    {
+                        EnemyUnit e = guanTargets[gi];
+                        if (e.Health <= 0) continue;
+                        ApplyV2Hit(h, seat, e, coef * 0.25f, "v2.guan.ult_a_back", false, forceCrit);
+                    }
                 }
             }
         }
@@ -2059,7 +2184,17 @@ namespace YanyiSandpan.Domain
         {
             bool rc4 = IsV2Rc4;
             float area = ComputeV2AreaScale(h);
-            int pierceMax = rc4 ? Math.Min(4, 2 + (hs.BasicLearned[0] ? 2 : 0)) : (2 + (hs.BasicLearned[0] ? 2 : 0) + (hs.RouteSpecialACount > 0 ? 3 : 0));
+            int pierceMax = IsV2Rc9 ? (hs.BasicLearned[0] ? 5 : 2) : (rc4 ? Math.Min(4, 2 + (hs.BasicLearned[0] ? 2 : 0)) : (2 + (hs.BasicLearned[0] ? 2 : 0) + (hs.RouteSpecialACount > 0 ? 3 : 0)));
+            // 绝技先落到活目标上。旧版本保持普攻先结算，以兼容历史回放。
+            if (IsV2Rc10 && doUlt)
+            {
+                HuangZhongUltimate(h, seat, unit, hs, target, area);
+                if (target.Health <= 0f)
+                {
+                    target = FindV2FrontlineTarget(false, false);
+                    if (target == null) return;
+                }
+            }
             Point2 at = target.Position;
             EmitV2Attack("v2.huang.arrow", h, seat, unit.Position, at, 26f * area, target);
 
@@ -2074,8 +2209,9 @@ namespace YanyiSandpan.Domain
                 if (e == target || e.Health <= 0) continue;
                 if (Point2.Distance(e.Position, at) <= 180f * area) hitList.Add(e);
             }
+            float arrowCoef = IsV2Rc9 ? (hs.BasicLearned[0] ? 1.35f : 1.18f) : (hs.BasicLearned[0] ? 1.15f : 0.95f);
             for (int i = 0; i < hitList.Count; i++)
-                ApplyV2Hit(h, seat, hitList[i], hs.BasicLearned[0] ? 1.15f : 0.95f, "v2.huang.arrow", true, false);
+                ApplyV2Hit(h, seat, hitList[i], arrowCoef, "v2.huang.arrow", true, false);
 
             if (hs.BasicLearned[1]) // 三箭齐发
             {
@@ -2092,7 +2228,7 @@ namespace YanyiSandpan.Domain
             {
                 EnemyUnit chase = FindV2FrontlineTarget(false, true) ?? target;
                 EmitV2Effect("v2.huang.double", h, seat, unit.Position, chase.Position, 30f, "连珠速射");
-                ApplyV2Hit(h, seat, chase, 0.85f, "v2.huang.double", true, false);
+                ApplyV2Hit(h, seat, chase, IsV2Rc9 ? 1.05f : 0.85f, "v2.huang.double", true, false);
             }
             if (hs.BasicLearned[3]) // 爆裂火箭
             {
@@ -2114,9 +2250,10 @@ namespace YanyiSandpan.Domain
             {
                 EnemyUnit lead = FindV2FrontlineTarget(false, false) ?? target;
                 EmitV2Effect("v2.huang.boomerang", h, seat, at, lead.Position, 36f, "折返飞翎");
-                ApplyV2Hit(h, seat, lead, 0.80f, "v2.huang.boomerang", true, false);
+                ApplyV2Hit(h, seat, lead, IsV2Rc9 ? 1.05f : 0.80f, "v2.huang.boomerang", true, false);
             }
-            if (hs.BasicLearned[5] && (hs.AttackCounter % 3 == 0 || highlight == 5)) // 天降箭雨
+            int rainPeriod = IsV2Rc9 ? 2 : 3;
+            if (hs.BasicLearned[5] && (hs.AttackCounter % rainPeriod == 0 || highlight == 5)) // 天降箭雨
             {
                 float r = (rc4 ? 108f : 145f) * area;
                 EmitV2Effect("v2.huang.rain", h, seat, at, at, r, "天降箭雨");
@@ -2133,21 +2270,48 @@ namespace YanyiSandpan.Domain
                 }
             }
 
-            if (doUlt)
+            if (!IsV2Rc10 && doUlt) HuangZhongUltimate(h, seat, unit, hs, target, area);
+        }
+
+        private void HuangZhongUltimate(int h, int seat, HeroUnit unit, HeroV2Stats hs, EnemyUnit target, float area)
+        {
+            bool rc4 = IsV2Rc4;
+            Point2 at = target.Position;
+            int route = Endless.Awaken[h];
+            string ultName = route == 2 ? "万箭归心" : "百步穿杨";
+            float baseUlt = IsV2Rc9 ? (route == 2 ? 1.45f : 2.15f) : (route == 2 ? 1.25f : (rc4 ? 1.90f : 1.75f));
+            float coef = baseUlt * (hs.HasMythicRouteApex ? 2.0f : 1.0f);
+            EmitV2Effect(route == 2 ? "v2.huang.ult_b" : "v2.huang.ult_a", h, seat, unit.Position, at, (rc4 ? 120f : 150f) * area, ultName, ultName + "！");
+            int cap = route == 2 ? 8 : 5;
+            if (IsV2Rc10)
             {
-                int route = Endless.Awaken[h];
-                string ultName = route == 2 ? "万箭归心" : "百步穿杨";
-                float coef = (route == 2 ? 1.25f : (rc4 ? 1.90f : 1.75f)) * (hs.HasMythicRouteApex ? 2.0f : 1.0f);
-                EmitV2Effect(route == 2 ? "v2.huang.ult_b" : "v2.huang.ult_a", h, seat, unit.Position, at, (rc4 ? 120f : 150f) * area, ultName, ultName + "！");
-                int cap = route == 2 ? 8 : 5;
-                int cnt = 0;
-                bool apexCrit = hs.HasMythicRouteApex && route == 2;
-                foreach (EnemyUnit e in Enemies.ToArray())
+                EnemyUnit leadArrow = route == 1 ? Rc7ActualTarget(target, true) : target;
+                List<EnemyUnit> volley;
+                if (IsV2Rc11 && EnableRc11HeroRoutes)
                 {
-                    if (e.Health <= 0 || cnt >= cap) continue;
-                    ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.huang.ult_b" : "v2.huang.ult_a", true, apexCrit);
-                    cnt++;
+                    volley = route == 1
+                        ? FindHuangZhongRayTargets(unit.Position, leadArrow, 55f * area, cap)
+                        : FindHuangZhongFrontVolleyTargets(cap);
                 }
+                else
+                {
+                    volley = FindV2NearestTargets(leadArrow.Position, float.MaxValue, cap, leadArrow);
+                }
+                for (int i = 0; i < volley.Count; i++)
+                {
+                    if (IsV2Rc11 && EnableRc11HeroRoutes) rc7CastHits.Add(volley[i].Id);
+                    RouteStrike(h, seat, volley[i], coef, route == 2 ? "v2.huang.ult_b" : "v2.huang.ult_a",
+                        true, hs.HasMythicRouteApex && route == 2, i);
+                }
+                return;
+            }
+            int cnt = 0;
+            bool apexCrit = hs.HasMythicRouteApex && route == 2;
+            foreach (EnemyUnit e in Enemies.ToArray())
+            {
+                if (e.Health <= 0 || cnt >= cap) continue;
+                ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.huang.ult_b" : "v2.huang.ult_a", true, apexCrit);
+                cnt++;
             }
         }
 
@@ -2172,7 +2336,7 @@ namespace YanyiSandpan.Domain
                     ApplyV2Hit(h, seat, e, 0.68f, "v2.zhou.fireball", true, false);
 
             int maxZones = 3 + (hs.RouteSpecialACount > 0 ? 2 : 0);
-            if (v2FireZones.Count >= maxZones) v2FireZones.RemoveAt(0);
+            if (v2FireZones.Count >= maxZones) RetireOldestZone();
             var z = new V2FireZone
             {
                 HeroId = h, Seat = seat, At = at, Radius = radius,
@@ -2210,16 +2374,35 @@ namespace YanyiSandpan.Domain
             {
                 int route = Endless.Awaken[h];
                 string ultName = route == 2 ? "赤壁鏖兵" : "烈火封江";
-                float coef = (route == 2 ? 1.50f : 1.25f) * (hs.HasMythicRouteApex ? 2.0f : 1.0f);
-                EmitV2Effect(route == 2 ? "v2.zhou.ult_b" : "v2.zhou.ult_a", h, seat, unit.Position, at, 185f * area, ultName, ultName + "！");
+                float baseZhouCoef = route == 2 ? (IsV2Rc11 && EnableRc11HeroRoutes ? 1.58f : 1.50f) : 1.25f;
+                float coef = baseZhouCoef * (hs.HasMythicRouteApex ? 2.0f : 1.0f);
+                Point2 ultCenter = (IsV2Rc11 && EnableRc11HeroRoutes && route == 2) ? PickZhouYuDensestFireZone(target) : at;
+                EmitV2Effect(route == 2 ? "v2.zhou.ult_b" : "v2.zhou.ult_a", h, seat, unit.Position, ultCenter, 185f * area, ultName, ultName + "！");
                 bool apexCrit = hs.HasMythicRouteApex && route == 2;
-                foreach (EnemyUnit e in Enemies.ToArray())
+                if (IsV2Rc11 && EnableRc11HeroRoutes && route == 1)
                 {
-                    if (e.Health <= 0) continue;
-                    if (Point2.Distance(e.Position, at) <= 185f * area)
+                    // 甲「烈火封江」：沿目标所在道路前后各 230 单位绘制火带，不误伤平行路。
+                    float stripHalf = 230f * area;
+                    foreach (EnemyUnit e in Enemies.ToArray())
                     {
-                        if (route == 1) EndlessSlow(e, 2.0f, 0.50f);
-                        ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.zhou.ult_b" : "v2.zhou.ult_a", true, apexCrit);
+                        if (e.Health <= 0 || e.Route != target.Route) continue;
+                        if (Math.Abs(e.Travelled - target.Travelled) <= stripHalf)
+                        {
+                            EndlessSlow(e, 2.0f, 0.50f);
+                            ApplyV2Hit(h, seat, e, coef, "v2.zhou.ult_a", true, apexCrit);
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (EnemyUnit e in Enemies.ToArray())
+                    {
+                        if (e.Health <= 0) continue;
+                        if (Point2.Distance(e.Position, ultCenter) <= 185f * area)
+                        {
+                            if (route == 1) EndlessSlow(e, 2.0f, 0.50f);
+                            ApplyV2Hit(h, seat, e, coef, route == 2 ? "v2.zhou.ult_b" : "v2.zhou.ult_a", true, apexCrit);
+                        }
                     }
                 }
             }
@@ -2262,6 +2445,7 @@ namespace YanyiSandpan.Domain
             string text = "第 " + clearedWave + " 波肃清 · 军饷 +" + reward + (zeroLeak ? "(无损)" : "") + " · 免费重抽 +1";
             BattleEvent ev = Emit("v2_wave_clear", null, new Point2(960, 220), new Point2(960, 220), reward, text);
             ev.FromHeroSeat = -1;
+            ev.Phase = zeroLeak ? "flawless" : "cleared";
             ev.CalloutText = text;
         }
 
@@ -2931,14 +3115,16 @@ namespace YanyiSandpan.Domain
         public bool BuyEndlessV2Offer(int slotIndex)
         {
             if (!V2Rules || Endless.V2 == null || PendingBlock() || State == BattleState.Defeat) return false;
+            bool hadDiscount = HasOrderSystem && LastStandDiscountAvailable && !LastStandDiscountUsed && Endless.V2.Rc11LastStandDiscount > 0;
             V2Offer bought;
             if (!Endless.V2.BuyOffer(Endless, slotIndex, out bought)) return false;
+            if (hadDiscount) { LastStandDiscountUsed = true; LastStandDiscountAvailable = false; }
             LogEndlessCommand(16, slotIndex);
             if (IsV2Rc7) UpdateRc7Captain();
             if (bought != null)
             {
                 HeroUnit unit = EndlessUnit(bought.HeroId);
-                Point2 pos = unit != null ? unit.Position : EndlessPostPosition(Endless.Roster.IndexOf(bought.HeroId));
+                Point2 pos = unit != null ? unit.Position : PostPosition(Endless.Roster.IndexOf(bought.HeroId));
                 BattleEvent ev = Emit("v2_upgrade_pillar", EndlessRoster.Get(bought.HeroId).Id, pos, pos, (int)bought.Quality, bought.Title);
                 ev.QualityTier = (int)bought.Quality;
                 ev.FromHeroSeat = Endless.Roster.IndexOf(bought.HeroId);
@@ -2954,14 +3140,31 @@ namespace YanyiSandpan.Domain
             return true;
         }
 
+        // 独立试招不记录断点；普通守关与回放不会调用该入口。
+        public bool PrepareAwakeningPractice(int hero)
+        {
+            if (!IsV2Rc10 || Time != 0f || Endless.Roster.Count != 1 || Endless.Roster[0] != hero ||
+                hero < 0 || hero >= EndlessRoster.MaxPool || Endless.V2.Heroes[hero].BasicCount != 1) return false;
+            // 独立试招从第六波开战。敌队进场后再选路，不给前五波战果或奖励。
+            CurrentWave = 5;
+            readyEndless[hero] = 5.35f;
+            for (int frame = 0; frame < 150; frame++) Tick(1f / 30f);
+            DrainEvents();
+            while (Endless.V2.Heroes[hero].BasicCount < EndlessV2Defs.BasicPickCap)
+                Endless.V2.TeachBasic(hero);
+            Endless.SetPending(hero);
+            return true;
+        }
+
         private void OnV2Awakened(int heroId, int choice)
         {
             if (heroId < 0 || heroId >= EndlessRoster.MaxPool) return;
             HeroUnit unit = EndlessUnit(heroId);
             int seat = Endless.Roster.IndexOf(heroId);
-            Point2 pos = unit != null ? unit.Position : EndlessPostPosition(Math.Max(0, seat));
+            Point2 pos = unit != null ? unit.Position : PostPosition(Math.Max(0, seat));
             EndlessHeroDef def = EndlessRoster.Get(heroId);
             string ultName = choice == 2 ? def.Ultimates[1] : def.Ultimates[0];
+            if (IsV2Rc10) Endless.V2.Heroes[heroId].OpeningUltimate = true;
             BattleEvent ev = Emit("v2_awaken_transform", def.Id, pos, pos, choice, ultName);
             ev.FromHeroSeat = seat;
             ev.QualityTier = (int)EndlessV2Quality.Precious;

@@ -1143,6 +1143,98 @@
       "Loop": false,
       "PendingVoice": true,
       "PlannedPath": "Audio/Voice/vo_ult_sun_shangxiang"
+    },
+    {
+      "Id": "guijin.study",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_study_v01"
+      ],
+      "Gain": 0.66,
+      "Cooldown": 0.1,
+      "Priority": 70,
+      "Loop": false
+    },
+    {
+      "Id": "guijin.awaken",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_awaken_v01"
+      ],
+      "Gain": 0.74,
+      "Cooldown": 0.42,
+      "Priority": 92,
+      "Loop": false
+    },
+    {
+      "Id": "guijin.volley",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_volley_v01"
+      ],
+      "Gain": 0.83,
+      "Cooldown": 0.7,
+      "Priority": 89,
+      "Loop": false
+    },
+    {
+      "Id": "guijin.guard",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_guard_v01"
+      ],
+      "Gain": 0.8,
+      "Cooldown": 0.7,
+      "Priority": 89,
+      "Loop": false
+    },
+    {
+      "Id": "guijin.river",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_river_v01"
+      ],
+      "Gain": 0.24,
+      "Cooldown": 10,
+      "Priority": 14,
+      "Loop": false
+    },
+    {
+      "Id": "guijin.blade",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_blade_v01",
+        "Audio/Sfx/sfx_guijin_blade_v02"
+      ],
+      "Gain": 0.53,
+      "Cooldown": 0.25,
+      "Priority": 31,
+      "Loop": false
+    },
+    {
+      "Id": "guijin.spear",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_spear_v01",
+        "Audio/Sfx/sfx_guijin_spear_v02"
+      ],
+      "Gain": 0.79,
+      "Cooldown": 0.25,
+      "Priority": 31,
+      "Loop": false
+    },
+    {
+      "Id": "guijin.focus",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_focus_v01"
+      ],
+      "Gain": 0.85,
+      "Cooldown": 0.25,
+      "Priority": 79,
+      "Loop": false
+    },
+    {
+      "Id": "guijin.reply",
+      "Paths": [
+        "Audio/Sfx/sfx_guijin_reply_v01"
+      ],
+      "Gain": 0.56,
+      "Cooldown": 45,
+      "Priority": 38,
+      "Loop": false
     }
   ]
 }

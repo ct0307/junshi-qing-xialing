@@ -96,6 +96,7 @@ namespace YanyiSandpan.Domain
                 {
                     Rc7Extra(hero, seat, next, .60f, "pursuit");
                     rc7PursuitAt = Time + 3f;
+                    if (HasOrderSystem) OrderObserveTacticTrigger();
                 }
             }
             if (Rc7FinalChoice == 2)
@@ -124,11 +125,19 @@ namespace YanyiSandpan.Domain
             return ComputeV2AttackInterval(hero) * scale;
         }
 
+        private float Rc9FocusDamageMultiplier(EnemyUnit target)
+        {
+            if (!IsV2Rc9 || target == null || target.Id != Rc7FocusEnemyId) return 1f;
+            return IsRc9FocusCounterWindow(target) ? 1.32f : 1.18f;
+        }
+
         private float Rc7ShieldMultiplier(int hero, EnemyUnit target, string action)
         {
             float mul = rc7InPrimaryCast && v2ProcDepth == 0 && Rc7Tactic == 2 ? 1.35f : 1f;
+            if (mul > 1f && HasOrderSystem && target != null && target.V2Shield > 0f) OrderObserveTacticTrigger();
             if (hero == 6 && Rc7DeepStudyHero == hero && Endless.Awaken[hero] == 1 &&
                 action == "v2.liao.deep_second") mul *= 1.5f;
+            if (IsV2Rc9 && target != null && target.Id == Rc7FocusEnemyId) mul *= 1.45f;
             return mul;
         }
 
@@ -148,6 +157,8 @@ namespace YanyiSandpan.Domain
         {
             bool controlled = Time < target.SlowUntil && target.SlowFactor < 1f;
             float result = Rc7Tactic == 3 && controlled ? (target.Definition.IsBoss ? 1.06f : 1.12f) : 1f;
+            if (result > 1f && HasOrderSystem && rc7InPrimaryCast && v2ProcDepth == 0) OrderObserveTacticTrigger();
+            result *= Rc9FocusDamageMultiplier(target);
             if (hero == 8 && target.Id == rc7XiahouVulnerability && Time < rc7XiahouVulnerableUntil) result *= 1.15f;
             if (!rc7InPrimaryCast || v2ProcDepth != 0) return result;
             if (hero == 11 && rc7SunCeBuffCast == rc7AttackSerial)
@@ -189,9 +200,9 @@ namespace YanyiSandpan.Domain
         {
             if (target == null || target.Health <= 0 || amount <= 0f) return false;
             float armor = V2EnemyArmor(target.Definition, Endless.CombatRevision);
-            float damage = amount * (1f - armor * (1f - Math.Min(1f, Endless.V2.Heroes[hero].ArmorPenPct))) * Rc7DamageMultiplier(target);
+            float damage = amount * (1f - armor * (1f - Math.Min(1f, Endless.V2.Heroes[hero].ArmorPenPct))) * Rc7DamageMultiplier(target) * Rc9FocusDamageMultiplier(target);
             if (target.Definition.Id == "rattan_guard" && (hero == 2 || hero == 12)) damage *= 1.65f;
-            damage = AbsorbRc7Shield(target, damage, 1f);
+            damage = AbsorbRc7Shield(target, damage, IsV2Rc9 && target.Id == Rc7FocusEnemyId ? 1.45f : 1f);
             float actual = Math.Min(target.Health, damage);
             if (actual <= 0f) return false;
             target.Health -= actual;

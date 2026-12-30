@@ -12,8 +12,7 @@ public static class UiRogueliteChecks
 {
     public static void Run()
     {
-        string output = Path.GetFullPath("../docs/ui/runtime-roguelite-20261214");
-        Directory.CreateDirectory(output);
+        string output = UiCheckOutput.Prepare("roguelite");
 
         TextAsset json = Resources.Load<TextAsset>("Game/database-roguelite");
         if (json == null) throw new InvalidOperationException("缺少 Game/database-roguelite.json");
@@ -26,6 +25,52 @@ public static class UiRogueliteChecks
         BattleView.SuppressOnboardingPersistence = true;
         try
         {
+            var campaign = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
+            using (var review = new UiRefinementChecks.Scene(campaign))
+            {
+                foreach (var level in campaign.Levels)
+                {
+                    var expected = CampaignTerrain.Create(level);
+                    review.Flow.BeginBattle(level, new List<string>(level.RecommendedRoster));
+                    var backdrop = review.Root.GetComponentsInChildren<RectTransform>(true).Single(x => x.name == "将牌衬景");
+                    Require(backdrop.gameObject.activeInHierarchy, "备战将牌缺少底色 " + level.Id);
+                    DeployAndStart(review);
+                    for (int frame = 0; frame < 70; frame++) review.Flow.Tick(.1f);
+                    var current = review.Flow.CurrentSession;
+                    Require(current.Heroes.Count > 0 && current.Enemies.Count > 0, "缺少实战单位 " + level.Id);
+                    Require(!backdrop.gameObject.activeInHierarchy, "满编开战后仍保留整条将牌衬底 " + level.Id);
+                    foreach (string name in new[] { "合击令牌底", "军师令牌底" })
+                        Require(!review.Root.GetComponentsInChildren<Image>().Single(i => i.name == name).raycastTarget,
+                            name + " 不应拦截输入 " + level.Id);
+                    foreach (Image badge in review.Root.GetComponentsInChildren<Image>().Where(i => i.name == "等级徽标"))
+                    {
+                        var grade = badge.GetComponentInChildren<Text>();
+                        UiTypographyChecks.Check(grade, level.Name + "守将阶数", true);
+                        var seal = grade.text == "3" ? GuijinTheme.Finish.RankRed
+                            : grade.text == "2" ? GuijinTheme.Finish.RankCopper : GuijinTheme.Finish.RankJade;
+                        Require(badge.sprite == GuijinTheme.Face(seal) && !badge.raycastTarget,
+                            "场内阶数与徽记不符 " + level.Id);
+                    }
+                    var tutorial = review.Root.GetComponentsInChildren<Text>().FirstOrDefault(t => t.name == "首玩引导文案");
+                    if (tutorial != null) UiTypographyChecks.Check(tutorial, "引导条", true);
+                    var ground = review.Root.GetComponentsInChildren<RawImage>().Single(x => x.name == "地图内侧");
+                    Require(ground.texture == Resources.Load<Texture2D>(CampaignTerrain.Root + level.Id), "战役地图未接入 " + level.Id);
+                    UiMobileChecks.Capture(review, 1920, 1080, Path.Combine(output, "field-" + level.Id + ".png"));
+                    UiMobileChecks.Capture(review, 2400, 1080, Path.Combine(output, "wide-" + level.Id + ".png"));
+                    var field = ground.GetComponentInParent<CampaignPanorama>();
+                    Require(field != null, "缺少横屏战场 " + level.Id);
+                    foreach (var hero in current.Heroes)
+                    {
+                        var post = expected.Slots.Find(x => x.Id == hero.SlotId);
+                        Require(post != null && Point2.Distance(post.Position,hero.Position) < 1, "武将偏离阵位 " + level.Id);
+                    }
+                    foreach (var stone in review.Root.GetComponentsInChildren<Image>().Where(img => img.name == "归津石台"))
+                    {
+                        Vector3 scale = stone.rectTransform.lossyScale;
+                        Require(Mathf.Abs(scale.x - scale.y) < .01f, "宽屏武将比例偏差 " + level.Id);
+                    }
+                }
+            }
             using (var scene = new UiRefinementChecks.Scene(db))
             {
                 LevelDefinition hj = db.FindLevel("huangjin");
@@ -51,8 +96,8 @@ public static class UiRogueliteChecks
 
                 // 校验 1920x1080 与 2400x1080 全面屏排版均无越界并留档截图
                 VerifyThreeCardsBounds(scene.Root);
-                Capture(scene, 1920, 1080, Path.Combine(output, "01-tactic-draft-offline-1920x1080.png"));
-                Capture(scene, 2400, 1080, Path.Combine(output, "02-tactic-draft-offline-2400x1080.png"));
+                UiMobileChecks.Capture(scene, 1920, 1080, Path.Combine(output, "01-tactic-draft-offline-1920x1080.png"));
+                UiMobileChecks.Capture(scene, 2400, 1080, Path.Combine(output, "02-tactic-draft-offline-2400x1080.png"));
 
                 // 2. 验证 0.35s 防误触输入锁（0.1s 点击无效，再过 0.3s 后生效）
                 scene.Flow.Tick(0.10f);
@@ -73,7 +118,7 @@ public static class UiRogueliteChecks
                 Require(capsule != null && capsule.gameObject.activeInHierarchy, "应显示顶栏已选军策胶囊");
                 capsule.onClick.Invoke();
                 Require(FindButton(scene.Root, "关闭军策总览") != null, "点击胶囊应展开已选军策总览浮窗");
-                Capture(scene, 1920, 1080, Path.Combine(output, "03-tactic-overview-1920x1080.png"));
+                UiMobileChecks.Capture(scene, 1920, 1080, Path.Combine(output, "03-tactic-overview-1920x1080.png"));
                 FindButton(scene.Root, "关闭军策总览").onClick.Invoke();
 
                 // 4. 注入 MockRewardProvider 验证 TacticReroll & TacticTakeAll 完整三态（Cancelled / Unavailable / Granted）
@@ -85,7 +130,7 @@ public static class UiRogueliteChecks
                 Button takeAllBtn = FindButton(scene.Root, "全策尽收按钮");
                 Require(rerollRewardBtn != null && rerollRewardBtn.gameObject.activeInHierarchy, "注入可用 Provider 后应显示激励重策按钮");
                 Require(takeAllBtn != null && takeAllBtn.gameObject.activeInHierarchy, "注入可用 Provider 后应显示全策尽收按钮");
-                Capture(scene, 1920, 1080, Path.Combine(output, "04-tactic-draft-reward-1920x1080.png"));
+                UiMobileChecks.Capture(scene, 1920, 1080, Path.Combine(output, "04-tactic-draft-reward-1920x1080.png"));
 
                 scene.Flow.Tick(0.40f);
                 var idsBefore = session.PendingTacticDraft.Options.Select(o => o.Id).ToArray();
@@ -135,7 +180,19 @@ public static class UiRogueliteChecks
                 Text tacticRecordText = scene.Root.GetComponentsInChildren<Text>(true)
                     .FirstOrDefault(t => t.name == "结算本局军策" || t.name == "结算时间纪录");
                 Require(tacticRecordText != null && tacticRecordText.text.Contains("本局军策："), "结算战报应包含「本局军策：」摘要");
-                Capture(scene, 1920, 1080, Path.Combine(output, "05-victory-result-tactics-1920x1080.png"));
+                Require(tacticRecordText.color.grayscale < .40f, "军策摘要在浅纸上应使用深墨");
+                Require(scene.Root.GetComponentsInChildren<Image>().Count(i => i.name == "战报器物" && i.sprite && !i.raycastTarget) == 3,
+                    "战报三项应有独立的非交互器物");
+                foreach (Text number in scene.Root.GetComponentsInChildren<Text>().Where(t => t.name == "战报读数"))
+                    UiTypographyChecks.Check(number, number.text, true);
+                var lead = scene.Root.GetComponentsInChildren<Image>().Single(i => i.name == "MVP大立绘");
+                float padding = lead.sprite.rect.width == lead.sprite.rect.height ? 14f / 384f : 0;
+                float sole = -lead.rectTransform.anchoredPosition.y + lead.rectTransform.rect.height * (1 - padding);
+                Require(sole >= 518 && sole <= 533 && lead.rectTransform.rect.width <= 419, "战报主将应落在石台上");
+                Require(scene.Root.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("结算阵容框_"))
+                    .All(i => i.rectTransform.rect.width >= 60 && !i.raycastTarget), "阵容头像过小或遮挡操作");
+                Require(!scene.Root.GetComponentsInChildren<Image>().Single(i => i.name == "战报题签衬墨").raycastTarget, "战报题签衬墨遮挡操作");
+                UiMobileChecks.Capture(scene, 1920, 1080, Path.Combine(output, "05-victory-result-tactics-1920x1080.png"));
             }
         }
         finally
@@ -191,35 +248,6 @@ public static class UiRogueliteChecks
     private static RectTransform FindRect(RectTransform root, string name)
     {
         return root.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == name);
-    }
-
-    private static void Capture(UiRefinementChecks.Scene scene, int width, int height, string file)
-    {
-        RenderTexture target = RenderTexture.GetTemporary(width, height, 24);
-        RenderTexture previous = RenderTexture.active;
-        RenderTexture previousCamera = scene.Camera.targetTexture;
-        float previousAspect = scene.Camera.aspect;
-        Texture2D pixels = null;
-        try
-        {
-            scene.Camera.targetTexture = target;
-            scene.Camera.aspect = (float)width / height;
-            Canvas.ForceUpdateCanvases();
-            scene.Camera.Render();
-            RenderTexture.active = target;
-            pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
-            pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
-            pixels.Apply();
-            File.WriteAllBytes(file, pixels.EncodeToPNG());
-        }
-        finally
-        {
-            scene.Camera.targetTexture = previousCamera;
-            scene.Camera.aspect = previousAspect;
-            RenderTexture.active = previous;
-            if (pixels != null) UnityEngine.Object.DestroyImmediate(pixels);
-            RenderTexture.ReleaseTemporary(target);
-        }
     }
 
     private static void Require(bool condition, string message)

@@ -264,5 +264,15 @@ namespace YanyiSandpan.Presentation
             profile.AssistantHeroId = heroId;
             SaveProfile();
         }
+
+        // 供《博望演武》等公平竞技模式赛后安全反哺主线军功，零破坏战役存档与高版本只读保护。
+        public bool AwardExternalMerit(int amount)
+        {
+            if (profile == null || readOnlyFutureVersion || amount <= 0) return false;
+            profile.MeritBalance += amount;
+            profile.TotalMeritEarned += amount;
+            SaveProfile();
+            return true;
+        }
     }
 }

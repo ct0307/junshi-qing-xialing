@@ -76,8 +76,9 @@ public static class UiBattleLayoutChecks
     {
         Rect rect = map.rectTransform.rect;
         Rect uv = map.uvRect;
-        float x = ((source.X / map.texture.width - uv.x) / uv.width) * rect.width + rect.xMin;
-        float y = ((1 - source.Y / map.texture.height - uv.y) / uv.height) * rect.height + rect.yMin;
+        // 路径为逻辑坐标，贴图导入尺寸与设备分辨率无关。
+        float x = ((source.X / 1920f - uv.x) / uv.width) * rect.width + rect.xMin;
+        float y = ((1 - source.Y / 1080f - uv.y) / uv.height) * rect.height + rect.yMin;
         return map.rectTransform.TransformPoint(new Vector3(x, y, 0));
     }
 

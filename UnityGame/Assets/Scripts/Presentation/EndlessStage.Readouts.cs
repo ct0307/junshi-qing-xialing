@@ -274,7 +274,7 @@ namespace YanyiSandpan.Presentation
             for (int k = 0; k < 9; k++) if (draft.CardLevel(h, k) > 0) count++;
             float height = 371 + 44 * Math.Max(count, 1);
             int seatPos = draft.V13Rules ? draft.PhysicalSeatOf(h) : heldSeat;
-            float x = BattleSession.EndlessPostPosition(Math.Max(0, seatPos)).X < 960 ? 1296 : 36;
+            float x = Session.PostPosition(Math.Max(0, seatPos)).X < 960 ? 1296 : 36;
             foreach (Vector2 feet in bossFeet)
                 if (feet.x >= x - 90 && feet.x <= x + 678) { x = x < 960 ? 1296 : 36; break; }
             Remove(inspection);

@@ -69,8 +69,8 @@ namespace YanyiSandpan.Presentation
         }
         private void BuildControls(RectTransform page)
         {
-            ui.Picture(page,"Game/UiSkin/hud_haze_top",0,-8,1920,185).preserveAspect=false;
-            ui.Picture(page,"Game/UiSkin/hud_haze_bottom",0,873,1920,207).preserveAspect=false;
+            GuijinTheme.HudHaze(ui, page, "演武顶栏", true, 0, 185, 100);
+            GuijinTheme.HudHaze(ui, page, "演武底栏", false, 813, 267, 176);
             Type(page,"黄巾古道",36,20,172,58,35,silk);
             stats=Type(page,"",230,20,780,60,29,silk,TextAnchor.MiddleLeft);
             ui.Picture(page,"Game/UiSkin/icon_gold",1050,20,58,58);
@@ -109,7 +109,10 @@ namespace YanyiSandpan.Presentation
             }
             bool affordable=false;
             for(int i=0;i<draft.Offers.Count;i++) if(draft.Cost(draft.Offers[i])<=draft.Funds){affordable=true;break;}
-            guidance.text=affordable?"军功足够研习　按 E 选牌　按 Q 招募":"按住战场集火　松开自动攻击　空格暂停";
+            if(ui.TouchHints)
+                guidance.text=affordable?"军功足够　点研习选牌":"按住战场集火　松开自动攻击　点右上角暂停";
+            else
+                guidance.text=affordable?"军功足够研习　按 E 选牌　按 Q 招募":"按住战场集火　松开自动攻击　空格暂停";
         }
         private void Show(int which)
         {
@@ -151,7 +154,15 @@ namespace YanyiSandpan.Presentation
                 ui.Picture(card.Rect,UiSkin.HeroAuraGlow,53,38,370,290);
                 if(hire)
                 {
-                    ui.Picture(card.Rect,"Game/Characters/"+TrioDraft.Ids[h],h==1?-27:h==2?48:24,-27,430,430);
+                    // 立绘等比居中，脚底线固定在 326，底下另留墨色名签。
+                    GuijinTheme.Light(ui, card.Rect, "将台落影", 58, 278, 360, 52, new Color(.018f,.026f,.023f,.92f));
+                    var hero=ui.Picture(card.Rect,"Game/Characters/"+TrioDraft.Ids[h],0,0,408,364);
+                    hero.name="招募立绘";
+                    hero.rectTransform.pivot=new Vector2(.5f,1f);
+                    hero.rectTransform.anchoredPosition=new Vector2(238,38);
+                    ui.Box(card.Rect,"招式墨底",24,334,428,74,UiFactory.Hex("0B1B24"),false);
+                    ui.Box(card.Rect,"名签金线",40,334,396,2,GuijinTheme.Bronze,false);
+                    GuijinTheme.Rule(ui,card.Rect,132,467,212);
                 }
                 else
                 {
@@ -177,10 +188,10 @@ namespace YanyiSandpan.Presentation
                     }
                 }
                 string name=hire?TrioDraft.Names[h]+"　"+role[h]:aw?TrioDraft.Ultimate[h*2+index]:art||temper?TrioDraft.Names[h]+"　"+(art?draft.ArtNameOf(index):"将魂淬炼"):TrioDraft.Names[h]+"　"+TrioDraft.Titles[index];
-                Type(card.Rect,name,15,334,446,66,38,silk);
+                Type(card.Rect,name,15,hire?338:334,446,66,38,silk);
                 string detail=hire?intro[h]:aw?TrioDraft.Legend[h*2+index]:art?draft.Description(index):temper?"每层威力+2%、回气略快，军功递增":draft.Description(index);
-                Type(card.Rect,detail,24,395,428,61,hire||aw?25:22,UiFactory.Hex("E2DBBF"));
-                Type(card.Rect,random?"候选援将":aw?"选择此道":cost>draft.Funds?"军功不足　"+cost:(hire?"招募":"研习")+"　"+cost+" 军功",24,462,428,55,28,gold);
+                Type(card.Rect,detail,24,hire?411:395,428,hire?53:61,hire||aw?25:22,UiFactory.Hex("E2DBBF"));
+                Type(card.Rect,random?"候选援将":aw?"选择此道":cost>draft.Funds?"军功不足　"+cost:(hire?"招募":"研习")+"　"+cost+" 军功",24,hire?472:462,428,55,28,gold);
             }
             if(starting) {Button(popup,"退出游戏",803,890,314,103,()=>Application.Quit());return;}
             if(aw)return;
@@ -234,12 +245,12 @@ namespace YanyiSandpan.Presentation
                 if(draft.TemperLevel(h)>0)names.Add("将魂×"+draft.TemperLevel(h));
                 Type(popup,badges[h].text.Replace("\n","　"),215,360+row*126,560,62,31,silk,TextAnchor.MiddleLeft);
                 Type(popup,"击破 "+Session.TrioKills[h]+"　 伤害 "+Session.TrioDamage[h].ToString("N0"),215,416+row*126,545,46,25,gold,TextAnchor.MiddleLeft);
-                Type(popup,names.Count==0?"初阵":string.Join("　",names.ToArray()),765,380+row*126,974,90,25,gold,TextAnchor.MiddleLeft);
+                Type(popup,names.Count==0?"初阵":string.Join("　",names.ToArray()),765,380+row*126,974,90,25,GuijinTheme.Mist,TextAnchor.MiddleLeft);
                 row++;
             }
-            if(!lost) Button(popup,"继续守关",422,814,326,107,()=>Show(0));
-            Button(popup,"重新选将",798,814,326,107,Restart,true);
-            Button(popup,"退出游戏",1174,814,326,107,()=>Application.Quit());
+            if(!lost) Button(popup,"继续守关",770,814,380,107,()=>Show(0),true,34);
+            Button(popup,"重新选将",lost?998:1208,814,326,107,Restart,lost);
+            Button(popup,"退出游戏",lost?596:386,814,326,107,()=>Application.Quit());
             Type(popup,"本场为独立演武，重新选将或退出将结束本局。",0,955,1920,60,24,silk);
         }
         public void Back()

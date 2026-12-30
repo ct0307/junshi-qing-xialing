@@ -14,7 +14,7 @@ using YanyiSandpan.Presentation;
 // 所有进度、Meta 与演武存储都在内存中，教学与提示持久化用 try/finally 保护。
 public static class UiStoryChecks
 {
-    private const string RuntimeBatchRoot = "../docs/ui/runtime-story-v1";
+    // 滚动覆写 .planning/latest-ui/story-v1，避免向 docs/ui/ 持续堆积未跟踪截图。
 
     public static void Run()
     {
@@ -1022,7 +1022,6 @@ public static class UiStoryChecks
         VerifyStoryResultSaveFailures(db, preview, output);
         VerifyStoryResultTableCases(db, preview, full, output);
         VerifyStoryResultSummaryAndToggles(db, preview, output);
-        VerifyStoryResultDrillSuppressed(db, preview, output);
     }
 
 
@@ -1461,8 +1460,6 @@ public static class UiStoryChecks
         VerifyFullReadOnlyRecovery(db, full);
         VerifyStoryFaultBoundaries(db, full);
         VerifyStoryBackgroundResult(db, full);
-        VerifyStoryDrillResume(db, full);
-        VerifyStoryResultDrillSuppressed(db, full, output);
         CaptureFullAcceptanceMatrix(db, full, json, output);
         UiMetaChecks.VerifyRosterBio(Path.Combine(output, "g12-roster"));
         Debug.Log("G12：战斗开关一致性、备份与历史阅读只读、整卷演武隔离、三比例截图和名将录验证通过。");
@@ -1671,41 +1668,6 @@ public static class UiStoryChecks
             scene.Flow.SetApplicationFocused(true);
             scene.Flow.HandleBack();
             Require(!scene.Flow.StoryOpen && FindButton(scene.Root, "StoryResultRead") == reply, "V06 回前台后未回同一战报");
-        }
-    }
-
-    private static void VerifyStoryDrillResume(GameDatabase db, StoryCatalog full)
-    {
-        ResetSafeArea();
-        var bag = new StoryProgressBag();
-        var storage = new CountingMetaStorage();
-        var meta = StoryResultMeta(db, bag.Progress, storage, null, null);
-        using (var scene = new UiRefinementChecks.Scene(db, bag.Progress, meta))
-        {
-            scene.Flow.InitializeStory(full);
-            scene.Flow.ShowDrill();
-            bag.ResetCounts();
-            storage.ResetCounts();
-            FindButton(scene.Root, "开始演武").onClick.Invoke();
-            BattleSession drill = scene.Flow.CurrentSession;
-            drill.SetSpeed(3);
-            for (int i = 0; i < 8000 && drill.State == BattleState.Running && drill.Checkpoint.Wave < 6; i++)
-                scene.Flow.Tick(.10f);
-            Require(drill.State == BattleState.Running && drill.Checkpoint.Wave >= 6
-                && !scene.Flow.StoryEnabled && FindButton(scene.Root, "StoryResultRead") == null, "V04 六波仍应为隔离演武");
-            int wave = drill.Checkpoint.Wave;
-            scene.Flow.HandleBack();
-            FindButton(scene.Root, "保存退出").onClick.Invoke();
-            scene.Flow.ShowDrill();
-            FindButton(scene.Root, "开始演武").onClick.Invoke();
-            BattleSession resumed = scene.Flow.CurrentSession;
-            Require(resumed != drill && resumed.IsDrill && resumed.Checkpoint.Wave == wave && !scene.Flow.StoryEnabled,
-                "V04 演武应从保存波恢复且不加载世界观");
-            scene.Flow.HandleBack();
-            FindButton(scene.Root, "收兵结算").onClick.Invoke();
-            Require(FindButton(scene.Root, "StoryResultRead") == null && bag.Writes == 0 && bag.Saves == 0
-                && storage.Writes == 0 && storage.Saves == 0 && meta.Profile.MeritBalance == 0,
-                "V04 演武保存/恢复/收兵不能改战役与军功");
         }
     }
 
@@ -2376,6 +2338,11 @@ public static class UiStoryChecks
             Require(meta.ClaimableAchievementCount == 0, "全领后可领成就数应为 0");
             Text meritText = FindText(scene.Root, "结算本局军功");
             Require(meritText != null && meritText.text.Contains("余额 "), "结算军功缺少余额显示");
+            UiMetaChecks.VerifyMeritText(meritText);
+            Require(meritText.text.Contains("首通 +") && meritText.text.Contains("完美 +")
+                && meritText.text.Contains("余额 " + meta.MeritBalance) && !meritText.text.Contains("项可领"),
+                "领取后应保留来源与新余额，并移除可领提示");
+            Shot(scene, 1920, 1080, Path.Combine(output, "story-result-claimed.png"));
             string meritTextBefore = meritText.text;
 
             Button resultToggle = FindButton(scene.Root, "竞速详情开关");
@@ -2518,35 +2485,6 @@ public static class UiStoryChecks
             Require(scene.Flow.StoryOpen && scene.Flow.StoryPageId == "huangjin" && scene.Flow.StoryShowingAfter,
                 "跳过回信后帅帐仍应可回看黄巾回信");
             scene.Flow.HandleBack();
-        }
-    }
-
-    private static void VerifyStoryResultDrillSuppressed(GameDatabase db, StoryCatalog preview, string output)
-    {
-        ResetSafeArea();
-        StoryProgressBag bag = new StoryProgressBag();
-        CountingMetaStorage storage = new CountingMetaStorage();
-        MetaProfileService meta = new MetaProfileService(storage, db, bag.Progress);
-        using (var scene = new UiRefinementChecks.Scene(db, bag.Progress, meta))
-        {
-            bag.ResetCounts();
-            storage.ResetCounts();
-            scene.Flow.InitializeStory(preview);
-            scene.Flow.ShowDrill();
-            Button start = FindButton(scene.Root, "开始演武");
-            Require(start != null, "演武页缺少开始演武入口");
-            start.onClick.Invoke();
-            Require(scene.Flow.CurrentSession != null && scene.Flow.CurrentSession.IsDrill
-                && scene.Flow.CurrentSession.State == BattleState.Running, "演武夹具未进入真实运行");
-            scene.Flow.HandleBack();
-            Button finish = FindButton(scene.Root, "收兵结算");
-            Require(finish != null, "演武暂停缺少收兵结算");
-            finish.onClick.Invoke();
-            Require(HasVisibleStoryText(scene.Root, "收兵 · 坚守至第"), "演武收兵结果未出现");
-            Require(FindButton(scene.Root, "StoryResultRead") == null && !scene.Flow.StoryOpen
-                && !HasStoryOverlay(scene.Root), "无尽演武收兵不得出现剧情按钮或阅读层");
-            Require(bag.Writes == 0 && bag.Saves == 0 && storage.Writes == 0 && storage.Saves == 0,
-                "无尽演武收兵不得写入普通进度或 Meta");
         }
     }
 
@@ -2964,30 +2902,6 @@ public static class UiStoryChecks
             Require(FindText(scene.Root, "StoryPrepText").text == full.FindChapter("hulao").Speaker + "　"
                 + full.FindChapter("hulao").Prep, "虎牢委托文本不符");
         }
-
-        // 演武新开与续守均不显示委托。
-        ResetSafeArea();
-        using (var scene = new UiRefinementChecks.Scene(db))
-        {
-            scene.Flow.InitializeStory(preview);
-            FindButton(scene.Root, "启动进入大厅").onClick.Invoke();
-            (FindButton(scene.Root, "黄巾旧档") ?? FindButton(scene.Root, "无尽演武")).onClick.Invoke();
-            Require(scene.Flow.PageKind == "Drill", "未进入演武入口");
-            FindButton(scene.Root, "开始演武").onClick.Invoke();
-            Require(scene.Flow.CurrentSession != null && scene.Flow.CurrentSession.IsDrill
-                && scene.Flow.CurrentSession.State == BattleState.Running, "演武新开失败");
-            Require(ActiveStoryPrep(scene) == null, "演武新开不得显示战役备战委托");
-            scene.Flow.PauseForSystem();
-            Button saveQuit = FindButton(scene.Root, "保存退出");
-            Require(saveQuit != null, "演武暂停缺少保存退出");
-            saveQuit.onClick.Invoke();
-            Require(scene.Flow.PageKind == "Main", "演武保存退出应返回帅帐");
-            (FindButton(scene.Root, "黄巾旧档") ?? FindButton(scene.Root, "无尽演武")).onClick.Invoke();
-            FindButton(scene.Root, "开始演武").onClick.Invoke();
-            Require(scene.Flow.CurrentSession != null && scene.Flow.CurrentSession.IsDrill
-                && scene.Flow.CurrentSession.State == BattleState.Running, "演武续守失败");
-            Require(ActiveStoryPrep(scene) == null, "演武续守不得显示战役备战委托");
-        }
     }
 
     private static RectTransform ActiveStoryPrep(UiRefinementChecks.Scene scene)
@@ -3088,20 +3002,11 @@ public static class UiStoryChecks
 
     private static string CreateBatchDirectory()
     {
-        string root = Path.GetFullPath(RuntimeBatchRoot);
-        Directory.CreateDirectory(root);
-        string day = DateTime.Now.ToString("yyyyMMdd");
-        for (int sequence = 1; sequence < 100; sequence++)
-        {
-            string batch = Path.Combine(root, day + "-" + sequence.ToString("00"));
-            if (Directory.Exists(batch)) continue;
-            Directory.CreateDirectory(batch);
-            Directory.CreateDirectory(Path.Combine(batch, "preview"));
-            Directory.CreateDirectory(Path.Combine(batch, "full"));
-            Directory.CreateDirectory(Path.Combine(batch, "off"));
-            return batch;
-        }
-        throw new InvalidOperationException("当日 StoryV1 验收批次序号已用尽");
+        string batch = UiCheckOutput.Prepare("story-v1");
+        Directory.CreateDirectory(Path.Combine(batch, "preview"));
+        Directory.CreateDirectory(Path.Combine(batch, "full"));
+        Directory.CreateDirectory(Path.Combine(batch, "off"));
+        return batch;
     }
 
     private static void CopyUnityLog(string batch)

@@ -22,6 +22,10 @@ namespace YanyiSandpan.Domain
         public int SlotId;
         public int Level = 1;
         public Point2 Position;
+        public bool IsAmbush;
+        public bool IsRevealed;
+        public bool AmbushStrikeReady;
+        public bool IsAmbushHidden { get { return IsAmbush && !IsRevealed; } }
         internal int InvestedGold;
         internal float NextAttackAt, ChargeUntil, NextBasicAt;
         internal int LastTargetId = -1, FocusStacks, AttackCount, BenefitUsed;
@@ -93,6 +97,10 @@ namespace YanyiSandpan.Domain
         internal float BarricadeBlockedUntil;
         // 规则 8 (V2) 宽路 4 列视觉横向偏移（像素）；其他模式恒为 0。
         public float V2LaneOffset;
+        public float PvpShield;
+        public float PvpShieldUntil;
+        public float PvpChargeHasteUntil;
+        public float PvpChargeHasteFactor;
     }
 
     internal sealed class FireSpreadBudget

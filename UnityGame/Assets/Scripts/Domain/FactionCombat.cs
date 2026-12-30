@@ -20,6 +20,8 @@ namespace YanyiSandpan.Domain
         }
         public static string ResolveRuleVersion(LevelDefinition definition, bool factionEnabled, bool metaActive)
         {
+            if (definition != null && definition.CombatRuleVersion == CampaignTerrain.Version && !metaActive)
+                return CampaignTerrain.Version + "-pure" + (factionEnabled ? "-army" : "-solo");
             if (definition != null && definition.CombatRuleVersion == "meta-b1-20261215-v1" && !metaActive)
                 return "meta-b1-20261215-pure-v1" + (factionEnabled ? "-army" : "-solo");
             return ResolveRuleVersion(definition, factionEnabled);

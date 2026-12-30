@@ -35,3 +35,8 @@ __pycache__/
 # 本地临时规划与脑暴会话缓存。
 /.superpowers/
 /.ai/
+/.tmp_view/
+/.workbuddy/
+/tools/*_raw/
+/tools/*_backup/
+*.miora

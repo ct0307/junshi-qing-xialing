@@ -168,6 +168,7 @@ namespace YanyiSandpan.Domain
             }
             foreach (HeroUnit hero in Heroes)
             {
+                if (hero.IsAmbushHidden) continue;
                 HeroGrowthProfile growth = HeroGrowth.Resolve(hero.Definition, hero.Level);
                 string skill = hero.Definition.Skill;
                 if (Time + .0001f >= hero.NextBasicAt)
@@ -528,6 +529,7 @@ namespace YanyiSandpan.Domain
         {
             foreach (HeroUnit assist in Heroes)
             {
+                if (assist.IsAmbushHidden) continue;
                 if (assist == source || assist.Definition.Skill != "assist" || Time < assist.AssistReadyAt || Point2.Distance(assist.Position, source.Position) > assist.Definition.Range * GetExpandedRangeMultiplier(assist)) continue;
                 HeroGrowthProfile growth = HeroGrowth.Resolve(assist.Definition, assist.Level);
                 EnemyUnit target = original.Health > 0 ? original : growth.AssistRetarget ? FirstAlive(Targets(assist, GetHeroEffectiveRange(assist)), null) : null;
@@ -574,6 +576,12 @@ namespace YanyiSandpan.Domain
             LinkGroup linkGroup = enemy.Links;
             if (canLink && enemy.Links != null && Time < enemy.Links.Until) foreach (int id in enemy.Links.Members) { EnemyUnit other = Enemies.Find(x => x.Id == id && x != enemy); if (other != null) linked.Add(other); }
             else if (canLink && Time < enemy.LinkUntil) { EnemyUnit other = Enemies.Find(x => x.Id == enemy.LinkId); if (other != null) linked.Add(other); }
+            if (enemy.PvpShield > 0f && Time < enemy.PvpShieldUntil)
+            {
+                float absorbed = Math.Min(enemy.PvpShield, amount);
+                enemy.PvpShield -= absorbed;
+                amount -= absorbed;
+            }
             float healthBefore = enemy.Health;
             enemy.Health = Math.Max(0, enemy.Health - amount);
             RecordDiagnostic(CombatDiagnosticKind.Damage, source, enemy, healthBefore, enemy.Health, 0, 0);
@@ -618,7 +626,7 @@ namespace YanyiSandpan.Domain
         private void Kill(EnemyUnit enemy, HeroUnit killer = null)
         {
             if (!Enemies.Remove(enemy)) return;
-            if (IsV2Rc7)
+            if (V2Rules)
             {
                 Rc7EnemyRemoved(enemy, true);
                 Rc7HeroOnEnemyKilled(enemy, killer);

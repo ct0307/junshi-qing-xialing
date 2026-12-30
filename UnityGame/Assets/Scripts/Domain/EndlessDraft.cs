@@ -46,7 +46,13 @@ namespace YanyiSandpan.Domain
         public const string V2ConfigVersionRc7 = "v2.0-rc7";
         public const int V2CombatRevisionRc8 = 10;
         public const string V2ConfigVersionRc8 = "v2.0-rc8";
-        public const int V2CombatRevision = V2CombatRevisionRc8;
+        public const int V2CombatRevisionRc9 = 11;
+        public const string V2ConfigVersionRc9 = "v2.0-rc9";
+        public const int V2CombatRevisionRc10 = 12;
+        public const string V2ConfigVersionRc10 = "v2.0-rc10";
+        public const int V2CombatRevisionRc11 = 13;
+        public const string V2ConfigVersionRc11 = "v2.0-rc11";
+        public const int V2CombatRevision = V2CombatRevisionRc10;
         public int Seed, PoolSize, RulesVersion;
         public int CombatRevision { get; private set; }
         public string ConfigVersion { get; private set; }
@@ -82,6 +88,9 @@ namespace YanyiSandpan.Domain
                 if (combatRevision == V2CombatRevisionRc6) return V2ConfigVersionRc6;
                 if (combatRevision == V2CombatRevisionRc7) return V2ConfigVersionRc7;
                 if (combatRevision == V2CombatRevisionRc8) return V2ConfigVersionRc8;
+                if (combatRevision == V2CombatRevisionRc9) return V2ConfigVersionRc9;
+                if (combatRevision == V2CombatRevisionRc10) return V2ConfigVersionRc10;
+                if (combatRevision == V2CombatRevisionRc11) return V2ConfigVersionRc11;
                 return null;
             }
             if (rulesVersion != V13RulesVersion) return null;
@@ -179,6 +188,8 @@ namespace YanyiSandpan.Domain
             Funds -= Price; Roster.Add(h);
             if (RulesVersion == V13RulesVersion && batch >= 0 && batch < SeatOrder.Length) SeatOrder[batch] = h;
             DealRecruit();
+            // 发牌前传授本将第一招，不占研习次数、保底或主将里程碑。
+            if (V2Rules && CombatRevision >= V2CombatRevisionRc10 && batch == 0) V2.TeachBasic(h);
             if (V2Rules) { if (V2 != null) V2.DealOffers(this, false); }
             else if (Offers.Count == 0 || (Rc3Rules && Offers.Count < 3)) Draw();
             return true;
@@ -227,7 +238,7 @@ namespace YanyiSandpan.Domain
         public bool V2Rules { get { return RulesVersion == V2RulesVersion; } }
         public static bool IsValidCombatRevision(int rulesVersion, int combatRevision)
         {
-            if (rulesVersion == V2RulesVersion) return combatRevision >= V2CombatRevisionP1 && combatRevision <= V2CombatRevisionRc8;
+            if (rulesVersion == V2RulesVersion) return combatRevision >= V2CombatRevisionP1 && combatRevision <= V2CombatRevisionRc11;
             if (rulesVersion == V13RulesVersion) return combatRevision == V13CombatRevisionRev1 || combatRevision == V13CombatRevision;
             if (rulesVersion == 6) return combatRevision == LegacyCombatRevision || combatRevision == CurrentCombatRevision;
             return rulesVersion >= 1 && rulesVersion <= 5 && combatRevision == 0;

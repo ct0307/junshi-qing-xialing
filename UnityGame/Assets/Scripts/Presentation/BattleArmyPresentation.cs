@@ -98,6 +98,9 @@ namespace YanyiSandpan.Presentation
 
         private void BuildCollapsedFactionBar(Transform parent)
         {
+            var wing = GuijinTheme.Plate(ui, parent, "合击令牌底", 9, 987, 373, 92, GuijinTheme.Finish.Ink, 1.25f);
+            wing.color = new Color(1, 1, 1, .92f);
+            GuijinTheme.Rule(ui, parent, 146, 1006, 214);
             AppTheme.Title(ui, parent, "阵营合击", 26, 988, 240, 38, 23, InkWash.Gold);
             for (int i = 0; i < factionIds.Length; i++)
             {

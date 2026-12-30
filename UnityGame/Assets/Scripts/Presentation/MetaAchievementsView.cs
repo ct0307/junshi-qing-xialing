@@ -6,30 +6,16 @@ using YanyiSandpan.Domain;
 
 namespace YanyiSandpan.Presentation
 {
-    // 商业级国风「军功簿」：顶部总功勋进度条 + 雕花宣纸/青玉功勋简 + 实体朱砂龙纹“已领”印章 + 一键领取全部。
+    // 顶栏统一收取军功，列表内逐项查阅进度和领取。
     public static class MetaAchievementsView
     {
-        private static readonly Color DeepInk = UiFactory.Hex("0B2223");
+        private static readonly Color DeepInk = GuijinTheme.Night;
         private static readonly Color PaperMuted = UiFactory.Hex("5A4A36");
-        private static readonly Color CardClaimedBg = UiFactory.Hex("102624");
+        private static readonly Color CardClaimedBg = GuijinTheme.Night;
 
         public static void Build(RectTransform root, GameFlow game, UiFactory ui, GameDatabase database, MetaProfileService meta)
         {
-            UiSkin.PageBackdrop(ui, root, true);
-            Image ground = AppTheme.Box(ui, root, "军功簿底色", 0, 0, 1920, 1080, new Color(.020f, .072f, .076f, .92f));
-            StageBleed.Attach(ground, true);
-            InkWash.Fade(ui, root, "页眉墨韵", 0, 1920, 480, true, true);
-            Image bar = AppTheme.Box(ui, root, "绘卷页眉底", 0, 0, 1920, 118, InkWash.Glass);
-            StageBleed.Attach(bar, false);
-
-            UiButton backBtn = AppTheme.Button(ui, root, "‹ 返回", 48, 25, 144, 68, game.ShowMainMenu, InkWash.Glass, 26);
-            backBtn.Rect.name = "军功簿返回";
-            UiSkin.ApplyButtonSkin(ui, backBtn, UiSkin.BtnInk9Slice, 1.15f);
-            backBtn.Background.color = new Color(1, 1, 1, .01f);
-            backBtn.Label.color = InkWash.Silk;
-            UiFactory.ExpandHitArea(backBtn.Background, 12);
-
-            AppTheme.Title(ui, root, "军功簿 · 建功立业", 220, 18, 520, 80, 44, InkWash.Silk);
+            GuijinTheme.PageHeader(ui, root, "军功簿 · 建功立业", game.ShowMainMenu, "军功簿返回");
 
             // 右上角：玉璧军功胶囊 + 朱砂一键领取全部
             Text meritText = UiSkin.MeritCapsule(ui, root, "军功余额胶囊", 1018, 26, 372, 66, "军功  0", "军功簿余额文本");
@@ -40,7 +26,7 @@ namespace YanyiSandpan.Presentation
                 if (meta == null) return;
                 int earned = meta.ClaimAllAchievements();
                 if (earned > 0 && rebuildList != null) rebuildList();
-            }, BattlePalette.Danger, 25);
+            }, BattlePalette.Danger, 28);
             claimAllBtn.Rect.name = "军功一键领取全部";
             UiFactory.ExpandHitArea(claimAllBtn.Background, 10);
 
@@ -51,17 +37,17 @@ namespace YanyiSandpan.Presentation
             for (int i = 0; i < catIds.Length; i++)
             {
                 string cid = catIds[i];
-                UiButton tab = AppTheme.Button(ui, root, catNames[i], 48 + i * 162, 140, 148, 54, () =>
+                UiButton tab = AppTheme.Button(ui, root, catNames[i], 48 + i * 162, 136, 148, 60, () =>
                 {
                     activeCategory = cid;
                     if (rebuildList != null) rebuildList();
-                }, InkWash.Ink, 22);
+                }, InkWash.Ink, 25);
                 tab.Rect.name = "军功分类_" + cid;
                 tabButtons[cid] = tab;
             }
 
             // 顶部总功勋进度条
-            Text summaryLabel = AppTheme.Label(ui, root, "", 1040, 134, 832, 30, 20, InkWash.Gold, TextAnchor.MiddleRight);
+            Text summaryLabel = AppTheme.Label(ui, root, "", 1040, 128, 832, 38, 24, InkWash.Gold, TextAnchor.MiddleRight);
             summaryLabel.gameObject.name = "军功统计摘要";
             Image milestoneTrack = AppTheme.Box(ui, root, "总功勋轨", 1220, 172, 652, 16, DeepInk);
             UiSkin.DrawRectBorder(ui, milestoneTrack.rectTransform, "轨边", 0, 0, 652, 16, 1f, BattlePalette.Copper);
@@ -116,14 +102,14 @@ namespace YanyiSandpan.Presentation
                 meritText.text = "军功  " + (meta == null ? 0 : meta.MeritBalance);
                 summaryLabel.text = readOnly
                     ? "检测到更高版本存档，当前为只读保护模式（不可领取）"
-                    : ("功勋达成进度 " + completedCount + " / " + all.Count + "  ·  待领取 " + claimableCount + " 项");
+                    : ("已达成 " + completedCount + " / " + all.Count + "  ·  待领取 " + claimableCount + " 项");
                 float totalRatio = all.Count > 0 ? Mathf.Clamp01((float)completedCount / all.Count) : 0f;
                 UiFactory.FillWidth(milestoneFill.rectTransform, 650f * totalRatio);
 
                 claimAllBtn.Button.interactable = !readOnly && claimableCount > 0;
                 UiSkin.ApplyButtonSkin(ui, claimAllBtn, (!readOnly && claimableCount > 0) ? UiSkin.BtnCrimson9Slice : UiSkin.BtnInk9Slice, 1.1f);
                 claimAllBtn.Background.color = new Color(1, 1, 1, .01f);
-                claimAllBtn.Label.color = !readOnly && claimableCount > 0 ? InkWash.Silk : BattlePalette.Muted;
+                claimAllBtn.Label.color = !readOnly && claimableCount > 0 ? InkWash.Silk : GuijinTheme.Mist;
                 claimAllBtn.Label.text = readOnly
                     ? "高版本存档只读保护"
                     : claimableCount > 0
@@ -155,14 +141,14 @@ namespace YanyiSandpan.Presentation
 
                 const int cols = 2;
                 const float cardW = 858f;
-                const float cardH = 158f;
+                const float cardH = 170f;
                 const float gapX = 20f;
-                const float gapY = 16f;
+                const float gapY = 18f;
 
                 if (visible.Count == 0)
                 {
-                    AppTheme.Label(ui, content, activeCategory == "claimable" ? "当前没有待领取的军功成就，继续推演解锁更多奖励吧！" : "暂无成就条目",
-                        0, 140, listW - 80f, 80, 26, InkWash.Gold, TextAnchor.MiddleCenter);
+                    AppTheme.Label(ui, content, activeCategory == "claimable" ? "当前没有待领取的军功" : "暂无成就条目",
+                        0, 300, listW - 80f, 80, 34, InkWash.Gold, TextAnchor.MiddleCenter);
                     content.sizeDelta = new Vector2(listW - 80f, listH - 72f);
                     scroll.verticalNormalizedPosition = 1f;
                     return;
@@ -176,7 +162,7 @@ namespace YanyiSandpan.Presentation
                     float cx = 4f + col * (cardW + gapX);
                     float cy = 6f + row * (cardH + gapY);
 
-                    // 可领取项用「暖宣纸雕花功勋简」强烈提亮聚焦；进行中用深玉简；已领取沉稳暗墨 + 朱砂龙纹印章
+                    // 可领取项目提亮为暖宣纸，已领取项目只保留朱砂印。
                     RectTransform card;
                     if (snap.Claimable)
                     {
@@ -185,56 +171,56 @@ namespace YanyiSandpan.Presentation
                     else
                     {
                         card = AppTheme.Box(ui, content, "成就卡_" + snap.Definition.Id, cx, cy, cardW, cardH,
-                            snap.Claimed ? CardClaimedBg : UiFactory.Hex("14312E")).rectTransform;
+                            snap.Claimed ? CardClaimedBg : UiFactory.Hex("1B3345")).rectTransform;
                         UiSkin.DrawRectBorder(ui, card, "边", 0, 0, cardW, cardH, 1.3f,
                             snap.Claimed ? BattlePalette.CopperRim : BattlePalette.Copper);
                     }
 
                     // 左侧分类纹章图标
-                    string iconPath = CategoryIconPath(snap.Definition.Category);
-                    UiSkin.Icon(ui, card, iconPath, 24, 34, 90,
-                        snap.Claimed ? new Color(.78f, .78f, .74f, .75f) : Color.white, "成就纹章");
+                    var emblem = GuijinTheme.Artifact(ui, card, AchievementIcon(snap.Definition.Id, snap.Definition.Category),
+                        CategoryIconPath(snap.Definition.Category), 22, 40, 90, "成就纹章");
+                    if (snap.Claimed) emblem.color = new Color(.78f, .78f, .74f, .75f);
 
                     Color titleCol = snap.Claimable ? BattlePalette.Ink : (snap.Claimed ? BattlePalette.CopperInner : InkWash.Silk);
-                    Color descCol = snap.Claimable ? PaperMuted : InkWash.Gold;
-                    Image catBadge = AppTheme.Box(ui, card, "类标", 128, 24, 68, 30, snap.Claimable ? BattlePalette.Danger : BattlePalette.Jade);
-                    AppTheme.Label(ui, catBadge.transform, snap.Definition.CategoryName ?? "军功", 0, 0, 68, 30, 17, InkWash.Silk, TextAnchor.MiddleCenter);
+                    Color descCol = snap.Claimable ? PaperMuted : GuijinTheme.Mist;
+                    Image catBadge = AppTheme.Box(ui, card, "类标", 128, 26, 68, 32, snap.Claimable ? BattlePalette.Jade : DeepInk);
+                    AppTheme.Label(ui, catBadge.transform, snap.Definition.CategoryName ?? "军功", 0, 0, 68, 32, 20, InkWash.Silk, TextAnchor.MiddleCenter);
 
-                    AppTheme.Title(ui, card, snap.Definition.Name, 206, 18, 430, 42, 28, titleCol);
-                    AppTheme.Label(ui, card, snap.Definition.Description, 128, 62, 510, 34, 20, descCol);
+                    AppTheme.Title(ui, card, snap.Definition.Name, 212, 18, 418, 46, 32, titleCol);
+                    AppTheme.Label(ui, card, snap.Definition.Description, 128, 65, 510, 40, 24, descCol);
 
                     // 进度条
                     float ratio = snap.Target > 0 ? Mathf.Clamp01((float)snap.Current / snap.Target) : 0f;
-                    Image progTrack = AppTheme.Box(ui, card, "进度底", 128, 108, 380, 18, snap.Claimable ? new Color(.76f, .70f, .58f, 1f) : DeepInk);
-                    UiSkin.DrawRectBorder(ui, progTrack.rectTransform, "进度边", 0, 0, 380, 18, 1f, BattlePalette.CopperRim);
+                    Image progTrack = AppTheme.Box(ui, card, "进度底", 128, 126, 354, 10, snap.Claimable ? new Color(.76f, .70f, .58f, 1f) : DeepInk);
+                    UiSkin.DrawRectBorder(ui, progTrack.rectTransform, "进度边", 0, 0, 354, 10, 1f, BattlePalette.CopperRim);
                     if (ratio > 0f)
-                        AppTheme.Box(ui, progTrack.transform, "进度填", 1, 1, 378f * ratio, 16, snap.Claimable ? BattlePalette.Jade : InkWash.Jade);
-                    AppTheme.Label(ui, card, snap.Current + " / " + snap.Target, 520, 100, 120, 32, 19, titleCol);
+                        AppTheme.Box(ui, progTrack.transform, "进度填", 1, 1, 352f * ratio, 8, snap.Claimable ? BattlePalette.Jade : InkWash.Jade);
+                    AppTheme.Label(ui, card, snap.Current + " / " + snap.Target, 496, 112, 150, 38, 22, titleCol);
 
                     // 右侧奖励数值 + 领取按钮或实体朱砂印章
-                    UiSkin.Icon(ui, card, UiSkin.EmblemMeritToken, 654, 18, 34, Color.white, "赏金玉璧");
-                    AppTheme.Title(ui, card, "+" + snap.Definition.RewardMerit, 692, 18, 148, 36, 26,
+                    UiSkin.Icon(ui, card, UiSkin.EmblemMeritToken, 674, 23, 36, Color.white, "赏金玉璧");
+                    AppTheme.Title(ui, card, "+" + snap.Definition.RewardMerit, 718, 19, 116, 44, 29,
                         snap.Claimable ? BattlePalette.Danger : InkWash.Gold, TextAnchor.MiddleLeft);
 
                     if (snap.Claimed)
                     {
-                        RectTransform mStamp = UiSkin.MeritStamp(ui, card, 704, 48, 96, "已领");
+                        RectTransform mStamp = UiSkin.MeritStamp(ui, card, 696, 60, 96, "已领");
                         UiStampSlam.Attach(mStamp.gameObject, 0.04f, 0.20f);
                     }
                     else
                     {
                         string capturedId = snap.Definition.Id;
                         string btnText = snap.Claimable ? "领取军功" : "进行中";
-                        UiButton claimBtn = AppTheme.Button(ui, card, btnText, 652, 68, 192, 62, () =>
+                        UiButton claimBtn = AppTheme.Button(ui, card, btnText, 648, 76, 184, 68, () =>
                         {
                             if (meta == null) return;
                             if (meta.TryClaimAchievement(capturedId) > 0 && rebuildList != null) rebuildList();
-                        }, snap.Claimable ? BattlePalette.Danger : InkWash.Ink, 23);
+                        }, snap.Claimable ? BattlePalette.Jade : InkWash.Ink, 25);
                         claimBtn.Rect.name = "领取成就_" + snap.Definition.Id;
-                        UiSkin.ApplyButtonSkin(ui, claimBtn, snap.Claimable ? UiSkin.BtnCrimson9Slice : UiSkin.BtnInk9Slice, 1.1f);
+                        UiSkin.ApplyButtonSkin(ui, claimBtn, snap.Claimable ? UiSkin.BtnJade9Slice : UiSkin.BtnInk9Slice, 1.1f);
                         claimBtn.Background.color = new Color(1, 1, 1, .01f);
                         claimBtn.Button.interactable = !readOnly && snap.Claimable;
-                        claimBtn.Label.color = !readOnly && snap.Claimable ? InkWash.Silk : BattlePalette.Muted;
+                        claimBtn.Label.color = !readOnly && snap.Claimable ? InkWash.Silk : GuijinTheme.Mist;
                     }
                 }
 
@@ -245,6 +231,29 @@ namespace YanyiSandpan.Presentation
             };
 
             rebuildList();
+        }
+
+        private static string AchievementIcon(string id, string category)
+        {
+            switch (id)
+            {
+                case "ach_first_battle": return "map_scroll";
+                case "ach_clear_huangjin": return "crossed_swords";
+                case "ach_clear_hulao": return "helmet";
+                case "ach_clear_guandu": return "bamboo_scroll";
+                case "ach_clear_chibi": return "command_arrow";
+                case "ach_clear_finale": return "imperial_seal";
+                case "ach_clear_all_5": return "castle_gate";
+                case "ach_perfect_1":
+                case "ach_perfect_3": return "iron_shield";
+                case "ach_burst_30": return "hourglass";
+                case "ach_tactics_9":
+                case "ach_doctrine_10": return "doctrine_book";
+            }
+            if (category == "faction") return "formation_flags";
+            if (category == "combat") return "war_drum";
+            if (category == "roster") return "tiger_tally";
+            return "jade_pendant";
         }
 
         private static string CategoryIconPath(string category)

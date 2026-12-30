@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -20,6 +20,7 @@ namespace YanyiSandpan.Presentation
         private GameFlow flow;
         private TrioStage trio;
         private EndlessStage endless;
+        private PvpStage pvp;
         private GameDatabase activeDatabase;
         private bool endlessAppPaused, endlessAppUnfocused;
         private Rect lastSafeArea;
@@ -50,7 +51,8 @@ namespace YanyiSandpan.Presentation
             checkStoryPreview = Application.isBatchMode && Array.IndexOf(Environment.GetCommandLineArgs(), "-checkStoryPreview") >= 0;
             checkEndlessRc1 = Application.isBatchMode && (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkEndlessRC1") >= 0 ||
                 Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC1") >= 0 ||
-                Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC8") >= 0);
+                Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC8") >= 0 ||
+                Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseLatest") >= 0);
             if (checkEndlessRc1)
             {
                 var scratch = new Dictionary<string, string>();
@@ -142,7 +144,8 @@ namespace YanyiSandpan.Presentation
                 MetaProfileService metaService = new MetaProfileService(storage, database, progress);
                 flow = new GameFlow(ui, logicalRoot, database, progress, metaService);
                 flow.OnOpenEndless = OpenEndlessV1;
-                Debug.Log("EndlessV1 正式入口已就绪");
+                flow.OnOpenPvp = OpenPvpStage;
+                Debug.Log("EndlessV1 与 PvpBowang 入口已就绪");
 #if YANYI_STORY_V1 && !YANYI_TRIO
                 // 归津志只在独立剧情标记下尝试接入；任何内容或解析异常都在局部关闭，不触发启动错误页。
                 try
@@ -232,8 +235,10 @@ namespace YanyiSandpan.Presentation
         private void RunEndlessSmoke()
         {
             PressSmokeButton("启动进入大厅");
-            bool rc8 = Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC8") >= 0;
-            if (rc8 || Array.IndexOf(Environment.GetCommandLineArgs(), "-checkReleaseRC1") >= 0)
+            string[] args = Environment.GetCommandLineArgs();
+            bool rc8 = Array.IndexOf(args, "-checkReleaseRC8") >= 0;
+            bool latest = Array.IndexOf(args, "-checkReleaseLatest") >= 0;
+            if (rc8 || latest || Array.IndexOf(args, "-checkReleaseRC1") >= 0)
             {
                 if (Application.version != "1.0.0" || !flow.StoryEnabled || flow.StoryContent.PreviewOnly ||
                     flow.StoryContent.ChapterCount != 5 || flow.CampaignLevels.Count != 5 ||
@@ -262,11 +267,14 @@ namespace YanyiSandpan.Presentation
                 throw new InvalidOperationException("战场仍有可点击的帅帐按钮");
             var session = endless.Session;
             var draft = session.Endless;
-            if (rc8)
+            if (rc8 || latest)
             {
-                if (!session.AutoEndless || draft.RulesVersion != 8 || draft.CombatRevision != 10 ||
-                    draft.ConfigVersion != "v2.0-rc8" || endless.V2LoadedSignatureSpriteCount != 45)
-                    throw new InvalidOperationException("实包未启用 RC8 或武将特效不完整");
+                int expectedRev = EndlessDraft.V2CombatRevision;
+                string expectedVer = EndlessDraft.V2ConfigVersionRc10;
+                string tag = latest ? "RC10/Latest" : "RC8";
+                if (!session.AutoEndless || draft.RulesVersion != 8 || draft.CombatRevision != expectedRev ||
+                    draft.ConfigVersion != expectedVer || endless.V2LoadedSignatureSpriteCount != 45)
+                    throw new InvalidOperationException("实包未启用 " + tag + "（期望 rev" + expectedRev + "/" + expectedVer + "，实际 rev" + draft.CombatRevision + "/" + draft.ConfigVersion + "）或武将特效不完整");
                 PressSmokeButton("同步");
                 if (endless.V2SpeedFactor != 1.5f) throw new InvalidOperationException("倍速切换失败");
                 PressSmokeButton("暂停");
@@ -280,8 +288,78 @@ namespace YanyiSandpan.Presentation
                 CheckHubPage("主菜单名将录", "MetaRoster");
                 PressSmokeButton("无尽演武");
                 if (endless == null || !endless.InLobby) throw new InvalidOperationException("实包无法再进无尽");
+                if (latest)
+                {
+                    PressSmokeButton("演练试招");
+                    PressSmokeButton("归津夜战");
+                    var night = endless.Session;
+                    if (night.CurrentWave != 6 || night.Endless.Roster.Count != 3 || night.CastleHealth != 30)
+                        throw new InvalidOperationException("归津试玩未能从第六波接手");
+                    PressSmokeButton("军令");
+                    for (int i = 0; i < 450 && night.Rc7FocusEnemyId == 0; i++) endless.Step(1f / 30);
+                    if (night.Rc7FocusEnemyId == 0) throw new InvalidOperationException("归津军令未集火");
+                    PressSmokeButton("军令");
+                    if (night.Rc7FocusEnemyId != 0) throw new InvalidOperationException("归津军令未撤销");
+                    PressSmokeButton("暂停");
+                    PressSmokeButton("重新选将");
+                    PressSmokeButton("确认重开");
+                    if (endless.Session == night || endless.Session.CurrentWave != 6)
+                        throw new InvalidOperationException("归津重开失败");
+                    PressSmokeButton("暂停");
+                    Debug.Log("归津夜战实包通过：三将、集火、撤令、暂停、重开");
                 PressSmokeButton("返回帅帐");
-                Debug.Log("Release RC8 player OK: story5, campaign5, roster44, tactics28, rules8 rev10, vfx45, battle, pause, restart, return");
+                PressSmokeButton("无尽演武");
+                PressSmokeButton("演练试招");
+                PressSmokeButton("觉醒试招");
+                foreach (int id in new[] { 0,1,5,7, 3,4,6,8, 2,9,10,12, 11,13,14 })
+                for (int route = 1; route <= 2; route++)
+                {
+                    int tab = id==3 || id==4 || id==6 || id==8 ? 1 :
+                        id==2 || id==9 || id==10 || id==12 ? 2 : id==11 || id==13 || id==14 ? 3 : 0;
+                    if (tab>0) PressSmokeButton("试招分组_"+tab);
+                    PressSmokeButton("招募_" + id);
+                    PressSmokeButton("觉醒_" + route);
+                    for (int step = 0; step < 60; step++)
+                    {
+                        endless.Step(1f / 30f);
+                        if (latest && tab>0 && step==16)
+                        {
+                            var batch = logicalRoot.GetComponentsInChildren<Image>();
+                            if (!Array.Exists(batch, x=>x.name=="守将_"+id && x.enabled && x.sprite && x.sprite.texture.name=="Step"+id)
+                                || !Array.Exists(batch,x=>x.name=="归津魂纹" && x.enabled && x.sprite && x.sprite.texture.name=="BranchArts"))
+                                throw new InvalidOperationException("新将试招造型缺失 "+id+"/"+route);
+                        }
+                        if (latest && id == 0 && step == 16)
+                        {
+                            var images = logicalRoot.GetComponentsInChildren<Image>();
+                            if (!Array.Exists(images,x => x.name == "守将_0" && x.sprite && x.sprite.texture.name == "GuanAscended") ||
+                                !Array.Exists(images,x => x.name == "归津魂纹" && x.enabled && x.sprite &&
+                                    x.sprite.texture.name == "GuanDragon" && (x.sprite.rect.width > x.sprite.rect.height*2) == (route == 1)))
+                                throw new InvalidOperationException("关羽龙魂实包验证失败 " + route);
+                            Debug.Log("关羽觉醒实包通过 " + route);
+                        }
+                        if (!latest || id != 1 || route != 2 || (step != 5 && step != 19 && step != 38)) continue;
+                        bool casting = step == 19;
+                        var visible = logicalRoot.GetComponentsInChildren<Image>();
+                        if (!Array.Exists(visible, x => x.name == "白马虚影" && x.enabled && x.sprite &&
+                            x.sprite.texture.name == "WhiteSteed" && x.sprite.rect.width > x.sprite.rect.height &&
+                            !x.raycastTarget && x.color.a > .3f && x.color.a < .9f &&
+                            (casting ? x.color.a >= .54f : x.color.a <= .51f)))
+                            throw new InvalidOperationException("赵云白马虚影实包验证失败 " + step);
+                        if (step == 38) Debug.Log("白马虚影实包通过，待机、七进七出显形、回淡");
+                    }
+                    if (endless.Session.CurrentWave != 6 || endless.Session.Endless.Awaken[id] != route ||
+                        endless.Session.EndlessCasts[id] < 1) throw new InvalidOperationException("觉醒试招实包验证失败");
+                    PressSmokeButton("暂停");
+                    if (id == 14 && route == 2) break;
+                    PressSmokeButton("重新选将");
+                    PressSmokeButton("确认重开");
+                }
+                Debug.Log("觉醒试招实包通过，十五将三十路选将、觉醒、攻击和重开");
+                }
+                PressSmokeButton("返回帅帐");
+                if (endless != null || flow.PageKind != "Main") throw new InvalidOperationException("实包退出失败");
+                Debug.Log("Release " + tag + " player OK: story5, campaign5, roster44, tactics28, rules8 rev" + expectedRev + ", vfx45, battle, pause, restart, return");
                 Application.Quit(0);
                 return;
             }
@@ -351,16 +429,29 @@ namespace YanyiSandpan.Presentation
             if (flow != null) flow.ShowMainMenu();
             if (sceneCurtain != null) sceneCurtain.Trigger();
         }
+        private void OpenPvpStage()
+        {
+            if (pvp != null || activeDatabase == null) return;
+            pvp = new PvpStage(ui, logicalRoot, activeDatabase, ClosePvpStage, 101, flow != null ? flow.Meta : null);
+            if (sceneCurtain != null) sceneCurtain.Trigger();
+        }
+        private void ClosePvpStage()
+        {
+            if (pvp != null) { pvp.Dispose(); pvp = null; }
+            if (flow != null) flow.ShowMainMenu();
+            if (sceneCurtain != null) sceneCurtain.Trigger();
+        }
         private void Update()
         {
             if (lastWidth != Screen.width || lastHeight != Screen.height || lastSafeArea != Screen.safeArea) FitSafeArea();
             if (flow != null) flow.Tick(Mathf.Min(0.1f, Mathf.Max(0f, Time.unscaledDeltaTime)));
             if (trio != null) trio.UpdatePlayer();
             if (endless != null) endless.UpdatePlayer();
+            if (pvp != null) pvp.UpdatePlayer();
             if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
         }
 
-        public void HandleBack() { if (trio != null) trio.Back(); else if (endless != null) endless.Back(); else if (flow != null) flow.HandleBack(); }
+        public void HandleBack() { if (trio != null) trio.Back(); else if (endless != null) endless.Back(); else if (pvp != null) pvp.Back(); else if (flow != null) flow.HandleBack(); }
         public void HandleApplicationPause(bool paused)
         {
             endlessAppPaused = paused;
@@ -379,6 +470,6 @@ namespace YanyiSandpan.Presentation
         }
         private void OnApplicationPause(bool paused) { HandleApplicationPause(paused); }
         private void OnApplicationFocus(bool focused) { HandleApplicationFocus(focused); }
-        private void OnDestroy() { if (trio != null) trio.Dispose(); if (endless != null) endless.Dispose(); if (flow != null) { flow.Dispose(); flow = null; } }
+        private void OnDestroy() { if (trio != null) trio.Dispose(); if (endless != null) endless.Dispose(); if (pvp != null) pvp.Dispose(); if (flow != null) { flow.Dispose(); flow = null; } if (ui != null) ui.ReleaseArt(); }
     }
 }

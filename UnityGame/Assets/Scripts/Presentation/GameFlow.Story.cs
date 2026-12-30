@@ -67,7 +67,6 @@ namespace YanyiSandpan.Presentation
             {
                 if (storyCatalog == null || !storyCatalog.Enabled) return false;
                 if (Meta == null || !Meta.MetaEnabled) return false;
-                if (InDrill) return false;
                 if (battle != null && battle.Session != null && battle.Session.IsDrill) return false;
                 return true;
             }
@@ -146,7 +145,7 @@ namespace YanyiSandpan.Presentation
             if (audioSettings != null) return false;
             if (PageKind == "Main" || PageKind == "Intel") return modal == null && modalKind == null;
             if (PageKind == "Battle" && modalKind == "Result" && modal != null && battle != null && battle.Session != null)
-                return !InDrill && !battle.Session.IsDrill;
+                return !battle.Session.IsDrill;
             return false;
         }
 
@@ -211,7 +210,7 @@ namespace YanyiSandpan.Presentation
         {
             if (!IsStoryModeActive || storyCatalog == null || battle == null || currentLevel == null) return false;
             if (!AcceptsApplicationInput) return false;
-            if (InDrill || battle.Session == null || battle.Session.IsDrill || battle.Session.State != BattleState.Preparation) return false;
+            if (battle.Session == null || battle.Session.IsDrill || battle.Session.State != BattleState.Preparation) return false;
             string levelId = currentLevel.Id;
             if (!IsStoryAllowedFor(levelId)) return false;
             if (Progress == null || Progress.IsCleared(levelId)) return false;

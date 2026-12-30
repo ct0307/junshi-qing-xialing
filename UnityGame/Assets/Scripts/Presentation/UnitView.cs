@@ -15,6 +15,7 @@ namespace YanyiSandpan.Presentation
         private readonly UiFactory ui;
         private readonly Image body;
         private readonly Image contactShadow;
+        private readonly Image pedestal;
         private readonly Image tierOuterRing;
         private readonly Image tierInnerGlow;
         private readonly Image selectRing;
@@ -26,7 +27,6 @@ namespace YanyiSandpan.Presentation
         private readonly Text name;
         private readonly Text levelText;
         private readonly Image levelBadgeBg;
-        private readonly Outline levelBadgeBorder;
         private readonly Text upgradeArrow;
         private readonly Text status;
         private readonly bool enemy;
@@ -35,6 +35,8 @@ namespace YanyiSandpan.Presentation
         private string displayName;
         private int displayedLevel = -1;
         private float size;
+        private bool guijinField;
+        private float healthWidth;
         private readonly bool reliefView;
         private float bossScale = 1;
         private float attackAt = -10;
@@ -44,6 +46,9 @@ namespace YanyiSandpan.Presentation
         private float chargeAt = -10, chargeUntil = -10;
         private Vector2 attackDirection = Vector2.right;
         private string skillId;
+        private readonly CampaignPanorama panorama;
+        private PvpGuijinArt.Gesture gesture;
+        private float WidthFactor { get { return panorama == null ? 1 : panorama.InverseWidth; } }
         private Color bodyTint = Color.white;
         private Vector2 bodyOrigin;
         private float facing = 1f;
@@ -70,6 +75,11 @@ namespace YanyiSandpan.Presentation
             visibility.blocksRaycasts = false;
             contactShadow = ui.Circle(Root, "接地阴影", -48, -4, 96, 20,
                 enemy ? new Color(.28f, .07f, .05f, .36f) : new Color(.06f, .12f, .08f, .24f));
+            if (!enemy && labelParent != null)
+            {
+                pedestal = ui.Box(Root, "归津石台", -53, -22, 106, 52, Color.white, false);
+                pedestal.sprite = ui.Guijin.Pedestal;
+            }
             if (!enemy)
             {
                 tierOuterRing = ui.Circle(Root, "阶位外阵", 0, 0, 128, 52, Color.clear, true);
@@ -100,8 +110,6 @@ namespace YanyiSandpan.Presentation
             enemyMarker.gameObject.SetActive(enemy);
             body = ui.Box(Root, "人物", 0, 0, 190, 190, Color.white, false);
             body.preserveAspect = true;
-            // 将枢轴锁定在768画布台座/脚底中心(360,660)，呼吸缩放与朝向镜像均围绕脚底进行。
-            body.rectTransform.pivot = new Vector2(360f / 768f, 1f - 660f / 768f);
             healthTrack = ui.Box(Root, "生命底", -29, -80, 58, 6, UiFactory.Ink);
             healthFill = ui.Box(Root, "生命", -29, -80, 58, 6, UiFactory.Red);
             healthTrack.gameObject.SetActive(enemy);
@@ -122,10 +130,9 @@ namespace YanyiSandpan.Presentation
             name = ui.Label(namePlate.transform, "", 0, 0, 112, 36, 24,
                 enemy ? BattlePalette.Silk : BattlePalette.Ink, TextAnchor.MiddleCenter);
             BattleTypography.Display(name, 22);
-            levelBadgeBg = ui.Box(nameParent, "等级徽标", -14, 5, 28, 30, BattlePalette.Jade, false);
-            ui.Border(levelBadgeBg, BattlePalette.CopperInner, 1);
-            levelBadgeBorder = levelBadgeBg.GetComponent<Outline>();
-            levelText = ui.Label(levelBadgeBg.transform, "", 0, 0, 28, 30, 18, BattlePalette.Silk, TextAnchor.MiddleCenter);
+            levelBadgeBg = ui.Box(nameParent, "等级徽标", -14, 5, 28, 30, Color.white, false);
+            levelText = ui.Label(levelBadgeBg.transform, "", 0, 0, 28, 30, 19, InkWash.Silk, TextAnchor.MiddleCenter);
+            levelText.fontStyle = FontStyle.Bold;
             levelBadgeBg.gameObject.SetActive(false);
             if (!enemy)
             {
@@ -136,6 +143,12 @@ namespace YanyiSandpan.Presentation
             }
             status = ui.Label(Root, "", -48, -130, 96, 30, 23, UiFactory.Gold, TextAnchor.MiddleCenter);
             enemyMarker.rectTransform.SetAsLastSibling();
+            panorama = Root.GetComponentInParent<CampaignPanorama>();
+            if (panorama != null)
+            {
+                panorama.Register(Root);
+                panorama.Register(labelGroup);
+            }
         }
 
         public void SetDefinition(string spritePath, string displayName, float width, bool boss)
@@ -151,10 +164,23 @@ namespace YanyiSandpan.Presentation
             if (bossScale != 1)
             {
                 bossScale = 1;
-                Root.localScale = new Vector3(1, 1 / BattleLayout.ReliefGroundScale, 1);
+                Root.localScale = new Vector3(WidthFactor, 1 / BattleLayout.ReliefGroundScale, 1);
             }
+            body.sprite = ui.Guijin.FieldBody(ui.LoadSprite(spritePath));
+            // 战役有独立的名签层；博望自行指定画幅，沿用 ApplyGuijinSprite 的布局。
+            guijinField = labelGroup != null && ui.IsGuijinSprite(body.sprite);
+            size = BattleLayout.FitFigure(body, guijinField, width, enemy, boss);
+            gesture = !enemy && panorama != null ? ui.Guijin.GetGesture(body.sprite) : null;
+            if (gesture != null)
+            {
+                if (!body.GetComponent<GuijinPoseEdge>()) body.gameObject.AddComponent<GuijinPoseEdge>();
+                ShowGesture(0);
+            }
+            if (pedestal != null) pedestal.enabled = guijinField && pedestal.sprite != null;
             enemyMarker.color = boss ? BattlePalette.Copper : BattlePalette.Danger;
-            enemyMarker.rectTransform.sizeDelta = boss ? new Vector2(18, 18) : new Vector2(12, 12);
+            float markerSize = guijinField ? (boss ? 13f : 7f) : (boss ? 18f : 12f);
+            enemyMarker.rectTransform.sizeDelta = Vector2.one * markerSize;
+            UiFactory.Move(enemyMarker.rectTransform, -markerSize * .5f, 4);
             enemyMarker.gameObject.SetActive(enemy);
             hitAt = -10;
             bodyTint = Color.white;
@@ -162,13 +188,14 @@ namespace YanyiSandpan.Presentation
             healthTrack.gameObject.SetActive(enemy);
             healthFill.gameObject.SetActive(enemy);
             body.rectTransform.localScale = Vector3.one;
-            size = width;
-            body.sprite = ui.LoadSprite(spritePath);
             body.color = body.sprite == null ? Color.clear : Color.white;
             contactShadow.gameObject.SetActive(body.sprite != null);
-            contactShadow.rectTransform.sizeDelta = new Vector2(width * .58f, width * .12f);
-            UiFactory.Move(contactShadow.rectTransform, -width * .29f, -width * .025f);
-            body.rectTransform.sizeDelta = new Vector2(width, width);
+            contactShadow.rectTransform.localScale = Vector3.one;
+            float shadowWidth = guijinField && enemy && !boss ? body.rectTransform.sizeDelta.x * .84f : size * .58f;
+            contactShadow.rectTransform.sizeDelta = new Vector2(shadowWidth, size * .12f);
+            UiFactory.Move(contactShadow.rectTransform, -shadowWidth * .5f, -size * .025f);
+            contactShadow.color = guijinField ? new Color(.03f, .05f, .08f, .50f) :
+                enemy ? new Color(.28f, .07f, .05f, .36f) : new Color(.06f, .12f, .08f, .24f);
             bodyOrigin = Vector2.zero;
             body.rectTransform.anchoredPosition = bodyOrigin;
             body.rectTransform.localRotation = Quaternion.identity;
@@ -190,15 +217,41 @@ namespace YanyiSandpan.Presentation
             name.transform.parent.gameObject.SetActive(false);
             displayedLevel = -1;
             levelText.transform.parent.gameObject.SetActive(false);
-            UiFactory.Move(healthTrack.rectTransform, -29, -width * .78f);
-            UiFactory.Move(healthFill.rectTransform, -29, -width * .78f);
-            UiFactory.Move(status.rectTransform, -48, -width * .91f);
+            healthWidth = guijinField ? (boss ? 104f : 38f) : 58f;
+            float thickness = guijinField ? (boss ? 9f : 4f) : 6f;
+            healthTrack.rectTransform.sizeDelta = healthFill.rectTransform.sizeDelta = new Vector2(healthWidth, thickness);
+            healthTrack.color = guijinField ? GuijinTheme.Night : UiFactory.Ink;
+            UiFactory.Move(status.rectTransform, -48, -size * .91f);
+            SetHealthLane(0);
             attackAt = -10;
             skillAt = -10;
             chargeAt = chargeUntil = -10;
             attackDirection = Vector2.right;
             skillId = "";
             if (enemy) healthFill.color = boss ? BattlePalette.Danger : UiFactory.Hex("B94132");
+        }
+
+        // 供博望夜战等归津同源场景切换紧裁切手绘精灵（零影响原 768 画布战役逻辑）。
+        public void ApplyGuijinSprite(Sprite sprite, float logicalHeight)
+        {
+            if (sprite == null) return;
+            body.sprite = sprite;
+            body.color = Color.white;
+            body.preserveAspect = false;
+            float aspect = sprite.rect.height > 0.01f ? sprite.rect.width / sprite.rect.height : 1f;
+            float w = logicalHeight * aspect;
+            body.rectTransform.pivot = new Vector2(0.5f, 0.045f);
+            body.rectTransform.sizeDelta = new Vector2(w, logicalHeight);
+            bodyOrigin = Vector2.zero;
+            body.rectTransform.anchoredPosition = bodyOrigin;
+            contactShadow.gameObject.SetActive(true);
+            contactShadow.color = enemy ? new Color(0.05f, 0.03f, 0.04f, 0.56f) : new Color(0.02f, 0.05f, 0.07f, 0.52f);
+            contactShadow.rectTransform.sizeDelta = new Vector2(Mathf.Max(52f, w * 0.72f), Mathf.Max(14f, logicalHeight * 0.16f));
+            UiFactory.Move(contactShadow.rectTransform, -Mathf.Max(52f, w * 0.72f) * 0.5f, -4f);
+            float barY = -logicalHeight - 10f;
+            UiFactory.Move(healthTrack.rectTransform, -29f, barY);
+            UiFactory.Move(healthFill.rectTransform, -29f, barY);
+            UiFactory.Move(status.rectTransform, -48f, barY - 26f);
         }
 
         public void Place(Point2 position, int level, float health, bool stunned, bool slowed, float time)
@@ -230,12 +283,13 @@ namespace YanyiSandpan.Presentation
                 float y = BattleLayout.ReliefGroundOffset + position.Y * BattleLayout.ReliefGroundScale;
                 float t = Mathf.InverseLerp(180f, 358f, y);
                 bossScale = Mathf.SmoothStep(.66f, 1f, t);
-                Root.localScale = new Vector3(bossScale, bossScale / BattleLayout.ReliefGroundScale, 1);
+                Root.localScale = new Vector3(bossScale * WidthFactor, bossScale / BattleLayout.ReliefGroundScale, 1);
             }
             UiFactory.Move(Root, position.X, position.Y);
             if (labelGroup != null) UiFactory.Move(labelGroup, position.X, position.Y);
-            UiFactory.FillWidth(healthFill.rectTransform, 58 * Mathf.Clamp01(health));
-            bool showHealth = enemy && (IsBoss || health < .999f);
+            UiFactory.FillWidth(healthFill.rectTransform, healthWidth * Mathf.Clamp01(health));
+            // 兵群中仅保留濒危或刚受击的小兵血条，敌将常显。使用战斗时钟，暂停不计时。
+            bool showHealth = enemy && (IsBoss || (health < .999f && (!guijinField || health < .3f || time - hitAt < .42f)));
             healthTrack.gameObject.SetActive(showHealth);
             healthFill.gameObject.SetActive(showHealth);
             status.text = stunned ? "眩晕" : slowed ? "减速" : "";
@@ -249,6 +303,16 @@ namespace YanyiSandpan.Presentation
             }
             bodyTint = stunned ? new Color(.83f, .84f, .7f, 1) : slowed ? new Color(.73f, .91f, 1, 1) : Color.white;
             body.color = body.sprite == null ? Color.clear : bodyTint;
+        }
+
+        private void ShowGesture(int frame)
+        {
+            Sprite sprite = gesture.Frames[frame];
+            if (body.sprite == sprite) return;
+            body.sprite = sprite;
+            body.preserveAspect = false;
+            body.rectTransform.pivot = new Vector2(gesture.Feet[frame], .025f);
+            body.rectTransform.sizeDelta = sprite.rect.size * (size / gesture.Frames[0].rect.height);
         }
 
         public void Attack(float time) { Attack(time, true); }
@@ -296,16 +360,18 @@ namespace YanyiSandpan.Presentation
         public void SetHealthLane(int lane)
         {
             if (!enemy) return;
-            float lift = IsBoss ? 0 : (lane % 3) * 10;
-            float height = size * .78f + lift;
+            float lift = IsBoss ? 0 : (lane % 3) * (guijinField ? 6 : 10);
+            float height = (guijinField ? size + (IsBoss ? 11 : 6) : size * .78f) + lift;
+            if (guijinField)
+                UiFactory.Move(status.rectTransform, -48, -height - 28);
             if (reliefView && IsBoss)
             {
                 float y = BattleLayout.ReliefGroundOffset + Position.Y * BattleLayout.ReliefGroundScale;
-                height = Mathf.Min(size * .86f * bossScale, y - BattleLayout.ReliefHeaderBottom - 2);
+                height = Mathf.Min((guijinField ? height : size * .86f) * bossScale, y - BattleLayout.ReliefHeaderBottom - 2);
                 UiFactory.Move(status.rectTransform, -48, -height / bossScale + 8);
             }
-            UiFactory.Move(healthTrack.rectTransform, -29, -height);
-            UiFactory.Move(healthFill.rectTransform, -29, -height);
+            UiFactory.Move(healthTrack.rectTransform, -healthWidth * .5f, -height);
+            UiFactory.Move(healthFill.rectTransform, -healthWidth * .5f, -height);
         }
         public void Hit(float time) { if (enemy && !IsRetired) hitAt = time; }
         // 规则层已移除敌人后，展示层继续用同一游戏时钟推进短暂退场。
@@ -422,15 +488,26 @@ namespace YanyiSandpan.Presentation
                 body.color = Color.Lerp(body.color, new Color(0.86f, 1f, 0.92f, 1f), selectPulse * 0.58f);
             else if (attack > 0.12f)
                 body.color = Color.Lerp(body.color, new Color(1f, 0.96f, 0.84f, 1f), attack * (skillActive ? 0.36f : 0.20f));
-            float reach = skillActive ? (skillId == "cleave" ? 25 : skillId == "rain" ? 7 : skillId == "fire" ? 10 : 20) : 14;
-            Vector2 movement = attackDirection * (attack * reach);
-            body.rectTransform.anchoredPosition = bodyOrigin + movement + new Vector2(0, bob + attack * 3.5f + selectPulse * 8f);
-            float lean = skillActive ? -attack * 5.8f * facing : -attack * 3.5f * facing;
-            body.rectTransform.localRotation = Quaternion.Euler(0, 0, lean);
-            // 友军保持严格等比缩放并严守顶栏安全边界；升阶与选中以金翠光环、弹跳与徽标进化表达。
-            float idleBreathScale = attack < 0.05f ? breath * 0.012f : 0f;
-            float uniformScale = 1f + idleBreathScale + attack * (skillActive ? .095f : .065f) + selectPulse * .07f;
-            body.rectTransform.localScale = new Vector3(uniformScale * facing, uniformScale, 1f);
+            if (gesture != null)
+            {
+                float phase = elapsed / duration;
+                ShowGesture(phase < 0 || phase >= 1 ? 0 : phase < .27f ? 1 : phase < .71f ? 2 : 3);
+                body.rectTransform.localRotation = Quaternion.identity;
+                body.rectTransform.anchoredPosition = bodyOrigin + new Vector2(0, selectPulse * 5f);
+                body.rectTransform.localScale = new Vector3(-facing, 1, 1);
+            }
+            else
+            {
+                float reach = skillActive ? (skillId == "cleave" ? 25 : skillId == "rain" ? 7 : skillId == "fire" ? 10 : 20) : 14;
+                Vector2 movement = attackDirection * (attack * reach);
+                body.rectTransform.anchoredPosition = bodyOrigin + movement + new Vector2(0, bob + attack * 3.5f + selectPulse * 8f);
+                float lean = skillActive ? -attack * 5.8f * facing : -attack * 3.5f * facing;
+                body.rectTransform.localRotation = Quaternion.Euler(0, 0, lean);
+                // 友军保持严格等比缩放并严守顶栏安全边界；升阶与选中以金翠光环、弹跳与徽标进化表达。
+                float idleBreathScale = attack < 0.05f ? breath * 0.012f : 0f;
+                float uniformScale = 1f + idleBreathScale + attack * (skillActive ? .095f : .065f) + selectPulse * .07f;
+                body.rectTransform.localScale = new Vector3(uniformScale * facing, uniformScale, 1f);
+            }
             contactShadow.rectTransform.localScale = Vector3.one * (1f + attack * 0.08f + upgradePulse * 0.14f + selectPulse * 0.10f);
             if (selectRing != null && selectRing.gameObject.activeSelf)
             {
@@ -476,9 +553,8 @@ namespace YanyiSandpan.Presentation
             }
             if (levelBadgeBg != null)
             {
-                levelBadgeBg.color = level >= 3 ? BattlePalette.Danger : level == 2 ? BattlePalette.Copper : BattlePalette.Jade;
-                if (levelBadgeBorder != null)
-                    levelBadgeBorder.effectColor = level >= 2 ? UiFactory.Gold : BattlePalette.CopperInner;
+                levelBadgeBg.sprite = GuijinTheme.Face(level >= 3 ? GuijinTheme.Finish.RankRed
+                    : level == 2 ? GuijinTheme.Finish.RankCopper : GuijinTheme.Finish.RankJade);
             }
         }
 

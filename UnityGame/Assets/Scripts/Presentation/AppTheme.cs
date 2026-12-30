@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace YanyiSandpan.Presentation
 {
-    // 非战斗页面共用新中式宣纸与松墨古铜器物风格，保持按钮无旧圆角sprite与颜色语义不变。
+    // 公共控件保留透明热区，按钮的视觉状态统一交给可见漆面。
     public static class AppTheme
     {
         public static Image Box(UiFactory ui, Transform parent, string name, float x, float y,
@@ -28,6 +28,42 @@ namespace YanyiSandpan.Presentation
             return title;
         }
 
+        // 供频繁刷新的页签和战斗控件使用，不反复查找子节点。
+        public static void SetFinish(UiButton button, GuijinTheme.Finish finish)
+        {
+            var image = button.Button.image;
+            if (image != null && image != button.Background)
+                image.sprite = GuijinTheme.Face(finish);
+        }
+
+        public static UiButton FactionTab(UiFactory ui, RectTransform parent, string value,
+            float x, float y, float width, float height, Action action)
+        {
+            UiButton tab = ui.Button(parent, value, x, y, width, height, action, Color.clear);
+            BattleTypography.Flat(tab.Background);
+            Image line = ui.Box(tab.Rect, "阵营金线", 0, 0, width, height, Color.white, false);
+            line.transform.SetAsFirstSibling();
+            tab.Button.targetGraphic = line;
+            tab.Rect.gameObject.AddComponent<UiButtonJuice>();
+            BattleTypography.Display(tab.Label, 30);
+            UiFactory.Move(tab.Label.rectTransform, 8, -3);
+            var shadow = tab.Label.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(.04f, .03f, .015f, .92f);
+            shadow.effectDistance = new Vector2(1, -1.5f);
+            return tab;
+        }
+
+        public static void MarkFaction(UiButton tab, bool selected)
+        {
+            SetFinish(tab, selected ? GuijinTheme.Finish.SelectedTab : GuijinTheme.Finish.Tab);
+            tab.Label.color = selected ? InkWash.Gold : InkWash.Silk;
+        }
+
+        public static void SelectTab(UiButton button, bool selected)
+        {
+            SetFinish(button, selected ? GuijinTheme.Finish.Jade : GuijinTheme.Finish.Ink);
+        }
+
         public static UiButton Button(UiFactory ui, Transform parent, string value, float x, float y,
             float width, float height, Action action, Color? color = null, int fontSize = 28, bool playSound = true)
         {
@@ -37,7 +73,7 @@ namespace YanyiSandpan.Presentation
             bool isDanger = background == BattlePalette.Danger;
             bool isJade = background == BattlePalette.Jade;
             bool isInk = background == InkWash.Ink || background == InkWash.Glass;
-            bool isMist = background == BattlePalette.Mist || background == BattlePalette.Silk || background == BattlePalette.Card;
+            bool isMist = background == BattlePalette.Copper || background == BattlePalette.Mist || background == BattlePalette.Silk || background == BattlePalette.Card;
             bool darkSurface = isDanger || isJade || isInk;
             bool primary = isJade || isDanger;
             if (background.a > .05f && width >= 64f && height >= 32f && button.Rect.Find("器物漆金面") == null)

@@ -1081,6 +1081,45 @@ internal static class DomainTests
         if (args.Length > 1 && args[1] == "--simulate" && File.Exists(args[0])) Run("通用全关自动布阵必须全部胜利", delegate {
             Check(Simulate(new JavaScriptSerializer { MaxJsonLength = 16777216 }.Deserialize<GameDatabase>(File.ReadAllText(args[0]))), "至少一关自动布阵未胜利");
         });
+        if (args.Length > 1 && args[1] == "--simulate") Run("归津新版战役五关实战模拟", delegate {
+            var db = new JavaScriptSerializer { MaxJsonLength = 16777216 }.Deserialize<GameDatabase>(
+                File.ReadAllText(Path.Combine(Path.GetDirectoryName(args[0]), "database-meta.json")));
+            foreach (var source in db.Levels)
+            {
+                var level = CampaignTerrain.Create(source);
+                Check(level != source && level.Routes.Count == source.Routes.Count && level.Slots.Count == 28, source.Id);
+                Check(source.MapResource != level.MapResource && source.Slots[0] != level.Slots[0], "污染原图");
+                foreach (var slot in level.Slots)
+                {
+                    Check(level.Slots.All(s => s == slot || Point2.Distance(s.Position, slot.Position) > 100f), "阵位过近");
+                    foreach (var route in level.Routes)
+                    {
+                        for (int i = 1; i < route.Points.Count; i++)
+                        {
+                            var a = route.Points[i-1]; var b = route.Points[i];
+                            float dx = b.X-a.X, dy = b.Y-a.Y;
+                            float t = Math.Max(0, Math.Min(1, ((slot.Position.X-a.X)*dx+(slot.Position.Y-a.Y)*dy)/(dx*dx+dy*dy)));
+                            Check(Point2.Distance(slot.Position, new Point2(a.X+dx*t,a.Y+dy*t)) > 57f, "阵位压路");
+                        }
+                    }
+                }
+                var battle = new BattleSession(db, level, level.RecommendedRoster, true);
+                foreach (var plan in battle.SuggestPrepFormation(level.RecommendedRoster))
+                    Check(battle.TryRecruit(plan.Key, plan.Value) == null, "推荐布阵");
+                battle.Start();
+                for (int i = 0; i < 4800; i++)
+                {
+                    if (battle.State == BattleState.TacticDraft) battle.TryPickTactic(battle.PendingTacticDraft.Options[0].Id);
+                    if (battle.State != BattleState.Running) break;
+                    foreach (var hero in battle.Heroes.OrderBy(x => x.Level))
+                        if (battle.Gold >= battle.GetUpgradeCost(hero.SlotId)) battle.TryUpgrade(hero.SlotId);
+                    battle.Tick(.25f);
+                    battle.DrainEvents();
+                }
+                Console.WriteLine("归津 {0} {1}，城防 {2}，波次 {3}/{4}",level.Name,battle.State,battle.CastleHealth,battle.CurrentWave,battle.TotalWaves);
+                Check(battle.State == BattleState.Victory, "新图未胜利 " + level.Id);
+            }
+        });
         Console.WriteLine("规则测试：通过 {0}，失败 {1}。", passed, failed); return failed == 0 ? 0 : 1;
     }
 

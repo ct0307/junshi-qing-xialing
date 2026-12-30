@@ -45,7 +45,11 @@ namespace YanyiSandpan.Domain
 
         private void AdvanceRc7Enemy(EnemyUnit e)
         {
-            if (e.Rc7ShieldUntil > 0 && Time >= e.Rc7ShieldUntil) ClearRc7Shield(e);
+            if (e.Rc7ShieldUntil > 0 && Time >= e.Rc7ShieldUntil)
+            {
+                if (HasOrderSystem) OrderObserveShieldExpired(e, e.Rc7ShieldOwner);
+                ClearRc7Shield(e);
+            }
             if (e.Rc7LinkOwner != 0 && e.Rc7GuardUntil > Time)
             {
                 EnemyUnit source = Enemies.Find(x => x.Id == e.Rc7LinkOwner);
@@ -109,6 +113,7 @@ namespace YanyiSandpan.Domain
                     e.Rc7Targets = NearestRc7Allies(e, 2, x => IsRc7Heavy(x), float.MaxValue);
                     break;
                 case "boss_gao_shun":
+                    if (DisableGaoShunGuardForDiag) return;
                     e.Rc7Targets = NearestRc7Allies(e, 3, x => x.Definition.Id == "formation_guard", float.MaxValue);
                     if (e.Rc7Targets.Length < 2) return;
                     break;
@@ -272,6 +277,7 @@ namespace YanyiSandpan.Domain
             e.V2Shield += e.Rc7ShortShield;
             e.Rc7ShieldUntil = Time + duration;
             e.Rc7ShieldOwner = owner.Id;
+            if (HasOrderSystem) OrderObserveShieldApplied(e, owner);
         }
 
         private static void ClearRc7Shield(EnemyUnit e)
@@ -292,6 +298,7 @@ namespace YanyiSandpan.Domain
             if (e.V2Shield <= 0f)
             {
                 ClearRc7Shield(e);
+                if (HasOrderSystem) OrderObserveShieldBroken(e, owner);
                 EmitRc7Threat("rc7_shield_break", e, absorbed, null);
                 if (owner == e.Id && e.Definition.Id == "boss_xu_chu")
                 {
@@ -324,6 +331,7 @@ namespace YanyiSandpan.Domain
             if (e.WarningUntil > 0) EndRc7Windup(e);
             if (e.Definition.IsBoss)
             {
+                if (killed && HasOrderSystem) OrderObserveEnemyKilled(e);
                 BreakRc7Links(e);
                 foreach (EnemyUnit ally in Enemies)
                     if (ally.Rc7ShieldOwner == e.Id && e.Definition.Id == "boss_yan_liang") ClearRc7Shield(ally);
@@ -355,6 +363,8 @@ namespace YanyiSandpan.Domain
         {
             if (damage > 0)
             {
+                if (HasOrderSystem && hero >= 0 && hero < HeroHitCountsSinceW26.Length && CurrentWave >= 27)
+                    HeroHitCountsSinceW26[hero]++;
                 int frame = (int)(Time * 30f), index = frame % 120;
                 if (rc7DamageHistoryStep[hero, index] != frame)
                 {
@@ -379,7 +389,7 @@ namespace YanyiSandpan.Domain
             }
             if (e.WarningUntil <= Time) return;
             if (id == "boss_dong_zhuo") e.Rc7Hurt += damage;
-            if (id == "boss_sima_yi" && fresh) e.Rc7Hurt += 1f;
+            if (id == "boss_sima_yi" && fresh) e.Rc7Hurt += (IsV2Rc9 && e.Id == Rc7FocusEnemyId) ? 1.5f : 1f;
             if ((id == "boss_dong_zhuo" && e.Rc7Hurt >= e.MaxHealth * .08f) || (id == "boss_sima_yi" && e.Rc7Hurt >= 3f))
             {
                 EndRc7Windup(e);

@@ -26,6 +26,7 @@ namespace YanyiSandpan.Domain
             public float DamagePerSecond;
             public float Until;
             public bool InterruptHealer;
+            public float SlowFactor;
         }
 
         public string GetStratagemDisplayName()
@@ -87,6 +88,12 @@ namespace YanyiSandpan.Domain
                     kills = ExecuteRollingStone(cfg, target, out castStart, out castEnd);
                 else if (cfg.Id == "wuchao_fire")
                     kills = ExecuteWuchaoFire(cfg, target);
+                else if (cfg.Id == "bowang_fire_order")
+                    kills = ExecuteBowangFire(cfg, target);
+                else if (cfg.Id == "bowang_mist_array")
+                    kills = ExecuteBowangMist(cfg, target);
+                else if (cfg.Id == "bowang_ambush_rally")
+                    kills = ExecuteBowangRally(cfg, target);
                 else if (cfg.Id == "east_wind")
                     kills = ExecuteEastWind(cfg, target, out relatedPoints);
                 else if (cfg.Id == "eight_trigrams")
@@ -158,8 +165,8 @@ namespace YanyiSandpan.Domain
             if (!enemy.Definition.IsBoss)
             {
                 string id = enemy.Definition.Id;
-                if (id == "shield") gain = cfg.ChargePerShield;
-                else if (id == "elite" || id == "healer") gain = cfg.ChargePerElite;
+                if (id == "shield" || id == "pvp_shield") gain = cfg.ChargePerShield;
+                else if (id == "elite" || id == "healer" || id == "pvp_healer" || id == "pvp_cavalry") gain = cfg.ChargePerElite;
                 else gain = cfg.ChargePerFodder;
             }
             AddStratagemCharge(gain);
@@ -289,6 +296,152 @@ namespace YanyiSandpan.Domain
             return kills;
         }
 
+        private int ExecuteBowangFire(StratagemDefinition cfg, Point2 target)
+        {
+            int kills = 0;
+            float radius = GetStratagemRadius();
+            float burst = cfg.AreaTotalDamage > 0f ? cfg.AreaTotalDamage : 155f;
+            float stunSeconds = cfg.AreaStunSeconds > 0f ? cfg.AreaStunSeconds : 0.55f;
+            float duration = cfg.DurationSeconds > 0f ? cfg.DurationSeconds : 4f;
+            float dps = cfg.AreaDamagePerSecond > 0f ? cfg.AreaDamagePerSecond : 42f;
+
+            foreach (EnemyUnit enemy in Enemies.ToArray())
+            {
+                if (enemy.Health <= 0f) continue;
+                if (Point2.Distance(enemy.Position, target) > radius) continue;
+                if (enemy.Definition.IsBoss)
+                {
+                    if (ApplyStratagemHit(cfg, enemy)) kills++;
+                }
+                else
+                {
+                    Damage(null, enemy, burst, true);
+                    if (enemy.Health <= 0f)
+                    {
+                        kills++;
+                    }
+                    else
+                    {
+                        enemy.StunUntil = Math.Max(enemy.StunUntil, Time + stunSeconds);
+                        Emit("stun", null, enemy.Position, enemy.Position, stunSeconds, "博望烈焰震慑", enemy.Id);
+                    }
+                }
+            }
+
+            stratagemZones.Add(new StratagemZone
+            {
+                Id = cfg.Id,
+                Center = target,
+                Radius = radius,
+                DamagePerSecond = dps,
+                Until = Time + duration,
+                InterruptHealer = true
+            });
+            BattleEvent fireEv = Emit("fire", cfg.Id, target, target, duration, "博望火计烈焰火带");
+            fireEv.SkillRange = radius;
+            fireEv.ExpiresAt = Time + duration;
+            return kills;
+        }
+
+        private int ExecuteBowangMist(StratagemDefinition cfg, Point2 target)
+        {
+            int kills = 0;
+            float radius = GetStratagemRadius();
+            float burst = cfg.AreaTotalDamage > 0f ? cfg.AreaTotalDamage : 70f;
+            float stunSeconds = cfg.AreaStunSeconds > 0f ? cfg.AreaStunSeconds : 1.15f;
+            float duration = cfg.DurationSeconds > 0f ? cfg.DurationSeconds : 4.5f;
+            float dps = cfg.AreaDamagePerSecond > 0f ? cfg.AreaDamagePerSecond : 12f;
+
+            foreach (EnemyUnit enemy in Enemies.ToArray())
+            {
+                if (enemy.Health <= 0f) continue;
+                if (Point2.Distance(enemy.Position, target) > radius) continue;
+
+                // 即时驱散攻方强攻号令护盾与急行状态
+                enemy.PvpShield = 0f;
+                enemy.PvpShieldUntil = 0f;
+                enemy.PvpChargeHasteUntil = 0f;
+                enemy.PvpChargeHasteFactor = 1f;
+
+                if (enemy.Definition.IsBoss)
+                {
+                    if (ApplyStratagemHit(cfg, enemy)) kills++;
+                }
+                else
+                {
+                    Damage(null, enemy, burst, true);
+                    if (enemy.Health <= 0f)
+                    {
+                        kills++;
+                    }
+                    else
+                    {
+                        enemy.StunUntil = Math.Max(enemy.StunUntil, Time + stunSeconds);
+                        enemy.SlowFactor = Time < enemy.SlowUntil ? Math.Min(enemy.SlowFactor, 0.55f) : 0.55f;
+                        enemy.SlowUntil = Math.Max(enemy.SlowUntil, Time + 1.5f);
+                        Emit("stun", cfg.Id, enemy.Position, enemy.Position, stunSeconds, "八阵迷雾定身破盾", enemy.Id);
+                    }
+                }
+            }
+
+            stratagemZones.Add(new StratagemZone
+            {
+                Id = cfg.Id,
+                Center = target,
+                Radius = radius,
+                DamagePerSecond = dps,
+                Until = Time + duration,
+                InterruptHealer = false,
+                SlowFactor = 0.55f
+            });
+            BattleEvent mistEv = Emit("slow", cfg.Id, target, target, duration, "八阵迷雾寒阵减速");
+            mistEv.SkillRange = radius;
+            mistEv.ExpiresAt = Time + duration;
+            return kills;
+        }
+
+        private int ExecuteBowangRally(StratagemDefinition cfg, Point2 target)
+        {
+            int kills = 0;
+            float buffRadius = GetStratagemRadius();
+            float duration = cfg.DurationSeconds > 0f ? cfg.DurationSeconds : 6.0f;
+            float shockRadius = 150f;
+            float burst = cfg.AreaTotalDamage > 0f ? cfg.AreaTotalDamage : 95f;
+            float stunSeconds = cfg.AreaStunSeconds > 0f ? cfg.AreaStunSeconds : 0.45f;
+
+            // 1. 鼓舞范围内全体已部署守将 6 秒攻速、伤害与冷却全面加速
+            for (int i = 0; i < Heroes.Count; i++)
+            {
+                HeroUnit hero = Heroes[i];
+                if (Point2.Distance(hero.Position, target) > buffRadius) continue;
+                hero.HasteBuffUntil = Math.Max(hero.HasteBuffUntil, Time + duration);
+                hero.BenevolenceUntil = Math.Max(hero.BenevolenceUntil, Time + duration);
+                hero.CooldownBuffUntil = Math.Max(hero.CooldownBuffUntil, Time + duration);
+                hero.CooldownBuffBonus = Math.Max(hero.CooldownBuffBonus, 0.25f);
+            }
+
+            // 2. 立即补发 45 军饷，助力临阵补位或升阶
+            AddPvpGold(45);
+
+            // 3. 对落点附近 150px 敌军发动破甲震击
+            foreach (EnemyUnit enemy in Enemies.ToArray())
+            {
+                if (enemy.Health <= 0f) continue;
+                if (Point2.Distance(enemy.Position, target) > shockRadius) continue;
+                if (enemy.Definition.IsBoss)
+                {
+                    if (ApplyStratagemHit(cfg, enemy)) kills++;
+                }
+                else
+                {
+                    Damage(null, enemy, burst, true);
+                    if (enemy.Health <= 0f) kills++;
+                    else enemy.StunUntil = Math.Max(enemy.StunUntil, Time + stunSeconds);
+                }
+            }
+            return kills;
+        }
+
         private int ExecuteEastWind(StratagemDefinition cfg, Point2 target, out List<Point2> ignitedPositions)
         {
             int kills = ExecuteAreaStratagem(cfg, target);
@@ -350,8 +503,16 @@ namespace YanyiSandpan.Domain
                         if (Point2.Distance(enemy.Position, zone.Center) > zone.Radius) continue;
                         if (zone.InterruptHealer && enemy.Definition.Skill == "healer")
                             enemy.NextAbilityAt = Math.Max(enemy.NextAbilityAt, Time + 0.6f);
-                        float raw = enemy.Definition.IsBoss ? zone.DamagePerSecond * 0.45f * delta : zone.DamagePerSecond * delta;
-                        Damage(null, enemy, raw, false);
+                        if (zone.SlowFactor > 0f && zone.SlowFactor < 1f)
+                        {
+                            enemy.SlowFactor = Time < enemy.SlowUntil ? Math.Min(enemy.SlowFactor, zone.SlowFactor) : zone.SlowFactor;
+                            enemy.SlowUntil = Math.Max(enemy.SlowUntil, Time + 0.35f);
+                        }
+                        if (zone.DamagePerSecond > 0f)
+                        {
+                            float raw = enemy.Definition.IsBoss ? zone.DamagePerSecond * 0.45f * delta : zone.DamagePerSecond * delta;
+                            Damage(null, enemy, raw, false);
+                        }
                     }
                 }
             }

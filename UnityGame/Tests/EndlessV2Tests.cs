@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Web.Script.Serialization;
@@ -35,9 +35,12 @@ internal static class EndlessV2Tests
         Check(EndlessDraft.ConfigVersionFor(8, 7) == "v2.0-rc5", "config version v2.0-rc5");
         var d8 = new EndlessDraft(101, 15, 8);
         Check(d8.V2Rules && !d8.V13Rules && d8.RulesVersion == 8, "rules 8 flags isolated from v13");
-        Check(d8.CombatRevision == 10 && d8.ConfigVersion == "v2.0-rc8", "新局默认规则 8 rev10 v2.0-rc8");
+        Check(d8.CombatRevision == 12 && d8.ConfigVersion == "v2.0-rc10", "新局默认规则 8 rev12 v2.0-rc10");
+        Check(EndlessDraft.ConfigVersionFor(8, 10) == "v2.0-rc8", "保留修订 10 的旧档标识");
         Check(EndlessDraft.IsValidCombatRevision(8, 8) && EndlessDraft.IsValidCombatRevision(8, 9) &&
-            EndlessDraft.IsValidCombatRevision(8, 10) && !EndlessDraft.IsValidCombatRevision(8, 11), "修订白名单");
+            EndlessDraft.IsValidCombatRevision(8, 10) && EndlessDraft.IsValidCombatRevision(8, 11) &&
+            EndlessDraft.IsValidCombatRevision(8, 12) && EndlessDraft.IsValidCombatRevision(8, 13) &&
+            !EndlessDraft.IsValidCombatRevision(8, 14), "修订白名单");
         var d7 = new EndlessDraft(101, 15, 7);
         Check(d7.V13Rules && !d7.V2Rules && d7.CombatRevision == 2, "rules 7 untouched");
         var d6 = new EndlessDraft(101, 15, 6);
@@ -404,7 +407,12 @@ internal static class EndlessV2Tests
                 foreach (var e in sw.Enemies.ToArray()) e.Health = 0.01f;
             foreach (var ev in sw.DrainEvents())
             {
-                if (ev.Kind == "v2_wave_clear") { sawWaveClear = true; clearReward = (int)ev.Amount; }
+                if (ev.Kind == "v2_wave_clear")
+                {
+                    sawWaveClear = true;
+                    clearReward = (int)ev.Amount;
+                    Check(ev.Phase == (ev.CalloutText.Contains("(无损)") ? "flawless" : "cleared"), "清波声音标记和实际无损结果一致");
+                }
             }
         }
         Check(sawWaveClear, "v2_wave_clear emitted");
@@ -848,7 +856,7 @@ internal static class EndlessV2Tests
 
         // Verify stat grants for Rare / Precious / Mythic basic skill purchase
         V2Offer bought;
-        var dbStat = new EndlessDraft(55, 15, EndlessDraft.V2RulesVersion);
+        var dbStat = new EndlessDraft(55, 15, EndlessDraft.V2RulesVersion, EndlessDraft.V2CombatRevisionRc2);
         dbStat.Earn(100000);
         int bh = dbStat.Opening[0];
         dbStat.HireOpening(bh);
@@ -871,7 +879,7 @@ internal static class EndlessV2Tests
             dbStat.V2.Heroes[bh].MythicCount == 1, "mythic basic grants +38% atk +18% spd +10% crit and MythicCount=1");
 
         // 4. 10,000 draws at Tier 5: Mythic ~4% (err <= 1.2%), Precious ~16% (err <= 1.5%), zero double-red / triple-gold
-        var dt5 = new EndlessDraft(9999, 15, EndlessDraft.V2RulesVersion);
+        var dt5 = new EndlessDraft(9999, 15, EndlessDraft.V2RulesVersion, EndlessDraft.V2CombatRevisionRc2);
         dt5.Earn(10000000);
         dt5.HireOpening(dt5.Opening[0]);
         dt5.HireChoice(dt5.Opening[0], 1);
@@ -1700,7 +1708,7 @@ internal static class EndlessV2Tests
         Check(mythicHits == 10 && seen1.Count == 5 && seen2.Count == 5, "mythic rotation covered all 5 heroes twice exactly");
 
         // Compatibility with FocusHero: slot 0 ALWAYS remains focus hero, 5 mythics still cover 5 distinct heroes
-        var df = new EndlessDraft(909, 15, EndlessDraft.V2RulesVersion);
+        var df = new EndlessDraft(909, 15, EndlessDraft.V2RulesVersion, EndlessDraft.V2CombatRevisionRc4);
         df.Earn(100000);
         df.HireOpening(df.Opening[0]);
         while (df.Roster.Count < 5) df.HireChoice(df.Opening[0], df.Roster.Count);
@@ -2141,7 +2149,7 @@ internal static class EndlessV2Tests
 
     private static void TestRc6Economy()
     {
-        var d = new EndlessDraft(33, 15, 8);
+        var d = new EndlessDraft(33, 15, 8, EndlessDraft.V2CombatRevisionRc6);
         int[] buys = { 0, 6, 14, 24, 36, 100 };
         int[] prices = { 100, 140, 180, 210, 230, 230 };
         for (int i=0; i<buys.Length; i++)

@@ -26,7 +26,7 @@ namespace YanyiSandpan.Presentation
             RaceSnapshot snapshot = result.Snapshot;
             bool won = session.State == BattleState.Victory;
             RectTransform overlay = ui.Rect(parent, "竞速结算遮罩", 0, 0, 1920, 1080);
-            Image shade = AppTheme.Box(ui, overlay, "结算背景遮罩", 0, 0, 1920, 1080, new Color(.02f, .07f, .06f, .78f), false);
+            Image shade = AppTheme.Box(ui, overlay, "结算背景遮罩", 0, 0, 1920, 1080, new Color(.02f, .055f, .10f, .78f), false);
             shade.raycastTarget = true;
             StageBleed.Attach(shade, true);
 
@@ -52,10 +52,7 @@ namespace YanyiSandpan.Presentation
             RectTransform right = ui.Rect(panel, "结算右栏", 548, 64, 928, 732);
 
             // 顶部墨韵横幅 (h=118)
-            Image headerBg = ui.Box(right, "军报墨顶", 0, 0, 928, 118, new Color(.06f, .14f, .13f, .94f), false);
-            Sprite rWash = ui.LoadSprite(UiSkin.MenuHeaderWashPath);
-            if (rWash != null) { headerBg.sprite = rWash; headerBg.preserveAspect = false; headerBg.color = new Color(1f, 1f, 1f, .95f); }
-            UiSkin.DrawRectBorder(ui, headerBg.rectTransform, "军报顶金边", 0, 0, 928, 118, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .65f));
+            GuijinTheme.Plate(ui, right, "军报墨顶", 0, 0, 928, 118, GuijinTheme.Finish.Ink);
 
             RectTransform stamp = UiSkin.MeritStamp(ui, right, 16, 16, 86, won ? "捷" : "失");
             UiStampSlam.Attach(stamp.gameObject, 0.14f, 0.22f);
@@ -81,58 +78,59 @@ namespace YanyiSandpan.Presentation
             RectTransform main = ui.Rect(right, "竞速结果摘要", 0, 178, 928, 468);
             bool compare = won && result.PreviousRecord != null && result.HasValidTime;
             int maxCastle = session.EffectiveCastleMaxHealth > 0 ? session.EffectiveCastleMaxHealth : level.CastleMaxHealth;
-            // 3 指标卡：宽 294px，间距 23px，总宽 294*3 + 23*2 = 928px
-            Stat(ui, main, "本次用时", BattleResultView.FormatRecordTime(snapshot.ElapsedSeconds), 0, 294);
+            // 同一行战报读数，器物对应实际数据。比较用时与首次过关显示不同的三项。
+            Stat(ui, main, "本次用时", BattleResultView.FormatRecordTime(snapshot.ElapsedSeconds), 0, 294, "hourglass");
             Stat(ui, main, compare ? "此前竞速最快" : "敌将击退", compare
                 ? BattleResultView.FormatRecordTime(result.PreviousRecord.ElapsedMilliseconds / 1000.0)
-                : snapshot.DefeatedBossCount + " / " + snapshot.ExpectedBossCount, 317, 294);
+                : snapshot.DefeatedBossCount + " / " + snapshot.ExpectedBossCount, 317, 294, compare ? "doctrine_book" : "helmet");
             Stat(ui, main, compare ? "快慢差值" : won ? "剩余城防" : "守至波次", compare
                 ? Difference(result) : won ? session.CastleHealth + " / " + maxCastle
-                : session.CurrentWave + " / " + level.Waves.Count, 634, 294);
+                : session.CurrentWave + " / " + level.Waves.Count, 634, 294, compare ? "crossed_swords" : won ? "castle_gate" : "war_drum");
 
-            // 竞速状态 / 失守原因条（低对比温润松墨底 + 左侧 3px 金/赤竖标）
-            Image verdictBar = AppTheme.Box(ui, main, "战况底", 0, 126, 928, 102, new Color(.09f, .19f, .19f, .92f), false);
-            ui.Box(verdictBar.rectTransform, "战况竖标", 0, 0, 3, 102, won ? InkWash.Gold : BattlePalette.Danger, false);
-            UiSkin.DrawRectBorder(ui, verdictBar.rectTransform, "战况边", 0, 0, 928, 102, 1.2f, BattlePalette.Copper);
+            // 结论落在深墨横签上，和下方的回顾、历史用时拉开层次。
+            Image verdictBar = ui.Box(main, "战况底", 0, 126, 928, 102,
+                won ? UiFactory.Hex("173F3E") : GuijinTheme.Ink, false);
+            verdictBar.sprite = GuijinTheme.Face(GuijinTheme.Finish.Lining);
+            ui.Box(verdictBar.transform, "战况竖标", 0, 0, 5, 102, won ? GuijinTheme.Bronze : BattlePalette.Danger, false);
             string verdict = won ? Feedback(true, snapshot, result) : FirstBreach(level, session.FirstBreach);
-            AppTheme.Label(ui, verdictBar.transform, verdict, 24, 8, 882, 86, 22, InkWash.Silk, TextAnchor.MiddleLeft);
+            AppTheme.Label(ui, verdictBar.transform, verdict, 28, 8, 872, 86, 23, InkWash.Silk, TextAnchor.MiddleLeft);
 
-            // 城防/漏兵/余饷 1 行摘要
-            AppTheme.Label(ui, main,
+            bool showMerit = metaSummary != null && metaSummary.TotalMeritEarned > 0;
+            // 复盘保留具体损耗、军策及行动记录，摘要留给战果、军功和下一步。
+            RectTransform details = ui.Rect(right, "竞速复盘详情", 0, 178, 928, 468);
+            AppTheme.Label(ui, details,
                 "城防 " + session.CastleHealth + " / " + maxCastle + "    漏兵 " + snapshot.LeakedCount +
                 "    敌将突破 " + snapshot.BossBreachCount + "    剩余军饷 " + session.Gold,
-                4, 240, 920, 38, 22, BattlePalette.Ink, TextAnchor.MiddleLeft);
+                4, 0, 920, 36, 24, BattlePalette.Ink, TextAnchor.MiddleLeft);
 
             // 本局军策 1 行摘要
-            float nextY = 282f;
+            float nextY = 250;
             string tacticSummary = BattleTacticModalView.BuildResultSummaryLine(session);
-            if (!string.IsNullOrEmpty(tacticSummary))
+            bool hasTactics = !string.IsNullOrEmpty(tacticSummary);
+            if (hasTactics)
             {
-                Text tacticLabel = AppTheme.Label(ui, main, tacticSummary, 4, nextY, 920, 34, 20, BattlePalette.Copper, TextAnchor.MiddleLeft);
+                Text tacticLabel = AppTheme.Label(ui, details, tacticSummary, 4, 36, 920, 36, 23, UiFactory.Hex("76471D"), TextAnchor.MiddleLeft);
                 tacticLabel.gameObject.name = "结算本局军策";
-                nextY += 38f;
             }
 
-            // 玉璧军功胶囊（保留 结算本局军功 与 结算全领 节点名）
-            if (metaSummary != null && metaSummary.TotalMeritEarned > 0)
+            // 奖励分项和可领取的余额分别占一行，数字滚动时不挤动明细。
+            if (showMerit)
             {
-                Image meritBar = AppTheme.Box(ui, main, "结算军功底", 0, nextY, 928, 62, InkWash.Ink, false);
-                Sprite cap = ui.LoadSprite(UiSkin.PillCapsule9Slice);
-                if (cap != null) { meritBar.sprite = cap; meritBar.type = Image.Type.Sliced; meritBar.pixelsPerUnitMultiplier = 1.15f; meritBar.color = Color.white; }
-                else UiSkin.DrawRectBorder(ui, meritBar.rectTransform, "结算军功边", 0, 0, 928, 62, 1.2f, BattlePalette.Copper);
-                UiSkin.Icon(ui, meritBar.transform, UiSkin.EmblemMeritToken, 10, 9, 44, Color.white, "结算玉璧");
-                Text meritLabel = AppTheme.Label(ui, main, FormatMeritSummary(metaSummary), 62, nextY + 6, 854, 50, 19, InkWash.Gold, TextAnchor.MiddleLeft);
+                Image meritBar = GuijinTheme.Plate(ui, main, "结算军功底", 0, nextY, 928, 106, GuijinTheme.Finish.Ink, 1.15f);
+                UiSkin.Icon(ui, meritBar.transform, UiSkin.EmblemMeritToken, 14, 23, 60, Color.white, "结算玉璧");
+                Text meritLabel = AppTheme.Label(ui, main, "", 86, nextY + 8, 820, 90, 23, InkWash.Silk, TextAnchor.MiddleLeft);
                 meritLabel.gameObject.name = "结算本局军功";
+                meritLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+                meritLabel.verticalOverflow = VerticalWrapMode.Truncate;
                 meritLabel.resizeTextForBestFit = true;
-                meritLabel.resizeTextMinSize = 14;
-                meritLabel.resizeTextMaxSize = 19;
+                meritLabel.resizeTextMinSize = 18;
+                meritLabel.resizeTextMaxSize = 23;
                 if (meta != null && !meta.ReadOnlyFutureVersion && meta.ClaimableAchievementCount > 0)
                 {
-                    UiFactory.FillWidth(meritLabel.rectTransform, 668);
-                    var claim = AppTheme.Button(ui, main, "全领 " + meta.ClaimableAchievementCount + " 项", 734, nextY + 4, 186, 54,
-                        null, BattlePalette.Danger, 21);
+                    UiFactory.FillWidth(meritLabel.rectTransform, 626);
+                    var claim = AppTheme.Button(ui, main, "全领 " + meta.ClaimableAchievementCount + " 项", 724, nextY + 17, 186, 72,
+                        null, BattlePalette.Jade, 25, false);
                     claim.Rect.name = "结算全领";
-                    UiSkin.ApplyButtonSkin(ui, claim, UiSkin.BtnCrimson9Slice, 1.25f);
                     claim.Button.onClick.AddListener(() =>
                     {
                         GameAudio.Button();
@@ -142,46 +140,38 @@ namespace YanyiSandpan.Presentation
                         claim.Button.interactable = false;
                         metaSummary.NewMeritBalance = meta.MeritBalance;
                         metaSummary.NewlyClaimableAchievements = meta.ClaimableAchievementCount;
-                        string prefix = "本局军功  +" + metaSummary.TotalMeritEarned + "  ·  余额 ";
-                        UiNumberRoll.Attach(meritLabel, oldBal, meta.MeritBalance, prefix, metaSummary.NewlyClaimableAchievements > 0 ? "  ·  新达 " + metaSummary.NewlyClaimableAchievements + " 项军功可领！" : "", 0.45f);
-                        if (!Application.isPlaying) meritLabel.text = FormatMeritSummary(metaSummary);
+                        ShowMerit(meritLabel, metaSummary, oldBal);
                     });
+                    ShowMerit(meritLabel, metaSummary, metaSummary.NewMeritBalance);
                 }
-                else
-                {
-                    UiNumberRoll.Attach(meritLabel, 0, metaSummary.NewMeritBalance,
-                        FormatMeritPrefix(metaSummary),
-                        metaSummary.NewlyClaimableAchievements > 0 ? "  ·  新达 " + metaSummary.NewlyClaimableAchievements + " 项军功可领！" : "", 0.48f);
-                    if (!Application.isPlaying) meritLabel.text = FormatMeritSummary(metaSummary);
-                }
-                nextY += 68f;
+                else ShowMerit(meritLabel, metaSummary, 0);
+                nextY += 118f;
             }
 
-            string tip = won ? "全敌将击退即可参与竞速 · 三档倍率共用榜单，仅更快用时刷新纪录。" : RetryTip(session);
-            AppTheme.Label(ui, main, tip, 4, nextY, 920, 34, 19, BattlePalette.Jade, TextAnchor.MiddleLeft);
+            string tip = won ? "击退全部敌将可参与竞速　·　三档倍率共榜，只记最快用时" : RetryTip(session);
+            AppTheme.Label(ui, main, tip, 4, nextY, 920, 54, 22, BattlePalette.Jade, TextAnchor.MiddleLeft);
 
-            // 底部紧凑历史参考（保留 "普通通关历史参考 ..." 断言文本，收紧与上方规则说明间距）
+            // 读取异常始终留在摘要页，避免遗漏存档提示。
             string old = historical == null ? "—" : BattleResultView.FormatRecordTime(historical.ElapsedMilliseconds / 1000.0) + " · " + historical.SpeedSummary;
             bool useSameFormation = !won && retrySameFormation != null;
-            float histY = Mathf.Min(426f, nextY + 38f);
-            AppTheme.Label(ui, main,
-                (string.IsNullOrEmpty(ordinaryRecordIssue) ? "普通通关历史参考 " + old : ordinaryRecordIssue) + "  ·  " +
-                (next == null && won ? "已至末关，可调阵冲击竞速最快。" :
-                 useSameFormation ? "原阵再战沿用上局名单与站位。" :
-                 level.FreePrepDeployment ? "调整阵容保留名单，备战免费部署。" : "调整阵容保留名单，新局重新招募。"),
-                4, histY, 920, 34, 18, BattlePalette.Muted, TextAnchor.MiddleLeft);
+            AppTheme.Label(ui, main, string.IsNullOrEmpty(ordinaryRecordIssue) ? "普通通关历史参考 " + old : ordinaryRecordIssue,
+                4, nextY + 55, 920, 44, 22, BattlePalette.Muted, TextAnchor.MiddleLeft);
+            if (!showMerit)
+                AppTheme.Label(ui, main, next == null && won ? "已至末关，可调阵冲击竞速最快。" :
+                    useSameFormation ? "原阵再战沿用上局名单与站位。" :
+                    level.FreePrepDeployment ? "调整阵容保留名单，备战免费部署。" : "调整阵容保留名单，新局重新招募。",
+                    4, 378, 920, 54, 25, BattlePalette.Ink);
 
             // 复盘详情区（右栏无缝切换，左栏 MVP 舞台保留不动）
-            RectTransform details = ui.Rect(right, "竞速复盘详情", 0, 178, 928, 468);
             AppTheme.Label(ui, details, "倍率时长（有效运行实秒）  1× " + Seconds(snapshot.GetSpeedSeconds(1)) +
                 "    2× " + Seconds(snapshot.GetSpeedSeconds(2)) + "    3× " + Seconds(snapshot.GetSpeedSeconds(3)),
-                4, 0, 920, 44, 22, BattlePalette.Jade);
-            AppTheme.Label(ui, details, FirstBreach(level, session.FirstBreach), 4, 52, 920, 82, 21, BattlePalette.Ink);
+                4, hasTactics ? 72 : 40, 920, 36, 22, BattlePalette.Jade);
+            AppTheme.Label(ui, details, FirstBreach(level, session.FirstBreach), 4, hasTactics ? 110 : 82, 920, 66, 21, BattlePalette.Ink);
             var lines = BuildSummary(database, level, session, snapshot);
             var rows = new List<Text>();
             AppTheme.Label(ui, details, "真实部署、升级与有效倍率切换" + (snapshot.SummaryTruncated ? " · 轻量摘要已达上限，后续操作未保留" : ""),
-                4, 144, 920, 36, 21, BattlePalette.Jade);
-            for (int i = 0; i < 6; i++) rows.Add(AppTheme.Label(ui, details, "", 4, 188 + i * 36, 920, 34, 20, BattlePalette.Ink));
+                4, 178, 920, 34, 22, BattlePalette.Jade);
+            for (int i = 0; i < 6; i++) rows.Add(AppTheme.Label(ui, details, "", 4, 213 + i * 32, 920, 32, 22, BattlePalette.Ink));
             int page = 0;
             Text pageText = AppTheme.Label(ui, details, "", 314, 412, 300, 52, 21, BattlePalette.Muted, TextAnchor.MiddleCenter);
             UiButton previous = null, forward = null;
@@ -262,10 +252,14 @@ namespace YanyiSandpan.Presentation
             Color auraTint = won ? new Color(1f, .88f, .60f, .26f) : new Color(.78f, .62f, .52f, .18f);
             UiSkin.Icon(ui, stage, UiSkin.HeroAuraGlow, 5, 92, 440, auraTint, "MVP暖金背光");
 
-            // 顶部雅致细金线标题（去掉生硬红块）
-            ui.Box(stage, "MVP顶左线", 68, 46, 86, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
-            ui.Box(stage, "MVP顶右线", 296, 46, 86, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .55f), false);
-            AppTheme.Title(ui, stage, won ? "本局柱石" : "再整旗鼓", 154, 24, 142, 44, 23, InkWash.Gold, TextAnchor.MiddleCenter);
+            // 胜利远山和败退烟尘的明暗不同，题签与将名各留一层衬墨。
+            GuijinTheme.Plate(ui, stage, "战报题签衬墨", 62, 15, 326, 62, GuijinTheme.Finish.Ink, 1.35f);
+            GuijinTheme.Rule(ui, stage, 87, 46, 59);
+            GuijinTheme.Rule(ui, stage, 304, 46, 59);
+            AppTheme.Title(ui, stage, won ? "本局柱石" : "再整旗鼓", 154, 24, 142, 44, 26, InkWash.Silk, TextAnchor.MiddleCenter);
+            float nameOffset = squad.Count > 1 ? 0 : 36;
+            var veil = ui.Box(stage, "战报将名衬墨", 10, 450 + nameOffset, 430, 272 - nameOffset, Color.white, false);
+            veil.sprite = GuijinTheme.Face(GuijinTheme.Finish.Caption);
 
             // 解析本局核心守将（Level 最高、同阶首位；若无守将取助理或名册首位）
             HeroDefinition mvpDef = null;
@@ -282,52 +276,37 @@ namespace YanyiSandpan.Presentation
             if (mvpDef == null && database != null && database.Heroes.Count > 0)
                 mvpDef = database.Heroes[0];
 
-            // 脚底接地椭圆软阴影 + 优先使用 V4 半写实七分身展示立绘（缺失时回退原战斗小人）
+            // 看板与战报使用同一套归津立绘，脚影对齐下方石台。
             if (mvpDef != null)
             {
                 Sprite showcase = ui.LoadSprite(UiSkin.HeroShowcasePath(mvpDef.Id));
-                Image footShadow = ui.Box(stage, "MVP接地阴影", 85, 434, 280, 44, new Color(.02f, .04f, .04f, .46f), false);
-                Sprite soft = UiVisualEffects.SoftCircleSprite;
-                if (soft != null) { footShadow.sprite = soft; footShadow.preserveAspect = false; }
-                footShadow.raycastTarget = false;
-                footShadow.gameObject.SetActive(showcase == null);
-
-                Image heroPic;
-                if (showcase != null)
+                Image heroPic = GuijinTheme.OfficerOnDeck(ui, stage, "MVP大立绘",
+                    showcase ?? ui.LoadSprite(mvpDef.SpriteId), 225, 526, 418, 444);
+                if (heroPic != null)
                 {
-                    heroPic = ui.Box(stage, "MVP大立绘", 16, 68, 418, 456, Color.white, false);
-                    heroPic.sprite = showcase;
-                    heroPic.preserveAspect = true;
-                    heroPic.raycastTarget = false;
+                    Shadow drop = heroPic.gameObject.AddComponent<Shadow>();
+                    drop.effectDistance = new Vector2(-3f, -5f);
+                    drop.effectColor = new Color(.02f, .01f, .01f, showcase != null ? .34f : .48f);
                 }
-                else
-                {
-                    heroPic = ui.Picture(stage, mvpDef.SpriteId, 7, 72, 436, 436);
-                    heroPic.name = "MVP大立绘";
-                    heroPic.preserveAspect = true;
-                }
-                Shadow drop = heroPic.gameObject.AddComponent<Shadow>();
-                drop.effectDistance = new Vector2(-3f, -5f);
-                drop.effectColor = new Color(.02f, .01f, .01f, showcase != null ? .34f : .48f);
 
-                // 下方分隔线
-                ui.Box(stage, "MVP名牌分隔", 74, 518, 302, 1.5f, new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .48f), false);
+                GuijinTheme.Rule(ui, stage, 65, 566 + nameOffset, 67);
+                GuijinTheme.Rule(ui, stage, 318, 566 + nameOffset, 67);
 
                 // 端庄宋体武将名
-                Text mvpName = AppTheme.Title(ui, stage, mvpDef.Name, 20, 526, 410, 54, 38, InkWash.Silk, TextAnchor.MiddleCenter);
+                Text mvpName = AppTheme.Title(ui, stage, mvpDef.Name, 20, 539 + nameOffset, 410, 54, 38, InkWash.Silk, TextAnchor.MiddleCenter);
                 BattleTypography.HeroTitle(mvpName, 38, false);
                 UiTextGradient.ApplyGold(mvpName, false);
 
                 string sub = mvpLevel > 0 ? (mvpLevel + "阶 · " + mvpDef.Role) : mvpDef.Role;
-                AppTheme.Label(ui, stage, sub, 20, 582, 410, 32, 20, InkWash.Gold, TextAnchor.MiddleCenter);
+                AppTheme.Label(ui, stage, sub, 20, 596 + nameOffset, 410, 32, 20, InkWash.Gold, TextAnchor.MiddleCenter);
             }
 
-            // 底部紧凑横排本局出阵其他高阶将 52×52 小头像（最多 5 枚）
+            // 小尺寸改用同将头像，阶位独立排在下方。
             int othersStart = squad.Count > 0 ? 1 : 0;
             int othersCount = Math.Min(5, Math.Max(0, squad.Count - othersStart));
             if (othersCount > 0)
             {
-                float avSize = 52f;
+                float avSize = 64f;
                 float avGap = 14f;
                 float totalW = othersCount * avSize + (othersCount - 1) * avGap;
                 float startX = (450f - totalW) * 0.5f;
@@ -335,11 +314,15 @@ namespace YanyiSandpan.Presentation
                 {
                     HeroUnit hu = squad[othersStart + i];
                     if (hu == null || hu.Definition == null) continue;
-                    Image frame = ui.Box(stage, "结算阵容框_" + i, startX + i * (avSize + avGap), 642, avSize, avSize, new Color(.08f, .18f, .17f, .90f), false);
-                    UiSkin.DrawRectBorder(ui, frame.rectTransform, "框", 0, 0, avSize, avSize, 1.2f, hu.Level >= 3 ? InkWash.Gold : BattlePalette.Copper);
-                    Image port = ui.Picture(frame.transform, hu.Definition.SpriteId, 2, 2, avSize - 4, avSize - 4);
-                    port.preserveAspect = true;
-                    AppTheme.Label(ui, frame.transform, hu.Level + "阶", 0, avSize - 18, avSize - 2, 18, 12, InkWash.Gold, TextAnchor.LowerRight);
+                    var frame = GuijinTheme.Plate(ui, stage, "结算阵容框_" + i, startX + i * (avSize + avGap), 632,
+                        avSize, avSize, hu.Level >= 3 ? GuijinTheme.Finish.SelectedPortrait : GuijinTheme.Finish.Portrait, 1.65f);
+                    var port = ui.Picture(frame.transform, UiFactory.PortraitPath(hu.Definition.Id), 4, 4, avSize - 8, avSize - 8);
+                    if (port.sprite == null)
+                    {
+                        port.sprite = ui.LoadSprite(hu.Definition.SpriteId);
+                        port.color = port.sprite != null ? Color.white : Color.clear;
+                    }
+                    AppTheme.Label(ui, frame.transform, hu.Level + "阶", 0, avSize, avSize, 24, 16, InkWash.Gold, TextAnchor.MiddleCenter);
                 }
             }
         }
@@ -383,14 +366,18 @@ namespace YanyiSandpan.Presentation
             return button;
         }
 
-        private static void Stat(UiFactory ui, RectTransform parent, string title, string value, float x, float width)
+        private static void Stat(UiFactory ui, RectTransform parent, string title, string value,
+            float x, float width, string symbol)
         {
-            Image card = AppTheme.Box(ui, parent, title, x, 0, width, 108, UiFactory.Hex("F6EFE0"));
-            UiSkin.DoubleFrame(ui, card.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 4);
-            ui.Box(card.transform, "左侧色条", 4, 10, 4, 88, BattlePalette.Jade, false);
-            AppTheme.Label(ui, parent, title, x + 20, 8, width - 36, 32, 19, BattlePalette.Muted);
-            Text val = AppTheme.Label(ui, parent, value, x + 20, 38, width - 36, 62, 38, BattlePalette.Ink);
-            BattleTypography.Numeric(val, 38, BattlePalette.Ink, false);
+            if (x > 0) ui.Box(parent, "战报隔线", x - 11, 16, 1.5f, 76, GuijinTheme.Bronze, false);
+            GuijinTheme.Artifact(ui, parent, symbol, UiSkin.EmblemMeritToken, x + 7, 22, 64, "战报器物");
+            AppTheme.Label(ui, parent, title, x + 83, 6, width - 85, 34, 21, BattlePalette.Muted);
+            Text val = AppTheme.Label(ui, parent, value, x + 81, 40, width - 82, 62, 40, BattlePalette.Ink);
+            val.name = "战报读数";
+            val.fontStyle = FontStyle.Bold;
+            val.resizeTextForBestFit = true;
+            val.resizeTextMinSize = 24;
+            val.resizeTextMaxSize = 40;
         }
 
         private static string RetryTip(BattleSession session)
@@ -464,15 +451,17 @@ namespace YanyiSandpan.Presentation
             if (s.FirstClearBonus > 0) parts.Add("首通 +" + s.FirstClearBonus);
             if (s.PerfectClearBonus > 0) parts.Add("完美 +" + s.PerfectClearBonus);
             if (s.AllBossBonus > 0) parts.Add("斩将 +" + s.AllBossBonus);
-            return "本局军功 +" + s.TotalMeritEarned + "（" + string.Join("·", parts.ToArray()) + "） · 余额 ";
+            return "本局军功 +" + s.TotalMeritEarned + "　" + string.Join("  ", parts.ToArray()) + "\n余额 ";
         }
 
-        private static string FormatMeritSummary(BattleMetaSummary s)
+        private static string FormatMeritSuffix(BattleMetaSummary s)
         {
-            string line = FormatMeritPrefix(s) + s.NewMeritBalance;
-            if (s.NewlyClaimableAchievements > 0)
-                line += " · 新达 " + s.NewlyClaimableAchievements + " 项可领！";
-            return line;
+            return s.NewlyClaimableAchievements > 0 ? " · 新达 " + s.NewlyClaimableAchievements + " 项可领！" : "";
+        }
+
+        private static void ShowMerit(Text label, BattleMetaSummary summary, int from)
+        {
+            UiNumberRoll.Attach(label, from, summary.NewMeritBalance, FormatMeritPrefix(summary), FormatMeritSuffix(summary), .48f);
         }
 
         private static string PlacementName(LevelDefinition level, int id)

@@ -418,7 +418,7 @@ namespace YanyiSandpan.Domain
         public int SimulationSteps { get; private set; }
         public void Tick(float realDeltaTime)
         {
-            if (State != BattleState.Running || realDeltaTime <= 0 || float.IsNaN(realDeltaTime) || float.IsInfinity(realDeltaTime) || Rc7BlocksNextStep()) return;
+            if (State != BattleState.Running || realDeltaTime <= 0 || float.IsNaN(realDeltaTime) || float.IsInfinity(realDeltaTime) || Rc7BlocksNextStep() || (HasOrderSystem && DrillCompleted)) return;
             ElapsedSeconds += realDeltaTime;
             SpeedMask |= 1 << ((int)Speed - 1);
             accumulator += realDeltaTime;
@@ -456,13 +456,14 @@ namespace YanyiSandpan.Domain
         {
             income += level.IncomePerSecond * (double)stepMarchDelta;
             int earned = (int)(income + 0.00001); if (earned > 0) { Gold += earned; income -= earned; }
-            if (!waveActive && CurrentWave < TotalWaves && MarchTime + 0.0001f >= nextWaveAt) BeginWave();
+            if (!IsPvpMode && !waveActive && CurrentWave < TotalWaves && MarchTime + 0.0001f >= nextWaveAt) BeginWave();
             for (int i = pending.Count - 1; i >= 0; i--)
             {
                 PendingSpawn spawn = pending[i];
                 while (spawn.Remaining > 0 && MarchTime + 0.0001f >= spawn.NextAt)
                 {
-                    Spawn(IsV2Rc6 ? EndlessV2Enemies.Get(spawn.Group.EnemyId) : database.FindEnemy(spawn.Group.EnemyId), level.Routes.Find(x => x.Id == spawn.Group.RouteId), spawn.Group.HealthScale, spawn.Group.SpeedScale, 0, spawn.WaveNumber);
+                    EnemyUnit spawned = Spawn(IsV2Rc6 ? EndlessV2Enemies.Get(spawn.Group.EnemyId) : database.FindEnemy(spawn.Group.EnemyId), level.Routes.Find(x => x.Id == spawn.Group.RouteId), spawn.Group.HealthScale, spawn.Group.SpeedScale, 0, spawn.WaveNumber);
+                    if (HasOrderSystem && EnableWaveDiagnostics) OrderOnEnemySpawnedForDiag(spawned, i, spawn.Group.Delay);
                     spawn.Remaining--; spawn.NextAt += spawn.Group.Interval;
                 }
                 if (spawn.Remaining == 0)
@@ -472,7 +473,6 @@ namespace YanyiSandpan.Domain
                     TryResolveCleanWaveReward(completedSpawnWave);
                 }
             }
-            if (IsDrill && Trio == null && Endless == null) AdvanceDrill();
             AdvanceStratagemZones(delta);
             AdvanceEnemies(delta);
             if (State != BattleState.Running) return;
@@ -483,7 +483,7 @@ namespace YanyiSandpan.Domain
             AdvanceStratagemAim(delta);
             bool earlyPacing = level.WavePacing != null && level.WavePacing.Enabled && CurrentWave < TotalWaves;
             bool canEndWaveEarly = earlyPacing && Enemies.Count <= level.WavePacing.EarlyCountdownThreshold && !HasLivingBoss();
-            if (waveActive && pending.Count == 0 && (Enemies.Count == 0 || canEndWaveEarly))
+            if (!IsPvpMode && waveActive && pending.Count == 0 && (Enemies.Count == 0 || canEndWaveEarly))
             {
                 waveActive = false;
                 if (waveBenefitsPaidForWave != CurrentWave)
@@ -495,11 +495,11 @@ namespace YanyiSandpan.Domain
                 {
                     float delay = earlyPacing ? level.WavePacing.CountdownSeconds : level.Waves[CurrentWave].StartDelay;
                     nextWaveAt = MarchTime + delay;
-                    if (CheckTriggerTacticDraft(CurrentWave) && IsDrill) TryPickTactic(pendingOptionIds[0]);
-                    if (IsDrill && Trio == null) { if (Endless == null) SaveDrillWave(); else { if (V13Rules) V13OnWaveCleared(CurrentWave); if (V2Rules) V2OnWaveCleared(CurrentWave); if (IsV2Rc7) Rc7OnWaveCleared(CurrentWave); AdvanceDispatchWindow(); SaveEndlessCheckpoint(); } }
+                    CheckTriggerTacticDraft(CurrentWave);
+                    if (IsDrill && Trio == null && Endless != null) { if (V13Rules) V13OnWaveCleared(CurrentWave); if (V2Rules) V2OnWaveCleared(CurrentWave); if (IsV2Rc7) Rc7OnWaveCleared(CurrentWave); if (HasOrderSystem) OnOrderWaveCleared(CurrentWave); AdvanceDispatchWindow(); SaveEndlessCheckpoint(); }
                 }
             }
-            if (CurrentWave == TotalWaves && !waveActive && Enemies.Count == 0) Finish(BattleState.Victory);
+            if (!IsPvpMode && CurrentWave == TotalWaves && !waveActive && Enemies.Count == 0) Finish(BattleState.Victory);
         }
         private void BeginWave()
         {
@@ -507,8 +507,20 @@ namespace YanyiSandpan.Domain
             if (IsV2Rc7) Rc7OnBeginWave(wave, CurrentWave + 1);
             if (Trio != null) TuneTrioWave(wave);
             else if (Endless != null) { if (V2Rules) V2OnBeginWave(CurrentWave + 1); else { TuneEndlessWave(wave); if (V13Rules) V13OnBeginWave(wave, CurrentWave + 1); } }
+            if (HasOrderSystem && DelayLastInfantrySecondsForDiag > 0f && CurrentWave + 1 == 27)
+            {
+                for (int gi = wave.Groups.Count - 1; gi >= 0; gi--)
+                {
+                    if (wave.Groups[gi].EnemyId == "infantry" || wave.Groups[gi].EnemyId == "archer")
+                    {
+                        wave.Groups[gi].Delay += DelayLastInfantrySecondsForDiag;
+                        break;
+                    }
+                }
+            }
             CurrentWave++;
             waveActive = true;
+            if (HasOrderSystem) OnOrderBeginWave(CurrentWave);
             foreach (HeroUnit hero in Heroes) { hero.WaveBenefitUsed = 0; hero.LeakedHealUsed = false; hero.WaveSupplyPaid = 0; hero.WaveSupplyBudget = 12 + 3 * hero.Level; }
             foreach (SpawnGroup group in wave.Groups) pending.Add(new PendingSpawn { Group = group, Remaining = group.Count, NextAt = MarchTime + group.Delay, WaveNumber = CurrentWave });
             Emit("wave", null, new Point2(), new Point2(), CurrentWave, wave.Name);
@@ -520,13 +532,14 @@ namespace YanyiSandpan.Domain
             float length = 0;
             for (int i = 1; i < route.Points.Count; i++) length += Point2.Distance(route.Points[i - 1], route.Points[i]);
             int assignedWave = waveNumber > 0 ? waveNumber : CurrentWave;
-            EnemyUnit enemy = new EnemyUnit { Id = ++nextEnemyId, Definition = definition, Route = route, RouteLength = length, MaxHealth = definition.MaxHealth * healthScale, MoveSpeed = definition.Speed * speedScale, Travelled = travelled, NextAbilityAt = Time + 5 + (nextEnemyId % 3) * 1.5f, SpawnWave = assignedWave };
+            EnemyUnit enemy = new EnemyUnit { Id = ++nextEnemyId, Definition = definition, Route = route, RouteLength = length, MaxHealth = definition.MaxHealth * healthScale, MoveSpeed = definition.Speed * speedScale * route.TerrainScale, Travelled = travelled, NextAbilityAt = Time + 5 + (nextEnemyId % 3) * 1.5f, SpawnWave = assignedWave };
             enemy.Health = enemy.MaxHealth; Place(enemy);
             if (V2Rules) V2ApplyEnemyUnitStats(enemy, healthScale, speedScale);
             if (IsV2Rc6) PrepareRc6Enemy(enemy);
             Enemies.Add(enemy);
             RegisterWaveEnemySpawned(assignedWave);
             if (V13Rules) V13OnEnemySpawned(definition);
+            if (HasOrderSystem) OrderObserveEnemySpawned(enemy);
             if (!IsDrill) RegisterBossSpawn(enemy);
             foreach (HeroUnit hero in Heroes) if (hero.Definition.Skill == "supply" && hero.Level >= 2 && hero.WaveSupplyPaid == 0) PaySupply(hero, hero.WaveSupplyBudget / 2);
             if (definition.IsBoss)
@@ -569,6 +582,7 @@ namespace YanyiSandpan.Domain
                 if (IsV2Rc7) factor *= Rc7EnemyMove(enemy);
                 else if (IsV2Rc6 && enemy.Definition.IsBoss) factor *= Rc6MarchFactor(enemy);
                 if (Time < enemy.HasteUntil) factor *= 1.8f;
+                if (Time < enemy.PvpChargeHasteUntil && enemy.PvpChargeHasteFactor > 1f) factor *= enemy.PvpChargeHasteFactor;
                 if (!IsV2Rc7 && Time < enemy.WarningUntil) factor *= 0.35f;
                 if (IsRecovering(enemy)) factor *= 0.6f;
                 // 无尽兵群先冲出入口，再按兵种速度展开（V2 采用 A+C 慢速匀步进军，不做入口加速）。
@@ -580,7 +594,9 @@ namespace YanyiSandpan.Domain
                 if (FirstBreach == null) FirstBreach = LastBreach.Copy();
                 int beforeCastle = CastleHealth;
                 Enemies.Remove(enemy);
-                int loss = IsV2Rc8 ? Rc8CastleLoss(enemy) : enemy.Definition.CastleDamage;
+                int rawAfterGuard = HasOrderSystem ? ApplyOrderGuardLeak(enemy, enemy.Definition.CastleDamage) : enemy.Definition.CastleDamage;
+                int loss = IsV2Rc8 ? Rc8CastleLoss(enemy, rawAfterGuard) : rawAfterGuard;
+                if (HasOrderSystem) OrderRecordRawCastleLoss(loss);
                 CastleHealth = Math.Max(0, CastleHealth - loss);
                 if (IsV2Rc7) Rc7EnemyRemoved(enemy, false);
                 int actualLoss = beforeCastle - CastleHealth;

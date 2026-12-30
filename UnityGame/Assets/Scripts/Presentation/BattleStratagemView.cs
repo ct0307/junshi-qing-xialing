@@ -42,7 +42,10 @@ namespace YanyiSandpan.Presentation
             stratagemAimText.gameObject.SetActive(false);
 
             stratagemBarRoot = ui.Rect(StageShift.Create(ui, root, "HUD_右下", false).GetComponent<RectTransform>(), "军师下令入口", 1600, 988, 298, 90);
+            var wing = GuijinTheme.Plate(ui, stratagemBarRoot, "军师令牌底", -2, -1, 312, 92, GuijinTheme.Finish.Ink, 1.25f);
+            wing.color = new Color(1, 1, 1, .92f);
             stratagemButton = ui.Button(stratagemBarRoot, "", 0, 0, 298, 90, OnClickStratagemButton, Color.clear, 22, false);
+            GuijinTheme.Artifact(ui, stratagemButton.Rect, "command_arrow", UiSkin.StatusIconEdict, 6, 13, 64, "军令令箭");
             stratagemButton.Rect.name = "军师下令";
             UiFactory.ExpandHitArea(stratagemButton.Background, 6, 0, 6, 6);
             commandSealNormalSprite = ui.LoadSprite(UiSkin.CommandSealOrbPath);
@@ -85,7 +88,7 @@ namespace YanyiSandpan.Presentation
             BattleTypography.Display(hintLabel, 21);
             stratagemHintBubble.SetActive(false);
 
-            if (!IsDrill) BuildOnboardingUi();
+            BuildOnboardingUi();
             RefreshStratagemUi();
         }
 
@@ -99,18 +102,19 @@ namespace YanyiSandpan.Presentation
             }
             onboardingStep = 0;
             onboardingDismissed = false;
-            Image bar = ui.Box(root, "首玩引导条", 500, 96, 920, 44, new Color(InkWash.Ink.r, InkWash.Ink.g, InkWash.Ink.b, .92f), false);
-            UiSkin.DoubleFrame(ui, bar.rectTransform, BattlePalette.Copper, BattlePalette.CopperInner, false, 3);
-            onboardingText = ui.Label(bar.rectTransform, "", 20, 4, 796, 36, 20, InkWash.Silk, TextAnchor.MiddleLeft);
+            Image bar = GuijinTheme.Plate(ui, root, "首玩引导条", 500, 96, 920, 44, GuijinTheme.Finish.Ink, 1.85f);
+            bar.color = new Color(1, 1, 1, .95f);
+            GuijinTheme.Artifact(ui, bar.transform, "bamboo_scroll", UiSkin.StatusIconEdict, 12, 3, 38, "引导竹简");
+            onboardingText = ui.Label(bar.rectTransform, "", 58, 4, 756, 36, 21, InkWash.Silk, TextAnchor.MiddleLeft);
             onboardingText.gameObject.name = "首玩引导文案";
             UiButton skip = ui.Button(bar.rectTransform, "跳过", 828, 5, 78, 34, () =>
             {
                 GameAudio.Button();
                 CompleteOnboarding(false);
-            }, InkWash.Glass, 17, false);
+            }, Color.clear, 19, false);
             skip.Rect.name = "首玩引导跳过";
             BattleTypography.Flat(skip.Background);
-            UiSkin.ButtonRim(ui, skip, false);
+            ui.Box(bar.rectTransform, "跳过分隔", 821, 10, 1.5f, 24, GuijinTheme.Bronze, false);
             UiFactory.ExpandHitArea(skip.Background, 10);
             skip.Label.color = InkWash.Gold;
             onboardingBanner = bar.gameObject;
@@ -143,14 +147,14 @@ namespace YanyiSandpan.Presentation
             onboardingBanner.SetActive(true);
             if (onboardingStep == 0)
                 onboardingText.text = Session.IsFreePrepDeployment
-                    ? "新手引导 1/3 · 布阵：点右下「一键布阵」或拖武将到玉石阵台（备战期全员免费）"
-                    : "新手引导 1/3 · 部署：先点下方将册武将，再点道路旁绿点空位出阵";
+                    ? "新手引导 1/3 · 布阵　点「一键布阵」或拖武将到阵台，备战免费"
+                    : "新手引导 1/3 · 部署　点选下方武将，再点路边的绿色空位";
             else if (onboardingStep == 1)
                 onboardingText.text = (autoFormationIntro ? "新手引导 1/2 · 已自动布阵" : "新手引导 2/3 · 升阶") + "　点选守将，再点「升阶」解锁新能力";
             else if (Session.State == BattleState.Preparation)
-                onboardingText.text = (autoFormationIntro ? "新手引导 2/2" : "新手引导 3/3") + " · 开战　点右上「开战」迎敌，攒满右下「令」印即可施放「" + Session.GetStratagemDisplayName() + "」";
+                onboardingText.text = (autoFormationIntro ? "新手引导 2/2" : "新手引导 3/3") + " · 开战　点右上「开战」，令印蓄满可施放「" + Session.GetStratagemDisplayName() + "」";
             else
-                onboardingText.text = (autoFormationIntro ? "新手引导 2/2" : "新手引导 3/3") + " · 下令　击退敌军攒满右下「令」印，点击施放「" + Session.GetStratagemDisplayName() + "」";
+                onboardingText.text = (autoFormationIntro ? "新手引导 2/2" : "新手引导 3/3") + " · 下令　击退敌军，点亮右下令印后施放「" + Session.GetStratagemDisplayName() + "」";
         }
 
         public bool CancelStratagemAiming()
@@ -235,7 +239,7 @@ namespace YanyiSandpan.Presentation
             stratagemTitle.text = aiming ? "点选落点" : name;
             stratagemStatus.text = aiming
                 ? Session.StratagemAimRemaining.ToString("0.0") + "s"
-                : ready ? (IsDrill ? "自动下令" : "军令已满")
+                : ready ? "军令已满"
                 : Session.IsFinalWaveChargeBoosted ? Session.StratagemCharge + "%↑"
                 : Session.StratagemCharge + "/" + Session.StratagemMaxCharge;
 
@@ -262,7 +266,7 @@ namespace YanyiSandpan.Presentation
             stratagemStatus.color = aiming ? InkWash.Jade : InkWash.Gold;
             stratagemFill.color = ready ? Color.Lerp(InkWash.Gold, Color.white, .5f + .5f * Mathf.Sin(uiClock * 6f)) : InkWash.Gold;
 
-            bool shouldShowHint = !IsDrill && level.Id == "huangjin" && ready && Session.State == BattleState.Running &&
+            bool shouldShowHint = level.Id == "huangjin" && ready && Session.State == BattleState.Running &&
                                   !aiming && !stratagemHintShownThisRun &&
                                   (SuppressStratagemHintPersistence || PlayerPrefs.GetInt("yanyi.relief.stratagem_hint_shown", 0) == 0);
             if (stratagemHintBubble != null) stratagemHintBubble.SetActive(shouldShowHint);

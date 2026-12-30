@@ -9,13 +9,13 @@ namespace YanyiSandpan.Presentation
     public sealed partial class EndlessStage
     {
         private const int Rc7CaptainMode = 11, Rc7DecisionMode = 12, Rc7TeachingMode = 13;
-        private bool IsRc7 { get { return Session != null && Session.IsV2Rc7; } }
         private int rc7ConfirmCaptain = -1, rc7DecisionPick = -1, rc7PracticeFirst = -1;
         private readonly List<EnemyUnit> rc7Threats = new List<EnemyUnit>(2);
         private readonly List<EnemyUnit> rc7Support = new List<EnemyUnit>(3);
         private readonly List<EnemyUnit> rc7Urgent = new List<EnemyUnit>(2);
         private readonly Text[] rc8Warnings = new Text[2];
         private Image rc8FocusRing;
+        private Text rc9FocusLabel;
         private Text rc8CastleNotice;
         private float rc8CastleUntil;
         private readonly Text[] rc7Marks = new Text[5];
@@ -39,11 +39,26 @@ namespace YanyiSandpan.Presentation
             { "炸倒三兵触发快射", "重炮穿盾补伤" }
         };
 
+        private bool captainHintSeen;
+
         private void Rc7ShopControls()
         {
             int h = Session.Rc7CaptainHero;
             if (h < 0)
-                Button(popup, "立为主将", 128, 40, 270, 72, () => { rc7ConfirmCaptain = -1; Show(Rc7CaptainMode); }, false, 26);
+            {
+                Button(popup, "立为主将", 128, 20, 254, 66, () =>
+                {
+                    captainHintSeen = true;
+                    rc7ConfirmCaptain = -1;
+                    Show(Rc7CaptainMode);
+                }, false, 26);
+                Type(popup, "免费指定　觉醒后 4 张传艺 / 7 张专精 / 10 张协力", 128, 87, 540, 36, 20, PaleJade, TextAnchor.MiddleLeft);
+                if (!captainHintSeen && draft.Roster.Count > 0 && draft.V2.Heroes[draft.Roster[0]].Rc7PaidCards >= 2)
+                {
+                    captainHintSeen = true;
+                    Type(popup, "推荐", 388, 29, 78, 46, 23, gold).name = "立将提示";
+                }
+            }
             else
             {
                 int paid = draft.V2.Heroes[h].Rc7PaidCards;
@@ -72,12 +87,12 @@ namespace YanyiSandpan.Presentation
                 Image frame = ui.Box(popup, "主将确认书", 410, 246, 1100, 566, Color.white, false);
                 Rc8Frame(frame);
                 var panel = frame.rectTransform;
-                var wash = ui.Picture(panel, "Game/UiSkin/cover_mountain_wash", 16, 16, 1068, 534);
+                var wash = ui.Picture(panel, IsGuijin ? "Game/Guijin/Lakeside" : "Game/UiSkin/cover_mountain_wash", 16, 16, 1068, 534);
                 wash.preserveAspect = false;
                 wash.color = new Color(.60f, .77f, .64f, .36f);
                 Image portrait = ui.Box(panel, "主将候选立绘", 230, 280, 394, 474, Color.white, false);
                 Pivot(portrait.rectTransform);
-                portrait.sprite = ui.LoadSprite(UiSkin.HeroShowcasePath(def.Id)) ?? Look(hero, draft.Awaken[hero]);
+                portrait.sprite = IsGuijin ? Look(hero, draft.Awaken[hero]) : ui.LoadSprite(UiSkin.HeroShowcasePath(def.Id)) ?? Look(hero, draft.Awaken[hero]);
                 portrait.preserveAspect = true;
                 Line(panel, 442, 70, 2, 422, Bronze);
                 Type(panel, EndlessV2Defs.SpecialtyTag(hero) + "　" + EndlessRoster.Tags[hero], 464, 54, 584, 48, 26, PaleJade);
@@ -145,10 +160,8 @@ namespace YanyiSandpan.Presentation
         {
             frame.sprite = ui.LoadSprite(UiSkin.FrameDark9Slice);
             frame.type = Image.Type.Sliced;
-            frame.pixelsPerUnitMultiplier = 2f;
             frame.color = Color.white;
-            Vector2 size = frame.rectTransform.sizeDelta;
-            ui.Box(frame.transform, "墨青衬底", 14, 14, size.x - 28, size.y - 28, UiFactory.Hex("102A28"), false);
+            GuijinTheme.LinePanel(ui, frame, GuijinTheme.Ink);
         }
 
         private void Rc7UpgradeOption(int index, string title, string art, string tag, string description, Action select)
@@ -164,11 +177,18 @@ namespace YanyiSandpan.Presentation
             b.Rect.name = "军议战术_" + index;
             if (!ReduceFlash) UiCardHover.Attach(b.Rect.gameObject, 8f, 1.018f);
             Rc8Frame(b.Background);
-            var wash = ui.Picture(b.Rect, "Game/UiSkin/cover_mountain_wash", 14, 264, 432, 242);
+            var wash = ui.Picture(b.Rect, IsGuijin ? "Game/Guijin/Lakeside" : "Game/UiSkin/cover_mountain_wash", 14, 264, 432, 242);
             wash.preserveAspect = false;
             wash.color = new Color(.42f, .61f, .53f, .25f);
             string path = art.Length == 2 ? UiSkin.EndlessSkillArtRoot + "skill_art_" + art : UiSkin.CommercialRoot + art;
             var picture = ui.Picture(b.Rect, path, 230, 136, 330, 220);
+            if (IsGuijin)
+            {
+                // 军令与对应战斗意象保持一致。
+                int spirit = art == "07" ? 5 : art == "01" ? 7 : art == "05" ? 10 :
+                    art == "08" ? 9 : art == "02" ? 11 : art == "03" ? 0 : art == "emblem_branch_synergy" ? 2 : 4;
+                picture.sprite = LoadV2SignatureSprite(spirit, 2);
+            }
             Pivot(picture.rectTransform);
             picture.name = "军议插画";
             Line(b.Rect, 65, 249, 330, 2, Bronze);
@@ -188,6 +208,12 @@ namespace YanyiSandpan.Presentation
             int wave = Session.Rc7DecisionWave;
             InkHeading(wave == 0 ? "深 修" : "第 " + wave + " 波 · 战 术 军 议", 104);
             Type(popup, wave == 0 ? "选择一位已觉醒武将" : "免费选择 · 不占研习槽", 480, 235, 960, 62, 29, silk);
+            if (HasOrdersUI && wave > 0)
+            {
+                string councilInfo = BuildRc11CouncilSummary(wave);
+                if (!string.IsNullOrEmpty(councilInfo))
+                    Type(popup, councilInfo, 180, 274, 1560, 32, 20, PaleJade);
+            }
             int awakened = draft.Roster.FindAll(h => draft.Awaken[h] > 0).Count;
             if (rc7DecisionPick == 1 && (wave == 18 || wave == 0 || wave == 42))
             {
@@ -313,7 +339,7 @@ namespace YanyiSandpan.Presentation
 
         private bool TryRc8Focus(Vector2 at)
         {
-            if (!IsRc7 || appSuspended || mode != 0 || Session.State != BattleState.Running ||
+            if (!IsV2 || appSuspended || mode != 0 || Session.State != BattleState.Running ||
                 (inspection && inspection.gameObject.activeSelf)) return false;
             int candidate = 0;
             float best = float.PositiveInfinity;
@@ -326,10 +352,11 @@ namespace YanyiSandpan.Presentation
                 Vector2 foot = t.Root.anchoredPosition + view.anchoredPosition;
                 foot.y = -foot.y;
                 Vector2 label = boss ? t.Warn.rectTransform.anchoredPosition : Vector2.zero;
-                Vector2 bar = boss ? new Vector2(label.x + 88, -label.y + 31) : foot - Vector2.up * t.Scale * .82f;
+                Vector2 bar = boss ? new Vector2(label.x + BossNameWidth * .5f, -label.y + BossPlateHeight * .5f)
+                    : foot - Vector2.up * t.Scale * .82f;
                 Vector2 delta = at - bar;
                 float score;
-                if (Mathf.Abs(delta.x) <= (boss ? 86 : 30) && Mathf.Abs(delta.y) <= (boss ? 31 : 12))
+                if (Mathf.Abs(delta.x) <= (boss ? BossNameWidth * .5f - 2 : 30) && Mathf.Abs(delta.y) <= (boss ? BossPlateHeight * .5f : 12))
                     score = delta.sqrMagnitude;
                 else
                 {
@@ -344,7 +371,9 @@ namespace YanyiSandpan.Presentation
                 candidate = e.Id;
             }
             if (candidate == 0 || !Session.SetRc7FocusEnemy(candidate)) return false;
-            GameAudio.Button();
+            telemetryManualFocusCount++;
+            if (Session.Rc7FocusEnemyId == candidate) GameAudio.PlayGuijinFocus();
+            else GameAudio.Button();
             return true;
         }
 
@@ -353,11 +382,28 @@ namespace YanyiSandpan.Presentation
             Troop focus;
             if (troops.TryGetValue(Session.Rc7FocusEnemyId, out focus) && focus.Unit.Health > 0 && focus.Unit.Progress < 1)
             {
+                bool counterWindow = Session.IsRc9FocusCounterWindow(focus.Unit);
                 rc8FocusRing.enabled = true;
+                rc8FocusRing.color = counterWindow ? UiFactory.Hex("FFD35A") : UiFactory.Hex("FF573C");
                 rc8FocusRing.rectTransform.anchoredPosition = focus.Root.anchoredPosition;
                 rc8FocusRing.rectTransform.sizeDelta = focus.Unit.Definition.IsBoss ? new Vector2(184, 62) : new Vector2(100, 36);
+                if (rc9FocusLabel != null)
+                {
+                    rc9FocusLabel.enabled = IsV2;
+                    if (rc9FocusLabel.enabled)
+                    {
+                        rc9FocusLabel.text = counterWindow ? "集火破招 +32%" : "全军集火 +18%";
+                        rc9FocusLabel.color = counterWindow ? UiFactory.Hex("FFE27A") : UiFactory.Hex("FFB09E");
+                        Vector2 foot = focus.Root.anchoredPosition;
+                        rc9FocusLabel.rectTransform.anchoredPosition = new Vector2(foot.x, foot.y + (focus.Unit.Definition.IsBoss ? 128f : 74f));
+                    }
+                }
             }
-            else rc8FocusRing.enabled = false;
+            else
+            {
+                rc8FocusRing.enabled = false;
+                if (rc9FocusLabel != null) rc9FocusLabel.enabled = false;
+            }
             for (int i = 0; i < rc8Warnings.Length; i++)
             {
                 Text label = rc8Warnings[i];
@@ -368,7 +414,9 @@ namespace YanyiSandpan.Presentation
                 if (!e.Definition.IsBoss || e.WarningUntil <= Session.Time || e.Progress >= 1 ||
                     !troops.TryGetValue(e.Id, out t)) continue;
                 label.enabled = true;
-                label.rectTransform.anchoredPosition = t.Warn.rectTransform.anchoredPosition + new Vector2(0, -62);
+                label.alignment = t.WarningAbove ? TextAnchor.LowerCenter : TextAnchor.UpperCenter;
+                label.rectTransform.anchoredPosition = t.Warn.rectTransform.anchoredPosition
+                    + new Vector2(0, t.WarningAbove ? BossWarningHeight : -BossPlateHeight);
                 label.text = e.Rc7SkillName + " " + (e.WarningUntil - Session.Time).ToString("0.0") + "秒";
                 if (e.Definition.Id == "boss_dong_zhuo") label.text += "\n回血 " + e.Rc7HealStacks * 2 + "%";
             }
@@ -393,9 +441,13 @@ namespace YanyiSandpan.Presentation
             rim.effectColor = UiFactory.Hex("FFBA45");
             rim.effectDistance = new Vector2(1.8f, 1.6f);
             rc8FocusRing.enabled = false;
+            rc9FocusLabel = Type(rc7Readouts, "", 0, 0, 210, 32, 22, UiFactory.Hex("FFB09E"), TextAnchor.MiddleCenter);
+            rc9FocusLabel.raycastTarget = false;
+            rc9FocusLabel.enabled = false;
+            InkShadow(rc9FocusLabel);
             for (int i = 0; i < rc8Warnings.Length; i++)
             {
-                var warning = Type(rc7Readouts, "", 0, 0, 176, 68, 22, UiFactory.Hex("FFD37F"), TextAnchor.UpperCenter);
+                var warning = Type(rc7Readouts, "", 0, 0, BossNameWidth, BossWarningHeight, 22, UiFactory.Hex("FFD37F"), TextAnchor.UpperCenter);
                 warning.enabled = false;
                 InkShadow(warning);
                 rc8Warnings[i] = warning;
@@ -422,7 +474,7 @@ namespace YanyiSandpan.Presentation
 
         private void UpdateRc7Readouts()
         {
-            if (!IsRc7) { if (rc7Readouts) rc7Readouts.gameObject.SetActive(false); return; }
+            if (!IsV2) { if (rc7Readouts) rc7Readouts.gameObject.SetActive(false); return; }
             if (!rc7Readouts) BuildRc7Readouts();
             rc7Readouts.gameObject.SetActive(mode == 0);
             Session.GetRc7Threats(rc7Threats);
@@ -459,8 +511,11 @@ namespace YanyiSandpan.Presentation
                     Troop boss;
                     if (!threat.Definition.IsBoss || !troops.TryGetValue(threat.Id, out boss)) continue;
                     Vector2 plate = boss.Warn.rectTransform.anchoredPosition;
-                    if (Mathf.Abs(plate.x + 88 - at.x) < 148 && top + 32 > -plate.y && top < 126 - plate.y)
-                        top = Mathf.Max(110, -plate.y - 42);
+                    bool above = boss.WarningAbove && threat.WarningUntil > Session.Time;
+                    float start = -plate.y - (above ? BossWarningHeight : 0);
+                    float end = -plate.y + (above ? BossPlateHeight : BossBlockHeight);
+                    if (Mathf.Abs(plate.x + 88 - at.x) < 148 && top + 32 > start && top < end)
+                        top = above ? end + 6 : Mathf.Max(110, start - 42);
                 }
                 Position(rc7Marks[i].rectTransform, new Vector2(Mathf.Clamp(at.x - 85, 18, 1732), top));
                 rc7Marks[i].text = i >= 2 ? Rc7SupportIcon(e.Definition.Id) :

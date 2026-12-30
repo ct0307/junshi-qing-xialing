@@ -6,30 +6,16 @@ using YanyiSandpan.Domain;
 
 namespace YanyiSandpan.Presentation
 {
-    // 商业级国风「军略阵图」：左侧四脉连线兵书星图（12 枚 Google Flow 专属纹章节点）+ 右侧暖宣纸雕花卷轴单点详卡。
+    // 左侧查看四脉军略与当前等级，右侧比较研习前后的效果。
     public static class MetaDoctrineView
     {
-        private static readonly Color DeepInk = UiFactory.Hex("0B2223");
+        private static readonly Color DeepInk = GuijinTheme.Night;
         private static readonly Color PaperMuted = UiFactory.Hex("5A4A36");
         private static readonly Color PaperCard = UiFactory.Hex("EFE6CF");
 
         public static void Build(RectTransform root, GameFlow game, UiFactory ui, GameDatabase database, MetaProfileService meta)
         {
-            UiSkin.PageBackdrop(ui, root, true);
-            Image ground = AppTheme.Box(ui, root, "军略底色", 0, 0, 1920, 1080, new Color(.020f, .072f, .076f, .92f));
-            StageBleed.Attach(ground, true);
-            InkWash.Fade(ui, root, "页眉墨韵", 0, 1920, 480, true, true);
-            Image bar = AppTheme.Box(ui, root, "绘卷页眉底", 0, 0, 1920, 118, InkWash.Glass);
-            StageBleed.Attach(bar, false);
-
-            UiButton backBtn = AppTheme.Button(ui, root, "‹ 返回", 48, 25, 144, 68, game.ShowMainMenu, InkWash.Glass, 26);
-            backBtn.Rect.name = "军略返回";
-            UiSkin.ApplyButtonSkin(ui, backBtn, UiSkin.BtnInk9Slice, 1.15f);
-            backBtn.Background.color = new Color(1, 1, 1, .01f);
-            backBtn.Label.color = InkWash.Silk;
-            UiFactory.ExpandHitArea(backBtn.Background, 12);
-
-            AppTheme.Title(ui, root, "军略阵图 · 兵书演武", 220, 18, 520, 80, 44, InkWash.Silk);
+            GuijinTheme.PageHeader(ui, root, "军略阵图 · 兵书演武", game.ShowMainMenu, "军略返回");
 
             // 顶栏右侧：玉璧军功胶囊 + 净阵切换 + 免费重置
             Text meritText = UiSkin.MeritCapsule(ui, root, "军略余额胶囊", 760, 26, 316, 66, "军功  0", "军略余额文本");
@@ -39,8 +25,8 @@ namespace YanyiSandpan.Presentation
             if (database != null && database.Meta != null && database.Meta.Doctrines != null && database.Meta.Doctrines.Count > 0)
                 selectedDoctrineId = database.Meta.Doctrines[0].Id;
 
-            Text feedbackText = AppTheme.Label(ui, root, "点选左侧兵书星图节点查看详情并研习，随时可免费一键洗点或切净阵挑战。",
-                48, 126, 1824, 34, 20, InkWash.Gold);
+            Text feedbackText = AppTheme.Label(ui, root, "选择兵书查看效果，金色加号表示军功足够。",
+                58, 123, 1810, 40, 24, InkWash.Gold);
             feedbackText.gameObject.name = "军略提示文本";
 
             UiButton toggleModeBtn = AppTheme.Button(ui, root, "", 1100, 24, 376, 70, () =>
@@ -48,7 +34,7 @@ namespace YanyiSandpan.Presentation
                 if (meta == null) return;
                 meta.SetDoctrineEnabled(!meta.DoctrineEnabled);
                 if (refreshAll != null) refreshAll();
-            }, BattlePalette.Jade, 23);
+            }, BattlePalette.Jade, 25);
             toggleModeBtn.Rect.name = "军略净阵开关";
             UiFactory.ExpandHitArea(toggleModeBtn.Background, 8);
 
@@ -61,7 +47,7 @@ namespace YanyiSandpan.Presentation
                     feedbackText.text = "已免费重置全部军略，全额返还 " + refunded + " 军功！";
                     if (refreshAll != null) refreshAll();
                 }
-            }, BattlePalette.Mist, 23);
+            }, InkWash.Ink, 25);
             resetBtn.Rect.name = "军略免费重置";
             UiFactory.ExpandHitArea(resetBtn.Background, 8);
 
@@ -76,16 +62,13 @@ namespace YanyiSandpan.Presentation
             RectTransform detailContent = ui.Rect(detailPanel, "详卡内容层", 40, 36, 546, 718);
 
             // 底部实时总览胶囊
-            Image footer = ui.Box(root, "军略总览底", 48, 974, 1824, 70, Color.white, false);
-            Sprite footCap = ui.LoadSprite(UiSkin.PillCapsule9Slice);
-            if (footCap != null) { footer.sprite = footCap; footer.type = Image.Type.Sliced; footer.pixelsPerUnitMultiplier = 1.15f; }
-            else { footer.color = DeepInk; UiSkin.DrawRectBorder(ui, footer.rectTransform, "总览边", 0, 0, 1824, 70, 1.5f, BattlePalette.Copper); }
+            GuijinTheme.Plate(ui, root, "军略总览底", 48, 974, 1824, 70, GuijinTheme.Finish.Ink, 1.15f);
             Text footerText = AppTheme.Label(ui, root, "", 76, 978, 1768, 62, 21, InkWash.Silk);
             footerText.gameObject.name = "军略总览文本";
 
             string[] branchKeys = { "offense", "economy", "stratagem", "synergy" };
             string[] branchTitles = { "兵法", "军政", "策令", "合击" };
-            string[] branchSubs = { "锋芒破敌", "富国固防", "奇谋连发", "势如破竹" };
+
             Color[] branchAccents = { BattlePalette.Danger, BattlePalette.FactionQun, BattlePalette.FactionWei, BattlePalette.FactionShu };
 
             refreshAll = () =>
@@ -109,9 +92,9 @@ namespace YanyiSandpan.Presentation
                 toggleModeBtn.Label.text = enabled ? "军略生效中（点切净阵）" : "净阵挑战中（点启军略）";
 
                 resetBtn.Button.interactable = !readOnly && invested > 0;
-                UiSkin.ApplyButtonSkin(ui, resetBtn, (!readOnly && invested > 0) ? UiSkin.BtnMist9Slice : UiSkin.BtnInk9Slice, 1.1f);
+                UiSkin.ApplyButtonSkin(ui, resetBtn, UiSkin.BtnInk9Slice, 1.1f);
                 resetBtn.Background.color = new Color(1, 1, 1, .01f);
-                resetBtn.Label.color = (!readOnly && invested > 0) ? BattlePalette.Ink : BattlePalette.Muted;
+                resetBtn.Label.color = (!readOnly && invested > 0) ? InkWash.Gold : GuijinTheme.Mist;
                 resetBtn.Label.text = invested > 0 ? "免费重置（返 " + invested + "）" : "免费重置（未投入）";
 
                 MetaConfig config = database == null ? null : database.Meta;
@@ -130,12 +113,12 @@ namespace YanyiSandpan.Presentation
                 for (int b = 0; b < branchKeys.Length; b++)
                 {
                     float rowTop = 2f + b * rowH;
-                    float cy = rowTop + 74f;
+                    float cy = rowTop + 66f;
                     Color accent = branchAccents[b];
 
                     // 轨道微底纹（区分四条兵书脉络）
                     Image trackBand = AppTheme.Box(ui, mapCanvas, "脉络底_" + branchKeys[b], 8, rowTop + 4, 1072, 160,
-                        new Color(accent.r, accent.g, accent.b, .085f));
+                        new Color(accent.r, accent.g, accent.b, selectedDef != null && selectedDef.Branch == branchKeys[b] ? .20f : .055f));
                     UiSkin.DrawRectBorder(ui, trackBand.rectTransform, "脉络细线", 0, 0, 1072, 160, 1f,
                         new Color(BattlePalette.Copper.r, BattlePalette.Copper.g, BattlePalette.Copper.b, .22f));
 
@@ -168,8 +151,8 @@ namespace YanyiSandpan.Presentation
                     // 左侧分支主徽章
                     UiSkin.Icon(ui, mapCanvas, UiSkin.BranchEmblemPath(branchKeys[b]), branchCenterX - 44f, cy - 52f, 88f,
                         enabled ? Color.white : new Color(.7f, .7f, .7f, .85f), "分支纹章_" + branchKeys[b]);
-                    AppTheme.Title(ui, mapCanvas, branchTitles[b], 24, cy + 36f, 176, 30, 23, anyInBranch && enabled ? InkWash.Gold : InkWash.Silk, TextAnchor.MiddleCenter);
-                    AppTheme.Label(ui, mapCanvas, branchSubs[b], 24, cy + 62f, 176, 22, 15, BattlePalette.CopperInner, TextAnchor.MiddleCenter);
+                    AppTheme.Title(ui, mapCanvas, branchTitles[b], 16, cy + 41f, 176, 44, 29, anyInBranch && enabled ? InkWash.Gold : InkWash.Silk, TextAnchor.MiddleCenter);
+
 
                     // 3 枚可点击星图纹章节点
                     for (int n = 0; n < nodes.Count && n < 3; n++)
@@ -209,27 +192,27 @@ namespace YanyiSandpan.Presentation
                         // 右上角可升级金点标记 / 满级金星
                         if (isMax)
                         {
-                            Image star = ui.Circle(nodeBtn.Rect, "满级徽", nodeSize - 26, 2, 26, 26, InkWash.Gold);
-                            AppTheme.Title(ui, star.rectTransform, "满", 0, 0, 26, 26, 15, DeepInk, TextAnchor.MiddleCenter);
+                            Image star = ui.Circle(nodeBtn.Rect, "满级徽", nodeSize - 22, 0, 34, 34, InkWash.Gold);
+                            AppTheme.Title(ui, star.rectTransform, "满", 0, 0, 34, 34, 20, DeepInk, TextAnchor.MiddleCenter);
                         }
                         else if (canAfford)
                         {
-                            Image plus = ui.Circle(nodeBtn.Rect, "可升标", nodeSize - 26, 2, 26, 26, BattlePalette.Danger);
-                            AppTheme.Title(ui, plus.rectTransform, "+", 0, -1, 26, 26, 20, InkWash.Silk, TextAnchor.MiddleCenter);
+                            Image plus = ui.Circle(nodeBtn.Rect, "可升标", nodeSize - 20, 0, 30, 30, InkWash.Gold);
+                            AppTheme.Title(ui, plus.rectTransform, "+", 0, -1, 30, 30, 24, DeepInk, TextAnchor.MiddleCenter);
                         }
 
                         // 节点下方名称 + 等级刻度条
-                        Text nTitle = AppTheme.Title(ui, mapCanvas, def.Name, nx - 110f, cy + 54f, 220f, 28f, 20,
+                        Text nTitle = AppTheme.Title(ui, mapCanvas, def.Name, nx - 110f, cy + 52f, 220f, 36f, 24,
                             isSelected ? InkWash.Gold : InkWash.Silk, TextAnchor.MiddleCenter);
                         nTitle.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, .75f);
 
-                        float pipArea = 104f;
+                        float pipArea = 132f;
                         float pipGap = 4f;
                         float pipW = (pipArea - pipGap * Math.Max(0, def.MaxLevel - 1)) / Math.Max(1, def.MaxLevel);
                         for (int p = 0; p < def.MaxLevel; p++)
                         {
-                            AppTheme.Box(ui, mapCanvas, "点_" + p, nx - pipArea * 0.5f + p * (pipW + pipGap), cy + 84f, pipW, 6f,
-                                p < curLv ? (enabled ? InkWash.Gold : BattlePalette.CopperInner) : new Color(.08f, .16f, .15f, .92f));
+                            AppTheme.Box(ui, mapCanvas, "点_" + p, nx - pipArea * 0.5f + p * (pipW + pipGap), cy + 91f, pipW, 7f,
+                                p < curLv ? (enabled ? InkWash.Gold : BattlePalette.CopperInner) : new Color(.38f, .46f, .50f, .66f));
                         }
                     }
                 }
@@ -247,9 +230,9 @@ namespace YanyiSandpan.Presentation
                     aura.raycastTarget = false;
                     UiSkin.Icon(ui, detailContent, UiSkin.DoctrineNodeIconPath(selectedDef.Id), 193, 24, 160, Color.white, "详卡主纹章");
 
-                    Image tagPill = AppTheme.Box(ui, detailContent, "分支签", 183, 194, 180, 34, BattlePalette.Jade);
-                    AppTheme.Label(ui, tagPill.transform, selectedDef.BranchName + "  ·  Lv " + curLv + " / " + selectedDef.MaxLevel,
-                        0, 0, 180, 34, 19, InkWash.Silk, TextAnchor.MiddleCenter);
+                    Image tagPill = AppTheme.Box(ui, detailContent, "分支签", 158, 190, 230, 40, BattlePalette.Jade);
+                    AppTheme.Label(ui, tagPill.transform, selectedDef.BranchName + "  ·  " + curLv + " / " + selectedDef.MaxLevel,
+                        0, 0, 230, 40, 23, InkWash.Silk, TextAnchor.MiddleCenter);
 
                     AppTheme.Title(ui, detailContent, selectedDef.Name, 20, 236, 506, 52, 38, BattlePalette.Ink, TextAnchor.MiddleCenter);
 
@@ -267,28 +250,29 @@ namespace YanyiSandpan.Presentation
                     // 宣纸说明区
                     Image descCard = AppTheme.Box(ui, detailContent, "兵书说明卡", 22, 334, 502, 118, PaperCard);
                     UiSkin.DrawRectBorder(ui, descCard.rectTransform, "说明边", 0, 0, 502, 118, 1.2f, BattlePalette.Copper);
-                    AppTheme.Label(ui, descCard.transform, "兵书要义", 18, 10, 466, 28, 18, PaperMuted);
-                    AppTheme.Label(ui, descCard.transform, selectedDef.Summary, 18, 42, 466, 66, 23, BattlePalette.Ink, TextAnchor.UpperLeft);
+                    AppTheme.Label(ui, descCard.transform, "兵书要义", 18, 10, 466, 30, 21, PaperMuted);
+                    AppTheme.Label(ui, descCard.transform, selectedDef.Summary, 18, 42, 466, 70, 25, BattlePalette.Ink, TextAnchor.UpperLeft);
 
                     // 当前 vs 下级对比双框
                     Image curBox = AppTheme.Box(ui, detailContent, "当前效果卡", 22, 470, 240, 106, PaperCard);
                     UiSkin.DrawRectBorder(ui, curBox.rectTransform, "当前边", 0, 0, 240, 106, 1.2f, BattlePalette.Copper);
                     bool doctrineOn = meta == null || meta.DoctrineEnabled;
-                    AppTheme.Label(ui, curBox.transform, doctrineOn ? "当前生效" : "当前净阵（未启用）", 14, 10, 212, 28, 18, PaperMuted, TextAnchor.MiddleCenter);
+                    AppTheme.Label(ui, curBox.transform, doctrineOn ? "当前生效" : "当前净阵（未启用）", 14, 10, 212, 32, 22, PaperMuted, TextAnchor.MiddleCenter);
                     AppTheme.Title(ui, curBox.transform, FormatEffectValue(selectedDef, curLv), 14, 42, 212, 52, 34, BattlePalette.Jade, TextAnchor.MiddleCenter);
 
                     AppTheme.Title(ui, detailContent, "›", 262, 496, 22, 50, 32, BattlePalette.CopperRim, TextAnchor.MiddleCenter);
 
                     Image nxtBox = AppTheme.Box(ui, detailContent, "下级效果卡", 284, 470, 240, 106, PaperCard);
                     UiSkin.DrawRectBorder(ui, nxtBox.rectTransform, "下级边", 0, 0, 240, 106, 1.2f, isMax ? BattlePalette.Leaf : BattlePalette.Danger);
-                    AppTheme.Label(ui, nxtBox.transform, isMax ? "最高境界" : "研习后达到", 14, 10, 212, 28, 18, PaperMuted, TextAnchor.MiddleCenter);
+                    AppTheme.Label(ui, nxtBox.transform, isMax ? "最高境界" : "研习后达到", 14, 10, 212, 32, 22, PaperMuted, TextAnchor.MiddleCenter);
                     AppTheme.Title(ui, nxtBox.transform, isMax ? "已臻圆满" : FormatEffectValue(selectedDef, curLv + 1),
                         14, 42, 212, 52, isMax ? 28 : 34, isMax ? BattlePalette.Jade : BattlePalette.Danger, TextAnchor.MiddleCenter);
 
                     // 唯一朱砂主行动按钮（保持确定性对象名「升级军略_<id>」兼容测试与自动化）
                     string capId = selectedDef.Id;
                     string capName = selectedDef.Name;
-                    string btnLabel = isMax ? "已臻满级" : ("研习兵书  ·  " + nextCost + " 军功");
+                    string btnLabel = readOnly ? "高版本存档只读" : isMax ? "已臻满级"
+                        : canAfford ? "研习兵书  ·  " + nextCost + " 军功" : "还差 " + (nextCost - balance) + " 军功";
                     UiButton upBtn = AppTheme.Button(ui, detailContent, btnLabel, 22, 608, 502, 82, () =>
                     {
                         if (meta == null) return;
@@ -309,7 +293,7 @@ namespace YanyiSandpan.Presentation
                     UiSkin.ApplyButtonSkin(ui, upBtn, canAfford ? UiSkin.BtnCrimson9Slice : UiSkin.BtnInk9Slice, 1.05f);
                     upBtn.Background.color = new Color(1, 1, 1, .01f);
                     upBtn.Button.interactable = canAfford;
-                    upBtn.Label.color = canAfford ? InkWash.Silk : BattlePalette.CopperInner;
+                    upBtn.Label.color = canAfford ? InkWash.Silk : GuijinTheme.Mist;
 
                     if (isMax)
                         UiSkin.MeritStamp(ui, detailContent, 372, 16, 146, "满级");

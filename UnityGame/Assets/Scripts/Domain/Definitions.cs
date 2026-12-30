@@ -54,6 +54,8 @@ namespace YanyiSandpan.Domain
         public int CastleDamage;
         public int GoldReward;
         public bool IsBoss;
+        public bool IsScout;
+        public float RevealRadius;
     }
 
     [Serializable]
@@ -61,6 +63,8 @@ namespace YanyiSandpan.Domain
     {
         public string Id;
         public List<Point2> Points = new List<Point2>();
+        // 仅用于战役地形副本，不写入配置和历史回放。
+        internal float TerrainScale = 1f;
     }
 
     [Serializable]
@@ -70,6 +74,7 @@ namespace YanyiSandpan.Domain
         public Point2 Position;
         // 地形标签：vantage（湾心聚阵）、lone（孤峰瞭望）、flank（关隘侧翼），旧版为空。
         public string TerrainTag;
+        public bool IsAmbushSpot;
     }
 
     [Serializable]
@@ -161,6 +166,14 @@ namespace YanyiSandpan.Domain
     [Serializable]
     public class LevelDefinition
     {
+        internal LevelDefinition CopyForTerrain()
+        {
+            var copy = (LevelDefinition)MemberwiseClone();
+            copy.Routes = new List<RouteDefinition>();
+            copy.Slots = new List<SlotDefinition>();
+            return copy;
+        }
+
         public string Id;
         // 变更阵位或出兵时隔离成绩；空值沿用已有规则版本。
         public string CombatRuleVersion;

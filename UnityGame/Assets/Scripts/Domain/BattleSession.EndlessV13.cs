@@ -188,7 +188,7 @@ namespace YanyiSandpan.Domain
                 int seat = Endless.PhysicalSeatOf(h);
                 HeroUnit unit = EndlessUnit(h);
                 if (unit == null || seat < 0 || seat >= endlessPosts.Length) continue;
-                unit.Position = endlessPosts[seat];
+                unit.Position = PostPosition(seat);
                 unit.SlotId = seat + 1;
             }
         }
@@ -300,7 +300,7 @@ namespace YanyiSandpan.Domain
         {
             if (h < 0 || h >= EndlessRoster.MaxPool) return null;
             int seat = Math.Max(0, Math.Min(EndlessRoster.MaxSeats - 1, physicalSeat));
-            Point2 post = endlessPosts[seat];
+            Point2 post = PostPosition(seat);
             var info = new EndlessHeroPreviewInfo
             {
                 HeroId = h,

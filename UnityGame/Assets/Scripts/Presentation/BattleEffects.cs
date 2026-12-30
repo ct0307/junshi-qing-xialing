@@ -19,7 +19,7 @@ namespace YanyiSandpan.Presentation
         private readonly Dictionary<string, float> nextAttackCues = new Dictionary<string, float>();
         private readonly BattleFeedbackState fallbackFeedback = new BattleFeedbackState(.7f);
         private const int MaxEffects = 90;
-        private const int MaxNumbers = 14;
+        private const int MaxNumbers = 9;
         private float gameTime;
         private float sessionTime;
         private float eventAge;
@@ -53,21 +53,6 @@ namespace YanyiSandpan.Presentation
             eventAge = age;
             switch (item.Kind)
             {
-                case "drill_slash":
-                case "drill_return":
-                    float span = item.Kind == "drill_return" ? -item.Amount : item.Amount;
-                    Point2 center = item.Position;
-                    Streak(new Point2(center.X - span, center.Y + span * .35f),
-                        new Point2(center.X + span, center.Y - span * .35f), new Color(.35f, 1f, .75f), .27f, 24, 2);
-                    Ring(center, item.Amount * 2, .38f, InkWash.Gold, true, 2);
-                    break;
-                case "drill_arrow":
-                    SpriteProjectile(item.Position, item.Target, "vfx_arrow_gold", Color.white, .18f, 102, 46, 1);
-                    break;
-                case "drill_fire":
-                    Sequence("fire", item.Target, .52f, item.Amount * 1.5f, false, 1);
-                    Ring(item.Target, item.Amount * 2, .48f, new Color(1f,.42f,.16f,.65f), false, 1);
-                    break;
                 case "basic_attack":
                     // 普攻按武将流派呈现刀光、枪影、羽箭或策谋弹道，与特色大招保持独立节奏。
                     BasicAttackCue(item, hero);
@@ -80,7 +65,7 @@ namespace YanyiSandpan.Presentation
                     RepresentativeCast(item, hero);
                     break;
                 case "hit":
-                    if (item.Amount > 0 && AllowCue("damage", item.Position, .14f))
+                    if (item.Amount > 0 && AllowCue("damage", item.Position, .24f))
                         Floating(item.Position, Mathf.CeilToInt(item.Amount).ToString(), UiFactory.Paper, .6f, false, true);
                     break;
                 case "recruit":
@@ -155,6 +140,11 @@ namespace YanyiSandpan.Presentation
         private void BasicAttackCue(BattleEvent item, HeroDefinition hero)
         {
             if (TryExpandedBasicAttack(item, hero)) return;
+            if (hero != null && ui.Guijin.HasSignature(hero.Id) && ui.Guijin.GetBolt(hero.Id) != null)
+            {
+                PaintedProjectile(item.Position, item.Target, ui.Guijin.GetBolt(hero.Id), Color.white, .21f, 108f, 76f, 1);
+                return;
+            }
             string skill = hero == null ? "" : hero.Skill;
             if (TryExpandedAttackCue(item, hero)) return;
             switch (skill)
@@ -729,6 +719,11 @@ namespace YanyiSandpan.Presentation
         private void SpriteProjectile(Point2 from, Point2 to, string spriteName, Color tint, float duration, float width, float height, int priority = 1)
         {
             Sprite sp = LoadVfxSprite(spriteName);
+            PaintedProjectile(from, to, sp, tint, duration, width, height, priority);
+        }
+
+        private void PaintedProjectile(Point2 from, Point2 to, Sprite sp, Color tint, float duration, float width, float height, int priority)
+        {
             if (sp == null)
             {
                 Projectile(from, to, tint, duration, Mathf.Max(46f, width * 0.6f), false, 8f, 14f, priority);

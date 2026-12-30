@@ -33,6 +33,98 @@ namespace YanyiSandpan.Domain
         // 规则 8 (V2) 经济与保底状态校验字段；旧档缺省为 0。
         public int V2ShopTier, V2FreeRefreshes, V2FocusHero, V2LockedSlot, V2PityGold, V2PityRed, V2TotalBuys, V2MythicCycleMask;
         public int[] Rc7State;
+        // 规则 8 修订 13 军令、护城、首漏与战约状态；修订 12 及更早缺省为 null。
+        public int[] OrderState;
+    }
+
+    [Serializable]
+    public sealed class EndlessDrillBestEntry
+    {
+        public string PresetId;
+        public int RulesVersion, CombatRevision, BestClearedWave, BestCastle;
+        public int LastClearedWave, LastCastle, LastW27Leaks;
+        public int[] WaveLeaks;
+    }
+
+    [Serializable]
+    public sealed class EndlessDrillBadge
+    {
+        public string ContractId;
+        public int CombatRevision, ClearedWave;
+        public string Reason;
+    }
+
+    [Serializable]
+    public sealed class EndlessDrillRecords
+    {
+        public int Version = 1;
+        public EndlessDrillBestEntry[] Presets;
+        public EndlessDrillBadge[] Badges;
+
+        public EndlessDrillBestEntry GetPreset(string presetId, int rulesVersion, int combatRevision)
+        {
+            if (Presets == null || string.IsNullOrEmpty(presetId)) return null;
+            for (int i = 0; i < Presets.Length; i++)
+            {
+                EndlessDrillBestEntry e = Presets[i];
+                if (e != null && e.PresetId == presetId && e.RulesVersion == rulesVersion && e.CombatRevision == combatRevision)
+                    return e;
+            }
+            return null;
+        }
+
+        public void RecordPresetRun(string presetId, int rulesVersion, int combatRevision, int clearedWave, int castle, int[] waveLeaks)
+        {
+            if (string.IsNullOrEmpty(presetId)) return;
+            var list = Presets != null ? new System.Collections.Generic.List<EndlessDrillBestEntry>(Presets) : new System.Collections.Generic.List<EndlessDrillBestEntry>();
+            EndlessDrillBestEntry found = null;
+            for (int i = 0; i < list.Count; i++)
+                if (list[i] != null && list[i].PresetId == presetId && list[i].RulesVersion == rulesVersion && list[i].CombatRevision == combatRevision) { found = list[i]; break; }
+            if (found == null)
+            {
+                found = new EndlessDrillBestEntry { PresetId = presetId, RulesVersion = rulesVersion, CombatRevision = combatRevision };
+                list.Add(found);
+            }
+            if (clearedWave > found.BestClearedWave || (clearedWave == found.BestClearedWave && castle > found.BestCastle))
+            {
+                found.BestClearedWave = clearedWave;
+                found.BestCastle = castle;
+            }
+            found.LastClearedWave = clearedWave;
+            found.LastCastle = castle;
+            found.LastW27Leaks = (waveLeaks != null && waveLeaks.Length > 27) ? waveLeaks[27] : 0;
+            found.WaveLeaks = waveLeaks != null ? (int[])waveLeaks.Clone() : new int[0];
+            Presets = list.ToArray();
+        }
+
+        public void RecordBadge(string contractId, int combatRevision, int clearedWave, string reason)
+        {
+            if (string.IsNullOrEmpty(contractId)) return;
+            var list = Badges != null ? new System.Collections.Generic.List<EndlessDrillBadge>(Badges) : new System.Collections.Generic.List<EndlessDrillBadge>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] != null && list[i].ContractId == contractId && list[i].CombatRevision == combatRevision)
+                {
+                    if (clearedWave >= list[i].ClearedWave)
+                    {
+                        list[i].ClearedWave = clearedWave;
+                        list[i].Reason = reason;
+                    }
+                    Badges = list.ToArray();
+                    return;
+                }
+            }
+            list.Add(new EndlessDrillBadge { ContractId = contractId, CombatRevision = combatRevision, ClearedWave = clearedWave, Reason = reason });
+            Badges = list.ToArray();
+        }
+
+        public bool HasBadge(string contractId, int combatRevision)
+        {
+            if (Badges == null || string.IsNullOrEmpty(contractId)) return false;
+            for (int i = 0; i < Badges.Length; i++)
+                if (Badges[i] != null && Badges[i].ContractId == contractId && Badges[i].CombatRevision == combatRevision) return true;
+            return false;
+        }
     }
 
     [Serializable]

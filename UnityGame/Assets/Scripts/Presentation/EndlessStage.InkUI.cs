@@ -8,8 +8,8 @@ namespace YanyiSandpan.Presentation
     public sealed partial class EndlessStage
     {
         private static readonly Color PaleJade = UiFactory.Hex("AEE8D2");
-        private static readonly Color Bronze = UiFactory.Hex("AF9059");
-        private static readonly Color Mist = UiFactory.Hex("CEDBD1");
+        private static readonly Color Bronze = GuijinTheme.Bronze;
+        private static readonly Color Mist = GuijinTheme.Mist;
         private static readonly Color Pine = UiFactory.Hex("112F2D");
         private Text waveText, wallText, killText, clockText;
         private Image wallFill;
@@ -26,6 +26,15 @@ namespace YanyiSandpan.Presentation
 
         private void InkHeading(string title, float y)
         {
+            if (IsGuijin)
+            {
+                GuijinTheme.Rule(ui, popup, 480, y + 44, 184);
+                GuijinTheme.Rule(ui, popup, 1256, y + 44, 184);
+                var titleText = Type(popup, title, 672, y, 576, 88, 53, silk);
+                BattleTypography.HeroTitle(titleText, 53, false);
+                UiTextGradient.ApplyGold(titleText, false);
+                return;
+            }
             Sprite scrollSprite = ui.LoadSprite(UiSkin.BannerScrollTitle);
             if (scrollSprite != null)
             {
@@ -83,24 +92,16 @@ namespace YanyiSandpan.Presentation
             key.Button.colors = colors;
         }
 
+        // 上下墨晕随屏幕宽度延伸，控件仍在安全区内，靠战场一侧自然淡出。
+        private void BuildHudHaze(RectTransform host, bool night)
+        {
+            GuijinTheme.HudHaze(ui, host, "夜战顶栏", true, 0, night ? 154 : 185, night ? 70 : 96);
+            GuijinTheme.HudHaze(ui, host, "夜战底栏", false, 813, 267, night ? 145 : 140);
+        }
+
         private void BuildInkHud(RectTransform host)
         {
-            // 沿用原画的雾墨渐变，并在有 V3 器物顶栏皮时叠加轻量暗青铜饰条
-            var upper = ui.Picture(host, UiSkin.HudHazeTopPath, 0, 0, 1920, 185);
-            var lower = ui.Picture(host, UiSkin.HudHazeBottomPath, 0, 813, 1920, 267);
-            upper.preserveAspect = lower.preserveAspect = false;
-            upper.color = lower.color = new Color(1, 1, 1, .86f);
-            StageBleed.Attach(upper, false);
-            StageBleed.Attach(lower, false);
-            Sprite hudTopbar = ui.LoadSprite(UiSkin.HudTopbar9Slice);
-            if (hudTopbar != null)
-            {
-                Image topSkin = ui.Box(host, "顶栏器物饰条", 12, 6, 1896, 86, new Color(1f, 1f, 1f, .78f), false);
-                topSkin.sprite = hudTopbar;
-                topSkin.type = Image.Type.Sliced;
-                topSkin.pixelsPerUnitMultiplier = 1.25f;
-                topSkin.raycastTarget = false;
-            }
+            BuildHudHaze(host, false);
             Type(host, "无尽演武", 22, 14, 164, 68, 33, gold);
             Line(host, 199, 31, 1, 34, InkWash.Gold);
             waveText = Type(host, "", 216, 14, 170, 68, 33, silk);
@@ -172,10 +173,11 @@ namespace YanyiSandpan.Presentation
             clockText.text = string.Format("{0:00}:{1:00}", t / 60, t % 60);
             wallText.text = "城防 " + Session.CastleHealth + "/" + Session.EffectiveCastleMaxHealth;
             float wall = Mathf.Clamp01((float)Session.CastleHealth / Math.Max(1, Session.EffectiveCastleMaxHealth));
-            wallFill.rectTransform.sizeDelta = new Vector2(171 * wall, 7);
-            wallFill.color = wall <= .3f ? UiFactory.Hex("FF8064") : PaleJade;
+            wallFill.rectTransform.sizeDelta = new Vector2(171 * wall, IsGuijin ? 13 : 7);
+            wallFill.color = wall <= .3f ? UiFactory.Hex("FF8064") : IsGuijin ? UiFactory.Hex("44BD79") : PaleJade;
             wallText.color = wall <= .3f ? wallFill.color : silk;
             purse.text = "军功 " + d.Funds;
+            if (IsGuijin) return;
             for (int i = 0; i < seatButtons.Length; i++)
             {
                 bool here = i < d.Roster.Count && i < Session.Heroes.Count;
@@ -242,7 +244,7 @@ namespace YanyiSandpan.Presentation
 
         private void ReportMetric(float x, float width, string label, string value, bool prominent = false)
         {
-            Type(popup, label, x, 105, width, 37, 22, Mist);
+            Type(popup, label, x, 102, width, 40, 25, Mist);
             Type(popup, value, x, 138, width, 55, 35, prominent ? gold : silk);
             if (!prominent) Line(popup, x + width, 120, 1, 56, Bronze);
         }
@@ -263,17 +265,18 @@ namespace YanyiSandpan.Presentation
             ReportMetric(1030, 260, "漏兵", Session.LeakedCount.ToString());
             ReportMetric(1290, 420, "全队总伤害", sum.ToString("N0"), true);
             // 战场透过墨底显出轮廓，表格只保留分栏和上下收边。
-            var sheet = ui.Box(popup, "本局战报", 150, 209, 1620, 600, new Color(.018f, .09f, .088f, .82f), false).rectTransform;
-            Line(sheet, 28, 0, 1564, 1, Bronze);
-            Line(sheet, 28, 599, 1564, 1, Bronze);
-            ui.Box(sheet, "表头", 28, 25, 1564, 60, new Color(.29f, .56f, .48f, .09f), false);
+            // 未满五席时收起空行，武技明细始终紧跟最后一名武将。
+            float compact = Mathf.Max(0, 5 - draft.Roster.Count) * 79;
+            var sheet = ui.Box(popup, "本局战报", 150, 209 + compact * .5f, 1620, 600 - compact, GuijinTheme.Glass, false).rectTransform;
+            GuijinTheme.Plate(ui, sheet, "战绩描金", 0, 0, 1620, 600 - compact, GuijinTheme.Finish.Rim);
+            ui.Box(sheet, "表头", 28, 25, 1564, 60, GuijinTheme.Ink, false);
             Type(sheet, "武将与觉醒", 148, 34, 350, 48, 23, PaleJade, TextAnchor.MiddleLeft);
             Type(sheet, "击破", 465, 34, 135, 48, 23, PaleJade, TextAnchor.MiddleRight);
             Type(sheet, "伤害", 620, 34, 215, 48, 23, PaleJade, TextAnchor.MiddleRight);
             Type(sheet, "全队伤害占比", 894, 34, 300, 48, 23, PaleJade, TextAnchor.MiddleLeft);
             Type(sheet, "专属贡献", 1280, 34, 250, 48, 23, PaleJade);
             Line(sheet, 60, 85, 1500, 1, Bronze);
-            Text detail = Type(sheet, "轻点武将查看出手次数与已学武技", 60, 514, 1500, 60, 24, Mist);
+            Text detail = Type(sheet, "轻点武将查看出手次数与已学武技", 60, 503 - compact, 1500, 74, 25, Mist);
             Image selected = null;
             int row = 0;
             foreach (int h in draft.Roster)
@@ -284,7 +287,7 @@ namespace YanyiSandpan.Presentation
                 float share = sum > 0 ? (float)(Session.EndlessDamage[h] / sum) : 0;
                 bool leader = peak > 0 && Session.EndlessDamage[h] == peak;
                 var entry = ui.Button(sheet, "", 60, 94 + row * 79, 1500, 76, null,
-                    leader ? new Color(.9f,.65f,.26f,.13f) : row % 2 == 0 ? new Color(.36f,.62f,.53f,.07f) : Color.clear);
+                    leader ? new Color(.9f,.65f,.26f,.13f) : row % 2 == 0 ? new Color(.38f,.65f,.88f,.085f) : Color.clear);
                 entry.Rect.name = "战报_" + h;
                 entry.Label.enabled = false;
                 var marker = Line(entry.Rect, 0, 6, 4, 64, gold);
@@ -297,9 +300,9 @@ namespace YanyiSandpan.Presentation
                     GameAudio.Button();
                 });
                 BustPortrait(entry.Rect, h, originalLook[h] ? 0 : route, 10, 6, 64);
-                Type(entry.Rect, def.Name, 88, 6, 110, 64, 28, silk, TextAnchor.MiddleLeft);
+                Type(entry.Rect, def.Name, 88, 6, 108, 64, 28, leader ? gold : silk, TextAnchor.MiddleLeft);
                 Type(entry.Rect, rank + "阶", 196, 7, 80, 62, 22, Mist);
-                Type(entry.Rect, route == 0 ? "未觉醒" : def.Ultimates[route-1], 283, 7, 168, 62, 23, route == 0 ? Mist : gold, TextAnchor.MiddleLeft);
+                Type(entry.Rect, route == 0 ? "未觉醒" : def.Ultimates[route-1], 281, 7, 158, 62, 23, route == 0 ? Mist : gold, TextAnchor.MiddleLeft);
                 Type(entry.Rect, Session.EndlessKills[h].ToString("N0"), 443, 6, 97, 64, 26, silk, TextAnchor.MiddleRight);
                 Type(entry.Rect, Session.EndlessDamage[h].ToString("N0"), 552, 6, 223, 64, 29, leader ? gold : silk, TextAnchor.MiddleRight);
                 Line(entry.Rect, 834, 33, 238, 10, UiFactory.Hex("2A4743"));
@@ -312,11 +315,12 @@ namespace YanyiSandpan.Presentation
                 Type(entry.Rect, Contribution(h), 1196, 6, 304, 64, 22, Mist);
                 row++;
             }
-            Line(sheet, 60, 495, 1500, 1, Bronze);
+            Line(sheet, 60, 495 - compact, 1500, 1, Bronze);
             int best = (int)records.BestTime;
             DrawV13ReportDetails(sheet, lost);
+            DrawRc11ReportExtras(sheet, lost);
             Type(popup, string.Format("历史最佳　　第 {0} 波　　 最长生存 {1:00}:{2:00}　　 最多击破 {3:N0}",
-                records.BestWave, best / 60, best % 60, records.BestKills), 0, 990, 1920, 44, 21, Mist);
+                records.BestWave, best / 60, best % 60, records.BestKills), 0, 986, 1920, 34, 24, Mist);
         }
     }
 }

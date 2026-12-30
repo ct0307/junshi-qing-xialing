@@ -393,9 +393,11 @@ public static partial class UiEndlessChecks
 
     public static void RunV11()
     {
-        string output = Environment.GetEnvironmentVariable("YANYI_V11_OUTPUT") ??
-            Path.GetFullPath("../.planning/endless-v11-" + DateTime.Now.ToString("yyyyMMdd-HHmmssfff"));
-        if (Directory.Exists(output)) throw new IOException("拒绝覆盖 " + output);
+        string envOutput = Environment.GetEnvironmentVariable("YANYI_V11_OUTPUT");
+        string output = string.IsNullOrEmpty(envOutput)
+            ? UiCheckOutput.Prepare("endless-v11")
+            : envOutput;
+        if (!string.IsNullOrEmpty(envOutput) && Directory.Exists(output)) throw new IOException("拒绝覆盖 " + output);
         Directory.CreateDirectory(output);
         var db = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
         var kv = new Dictionary<string, string>();

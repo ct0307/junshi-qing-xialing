@@ -33,13 +33,15 @@ namespace YanyiSandpan.Presentation
             surface.raycastTarget = true;
             surface.gameObject.AddComponent<GridPlacementInput>().Configure(ground, this);
             pedestalGraphic = ui.Rect(layer, "玉石阵台图集层", 0, 0, 1920, 1080).gameObject.AddComponent<JadePedestalGraphic>();
-            pedestalGraphic.Configure(level, Session, ui.LoadSprite(UiSkin.SlotJadeAtlasPath));
+            var panorama = ground.GetComponent<CampaignPanorama>();
+            pedestalGraphic.Configure(level, Session, panorama != null ? ui.Guijin.Pedestal : ui.LoadSprite(UiSkin.SlotJadeAtlasPath));
             gridGraphic = ui.Rect(layer, "部署网格与落点", 0, 0, 1920, 1080).gameObject.AddComponent<DeploymentGridGraphic>();
             gridGraphic.Configure(level, Session, pedestalGraphic.HasAtlas);
             gridGraphic.raycastTarget = false;
 
             ghostRoot = ui.Rect(layer, "落点武将虚影", 0, 0, 0, 0);
             ghostRoot.localScale = new Vector3(1, 1 / groundScale, 1);
+            if (panorama != null) panorama.Register(ghostRoot);
             ghostBody = ui.Box(ghostRoot, "虚影人物", 0, 0, BattleLayout.HeroSize, BattleLayout.HeroSize, Color.clear, false);
             ghostBody.preserveAspect = true;
             ghostBody.rectTransform.pivot = new Vector2(360f / 768f, 1f - 660f / 768f);
@@ -251,7 +253,8 @@ namespace YanyiSandpan.Presentation
                     if (ghostHeroId != hero.Id)
                     {
                         ghostHeroId = hero.Id;
-                        ghostBody.sprite = ui.LoadSprite(hero.SpriteId);
+                        ghostBody.sprite = ui.Guijin.FieldBody(ui.LoadSprite(hero.SpriteId));
+                        BattleLayout.FitFigure(ghostBody, ui.IsGuijinSprite(ghostBody.sprite), BattleLayout.HeroSize, false, false);
                     }
                     ghostBody.color = ghostBody.sprite == null ? Color.clear :
                         legal ? new Color(.94f, 1f, .92f, .72f) : new Color(1f, .48f, .44f, .52f);
@@ -359,7 +362,7 @@ namespace YanyiSandpan.Presentation
     }
 
     // 单输入层处理整片战场，避免为上百网格生成按钮、文字与EventTrigger。
-    public sealed class GridPlacementInput : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler, IPointerMoveHandler,
+    public sealed class GridPlacementInput : MonoBehaviour, IPointerClickHandler, IPointerMoveHandler,
         IPointerExitHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         private RectTransform ground;
@@ -376,17 +379,11 @@ namespace YanyiSandpan.Presentation
         }
         private bool Inside(Point2 point)
         { return point.X >= 20 && point.X <= 1900 && point.Y >= -20 && point.Y <= 1060; }
-        private bool Focusing { get { return view.Session.IsDrill && !view.Session.StratagemAiming; } }
-        public void OnPointerDown(PointerEventData data)
-        {
-            if (Focusing) view.Session.FocusPoint = Point(data, data.position);
-        }
-        public void OnPointerUp(PointerEventData data) { view.Session.FocusPoint = null; }
-        public void OnPointerClick(PointerEventData data) { if (!Focusing && !data.dragging) view.ClickGrid(Point(data, data.position)); }
+        public void OnPointerClick(PointerEventData data) { if (!data.dragging) view.ClickGrid(Point(data, data.position)); }
         public void OnPointerMove(PointerEventData data) { Point2 p = Point(data, data.position); view.HoverGrid(p, Inside(p)); }
         public void OnPointerExit(PointerEventData data) { view.HoverGrid(Point(data, data.position), false); }
-        public void OnBeginDrag(PointerEventData data) { data.eligibleForClick = false; if (Focusing) return; dragging = view.BeginGridDrag(Point(data, data.pressPosition)); }
-        public void OnDrag(PointerEventData data) { if (Focusing) view.Session.FocusPoint = Point(data, data.position); else if (dragging) { Point2 p = Point(data, data.position, true); view.HoverGrid(p, Inside(p)); } }
+        public void OnBeginDrag(PointerEventData data) { data.eligibleForClick = false; dragging = view.BeginGridDrag(Point(data, data.pressPosition)); }
+        public void OnDrag(PointerEventData data) { if (dragging) { Point2 p = Point(data, data.position, true); view.HoverGrid(p, Inside(p)); } }
         public void OnEndDrag(PointerEventData data) { if (dragging) { dragging = false; Point2 p = Point(data, data.position, true); view.EndGridDrag(p, Inside(p)); } }
     }
 
@@ -429,6 +426,7 @@ namespace YanyiSandpan.Presentation
             mesh.Clear();
             if (level == null || !HasAtlas || DeploymentRules.Active(level)) return;
             bool prep = session != null && session.State == BattleState.Preparation;
+            var panorama = GetComponentInParent<CampaignPanorama>();
             float baseAlpha = activeHighlight ? 1f : prep ? 0.94f : 0.62f;
             foreach (SlotDefinition slot in level.Slots)
             {
@@ -445,11 +443,23 @@ namespace YanyiSandpan.Presentation
                 float cx = slot.Position.X;
                 float cy = -slot.Position.Y - 6f;
                 Color tint = hovered ? new Color(1.08f, 1.06f, 0.96f, alpha) : new Color(1f, 1f, 1f, alpha);
+                float v0 = .01f, v1 = .99f;
+                if (panorama != null)
+                {
+                    if (occupied && !hovered) continue;
+                    Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(atlas);
+                    u0 = uv.x; u1 = uv.z; v0 = uv.y; v1 = uv.w;
+                    halfW *= panorama.InverseWidth;
+                    halfH *= .72f;
+                    cy = -slot.Position.Y;
+                    tint = hovered ? new Color(1f, .9f, .53f, 1f) :
+                        activeHighlight ? new Color(.58f, 1f, .89f, 1f) : new Color(1, 1, 1, prep ? .95f : .78f);
+                }
                 int idx = mesh.currentVertCount;
-                mesh.AddVert(new Vector2(cx - halfW, cy - halfH), tint, new Vector2(u0, 0.01f));
-                mesh.AddVert(new Vector2(cx - halfW, cy + halfH), tint, new Vector2(u0, 0.99f));
-                mesh.AddVert(new Vector2(cx + halfW, cy + halfH), tint, new Vector2(u1, 0.99f));
-                mesh.AddVert(new Vector2(cx + halfW, cy - halfH), tint, new Vector2(u1, 0.01f));
+                mesh.AddVert(new Vector2(cx - halfW, cy - halfH), tint, new Vector2(u0, v0));
+                mesh.AddVert(new Vector2(cx - halfW, cy + halfH), tint, new Vector2(u0, v1));
+                mesh.AddVert(new Vector2(cx + halfW, cy + halfH), tint, new Vector2(u1, v1));
+                mesh.AddVert(new Vector2(cx + halfW, cy - halfH), tint, new Vector2(u1, v0));
                 mesh.AddTriangle(idx, idx + 1, idx + 2);
                 mesh.AddTriangle(idx, idx + 2, idx + 3);
             }

@@ -69,8 +69,12 @@ namespace YanyiSandpan.Presentation
 
         private sealed class Troop
         {
+            public Image Pointer;
+            public bool WarningAbove;
             public RectTransform Root, Layer; public Image Figure, Bar, Foot, BossTrack, LostHealth, Rc7Shield; public Text Warn, Health; public RawImage Mark;
             public float Travel, LastTravel, LastFrame, SlideUntil;
+            public float ResistUntil, LockEnd;
+            public Weight Impact;
             public float LastX, Dir, Red, Out, Scale, PauseUntil, HitPush, HitDuration, HitUntil; public bool HitFire; public EnemyUnit Unit;
             public Vector2 HitDir;
         }
@@ -94,6 +98,7 @@ namespace YanyiSandpan.Presentation
         private static void ClearWarn(Troop s)
         {
             if (s == null || s.Warn == null) return;
+            if (s.Pointer != null) s.Pointer.enabled = false;
             s.Warn.text = ""; s.Warn.gameObject.SetActive(false);
         }
         private sealed class Stroke
@@ -122,12 +127,15 @@ namespace YanyiSandpan.Presentation
         }
         private void ResetEffects()
         {
+            ResetStrikes();
             // 整局重置/页面销毁：先关掉挂在稳定层的独立预警与印记，再清字典，避免文字留在战场。
             foreach (var pair in troops) { ClearWarn(pair.Value); if (pair.Value.Mark != null) pair.Value.Mark.gameObject.SetActive(false); }
             zhaoVisualMarks.Clear(); frameObservations.Clear(); DisplayFrame = 0; SimStep = 0;
             ResetSignature();
             strokes.Clear(); spare.Clear(); ground.Clear(); troops.Clear(); freeTroops.Clear();
+            bossLabels.Clear(); bossObstacles.Clear(); leftBossId = 0;
             Array.Clear(officers, 0, officers.Length); Array.Clear(officerAura, 0, officerAura.Length);
+            steedImage = null;
             focusMark = null; flashOverlay = null;
             alertUntil = shake = flashPower = quietUntil = wordEnd = refreshAt = playTime = 0; streak = streakTier = 0;
             LastAction = null; LastActionText = null; FrameActionLabels = null; ActionEventCount = PeakCombo = BlastEvents = HitCount = KillCount = 0;
@@ -143,7 +151,9 @@ namespace YanyiSandpan.Presentation
         // 暂停、军帐、城破与切换减闪时清掉短暂画面，不补播、不残留位移；连破、峰值与去重状态留在同局。
         private void ResetTransient()
         {
+            ResetStrikes();
             shake = flashPower = wordEnd = 0;
+            if (report) SetAnnouncementOpacity(0);
             Array.Clear(heroPauseUntil, 0, heroPauseUntil.Length);
             viewShake = Vector2.zero;
             if (view) view.anchoredPosition = Vector2.zero;
@@ -155,6 +165,7 @@ namespace YanyiSandpan.Presentation
             foreach (var pair in troops)
             {
                 Troop s = pair.Value;
+                s.LockEnd = s.ResistUntil = 0; s.Impact = Weight.Brush;
                 s.PauseUntil = 0f; s.Red = 0f; s.HitUntil = 0f; s.HitDuration = 0f; s.HitPush = 0f;
                 s.HitFire = false; s.HitDir = Vector2.zero;
                 if (s.Figure != null) { s.Figure.material = null; s.Figure.color = Color.white; }
@@ -392,15 +403,21 @@ namespace YanyiSandpan.Presentation
             int idx = Session.Endless != null ? Session.Endless.Roster.IndexOf(h) : -1;
             if (idx < 0 || idx >= Session.Heroes.Count) return;
             var p = Spot(Session.Heroes[idx].Position);
+            if (h == 1 && poses[h,8]) CreateSteed();
             RectTransform heroParent = heroLayer != null ? heroLayer : army;
             for (int i = 0; i < 4; i++) ui.Circle(heroParent, "脚下暗影", p.x - 63 + i * 6, p.y - 10 + i * 2, 126 - i * 12, 28 - i * 4, new Color(.09f, .059f, .02f, .16f));
             var aura = ui.Picture(heroParent, UiSkin.HeroAuraGlow, 0, 0, 320, 276);
             Pivot(aura.rectTransform, .5f, .5f); aura.color = new Color(1, 1, 1, 0); officerAura[h] = aura;
-            var figure = ui.Picture(heroParent, "Game/Characters/" + EndlessRoster.Get(h).Id, 0, 0, 226, 226);
+            if (IsGuijin) NightCrest(heroParent, h, draft.Awaken[h], p.x, p.y - 104, 190, true);
+            var figure = IsGuijin ? ui.Box(heroParent, "守将_" + h, 0, 0, 226, 226, Color.white, false)
+                : ui.Picture(heroParent, "Game/Characters/" + EndlessRoster.Get(h).Id, 0, 0, 226, 226);
             figure.preserveAspect = true;
             if (IsV2 || (Session.AutoEndless && draft.Awaken[h] > 0)) figure.sprite = Look(h, draft.Awaken[h]);
-            Pivot(figure.rectTransform, .5f, .14f); Position(figure.rectTransform, p);
-            officers[h] = figure; ResetHeroPose(h); face[h] = 1;
+            bool painted = IsGuijin && GuijinHero(h) != null;
+            if (painted) figure.rectTransform.sizeDelta = Vector2.one * (Session.IsDiexia ? 132 : h == 0 ? 176 : 188);
+            Pivot(figure.rectTransform, .5f, painted ? .04f : .14f); Position(figure.rectTransform, p);
+            if (h == 1 && poses[h,0]) figure.gameObject.AddComponent<GuijinPoseEdge>();
+            officers[h] = figure; ResetHeroPose(h); face[h] = poses[h,0] ? -1 : 1;
             if (Session.AutoEndless)
             {
                 // 独立热区不随攻击动作翻转或震动；节点名保留兼容旧检查，回调按 heroId 绑定。
@@ -419,11 +436,7 @@ namespace YanyiSandpan.Presentation
                 if (IsV2)
                 {
                     UpdateV2HeroStance(h, p, rt, officerAura[h], now);
-                    continue;
-                }
-                if (IsV2)
-                {
-                    UpdateV2HeroStance(h, p, rt, officerAura[h], now);
+                    if (Session.IsDiexia && (poses[h,0] || (h == 0 && originalLook[h]))) rt.localScale *= .72f;
                     continue;
                 }
                 if (!LegacyTrioFeel && IsTrioHero(h))
@@ -466,7 +479,7 @@ namespace YanyiSandpan.Presentation
                 s.Figure = ui.Box(s.Layer, "兵", 0, 0, 100, 100, Color.white, false);
                 s.Figure.preserveAspect = true; Pivot(s.Figure.rectTransform, .5f, .09f);
                 s.Bar = ui.Box(s.Root, "剩余", -21, -82, 42, 4, UiFactory.Hex("D44327"), false);
-                s.Warn = Type(stable, "", 0, 0, 176, 34, 22, silk);
+                s.Warn = Type(stable, "", 0, 0, BossNameWidth, 34, 22, silk);
                 var outline = s.Warn.gameObject.AddComponent<Outline>();
                 outline.effectColor = new Color(.075f,.035f,.02f,.94f);
                 outline.effectDistance = new Vector2(1.5f, -1.5f);
@@ -477,10 +490,12 @@ namespace YanyiSandpan.Presentation
                 s.Mark.texture = triInk; s.Mark.uvRect = Cell(2);
                 s.Mark.raycastTarget = false; s.Mark.color = new Color(.72f, .90f, 1f, .96f);
             }
+            s.LockEnd = s.ResistUntil = 0; s.Impact = Weight.Brush;
+            if (s.Root.parent != troopLayer) s.Root.SetParent(troopLayer,false);
             s.PauseUntil = 0f; s.Layer.anchoredPosition = Vector2.zero; s.Root.gameObject.SetActive(true); s.Root.SetAsLastSibling(); s.Unit = e;
             s.Scale = e.Definition.IsBoss ? 178 : e.Definition.Id == "elite" ? 116 : 92;
             float pivot = .09f;
-            if (IsRc6 && e.Definition.IsBoss)
+            if (IsV2 && e.Definition.IsBoss)
             {
                 switch (e.Definition.CharacterId)
                 {
@@ -492,9 +507,9 @@ namespace YanyiSandpan.Presentation
                 if (EndlessV2Enemies.IsDeputy(e.Definition.Id)) s.Scale *= .91f;
             }
             Pivot(s.Figure.rectTransform, .5f, pivot);
-            s.Foot.color = IsRc6 && e.Definition.IsBoss ? new Color(.86f,.12f,.04f,.8f) : new Color(.1f,.065f,.02f,.43f);
+            s.Foot.color = IsV2 && e.Definition.IsBoss ? new Color(.86f,.12f,.04f,.8f) : new Color(.1f,.065f,.02f,.43f);
             s.Figure.rectTransform.sizeDelta = Vector2.one * s.Scale;
-            s.Figure.sprite = ui.LoadSprite(e.Definition.SpriteId);
+            s.Figure.sprite = (IsGuijin ? GuijinGuard(e, s) : null) ?? ui.LoadSprite(e.Definition.SpriteId);
             s.Figure.color = Color.white; s.Figure.material = null;
             s.Red = s.Out = s.HitUntil = s.HitPush = s.HitDuration = 0; s.HitFire = false; s.HitDir = Vector2.zero;
             s.LastX = e.Position.X; s.Dir = 1;
@@ -504,6 +519,12 @@ namespace YanyiSandpan.Presentation
             bool boss = e.Definition.IsBoss;
             if (boss && !s.BossTrack)
             {
+                if (IsGuijin)
+                {
+                    s.Pointer = ui.Box(heroLayer, "首领指向", 0, 0, 0, 3, UiFactory.Hex("FFAC78"), false);
+                    s.Pointer.rectTransform.SetAsFirstSibling();
+                    Pivot(s.Pointer.rectTransform, 0, .5f);
+                }
                 // 名字、满血底槽和数值共用脚下锚点。只为当过首领的池对象创建底槽。
                 Line(s.Warn.transform, 5, 32, 166, 28, Bronze);
                 s.BossTrack = ui.Box(s.Warn.transform, "首领血槽", 6, 33, 164, 26, UiFactory.Hex("371E18"), false);
@@ -520,6 +541,20 @@ namespace YanyiSandpan.Presentation
             s.Warn.gameObject.SetActive(boss);
             s.Warn.text = boss ? e.Definition.Name : "";
             if (s.Mark != null) s.Mark.gameObject.SetActive(false);
+            // 新兵入列时按纵深插入，前排不会被后刷出的远排覆盖。支援兵和首领保持可点选。
+            if (IsGuijin && !boss && !EndlessV2Enemies.IsSupport(e.Definition.Id))
+            {
+                int insert = s.Root.GetSiblingIndex();
+                foreach (var existing in troops.Values)
+                {
+                    if (existing.Root.parent != troopLayer) continue;
+                    EnemyUnit other = existing.Unit;
+                    if (other.Definition.IsBoss || EndlessV2Enemies.IsSupport(other.Definition.Id) ||
+                        other.V2LaneOffset > e.V2LaneOffset)
+                        insert = Mathf.Min(insert, existing.Root.GetSiblingIndex());
+                }
+                s.Root.SetSiblingIndex(insert);
+            }
             troops.Add(e.Id, s); return s;
         }
 
@@ -541,25 +576,162 @@ namespace YanyiSandpan.Presentation
             return value >= 10000 ? (value / 10000f).ToString("0.#") + "万" : Mathf.CeilToInt(value).ToString();
         }
 
+        // 名签与血槽占 176×62，始终预留两行预警，蓄力开始或结束都不移动点击区。
+        private const float BossNameWidth = 176, BossPlateHeight = 62, BossWarningHeight = 68;
+        private const float BossBlockHeight = BossPlateHeight + BossWarningHeight;
+        private const float BossPlateGap = 8;
+        private readonly List<Troop> bossLabels = new List<Troop>(2);
+        private readonly List<Rect> bossObstacles = new List<Rect>(8);
+        private int leftBossId;
+        private static float BossBlend(float t) { return Mathf.SmoothStep(0, 1, t); }
+
+        private Vector2 BossLabelGoal(Vector2 foot, int side, bool paired)
+        {
+            float gap = paired ? (BossNameWidth + BossPlateGap) * .5f : 0f;
+            float top = foot.y + 6;
+            float lateral = 0;
+            // 先在靠近阵台时逐渐让出空间。仅按稳定脚点计算，不跟随受击和镜头晃动。
+            foreach (var h in Session.Heroes)
+            {
+                Vector2 post = Spot(h.Position);
+                float near = BossBlend((310 + gap - Mathf.Abs(foot.x - post.x)) / 110);
+                if (post.y > 450)
+                {
+                    near *= Session.IsDiexia ? BossBlend((foot.y - 420) / 105) : BossBlend((foot.y - 396) / 70);
+                    // 到阵台正下方再向侧面引出，避免在角落横跳或贴在守将脚下。
+                    float center = BossBlend((196 - Mathf.Abs(foot.x - post.x)) / 160);
+                    lateral = Mathf.Max(lateral, center * BossBlend((post.y - foot.y + 35) / 95));
+                }
+                else if (!Session.IsDiexia) continue;
+                top = Mathf.Lerp(top, Mathf.Max(top, post.y + 35), near);
+            }
+            // 叠峡中段的两座石台之间足够并排放两条。先把整组移入空隙，靠近台心才绕行。
+            if (paired && Session.IsDiexia && foot.y >= 495 && foot.y < 735)
+            {
+                // 过渡期间两侧各留 8 像素，避免后放的血槽被挤到另一行。
+                float half = 111 + BossNameWidth * .5f + gap + BossPlateGap;
+                float center = Mathf.Clamp(foot.x, Session.PostPosition(3).X + half, Session.PostPosition(4).X - half);
+                float distance = Mathf.Abs(foot.x - center);
+                top = Mathf.Lerp(foot.y + 6, top, BossBlend((distance - 18) / 88));
+                foot.x = Mathf.Lerp(center, foot.x, BossBlend((distance - 106) / 108));
+            }
+            // 夜战桥头从上排守将头顶绕行。叠峡石桥借用两排守将之间的空带。
+            if (!Session.IsDiexia && foot.y < 450)
+            {
+                float rise = BossBlend(Mathf.Min((foot.x - 350 + gap) / 155, (380 - foot.y) / 90));
+                float flank = BossBlend(Mathf.Min((foot.x - 210 + gap) / 140, (450 - foot.y) / 70));
+                if (paired) flank *= BossBlend((1740 - foot.x) / 135);
+                gap = Mathf.Lerp(gap, 168, flank);
+                top = Mathf.Lerp(top, 138, rise);
+            }
+            else if (Session.IsDiexia && foot.y < 495)
+            {
+                float rise = BossBlend(Mathf.Min((foot.x - 434 + gap) / 85, (974 + gap - foot.x) / 80));
+                float flank = BossBlend(Mathf.Min((foot.x - 314 + gap) / 120, (1015 + gap - foot.x) / 100));
+                gap = Mathf.Lerp(gap, 168, flank);
+                top = Mathf.Lerp(top, 360, rise);
+            }
+            if (!paired) gap = Mathf.Max(gap, lateral * 156 * BossBlend((foot.y - 387) / 80));
+            gap = Mathf.Lerp(gap, 168, BossBlend((foot.y - 705) / 50));
+            float x = paired ? Mathf.Clamp(foot.x, 96 + gap, 1824 - gap) : foot.x;
+            return new Vector2(x + side * gap - BossNameWidth * .5f, top);
+        }
+
+        private Rect FreeBossLabel(Vector2 goal, bool above)
+        {
+            // 拐弯、靠边或临时补将时，最近空位必在原位置或某个障碍边界上。
+            if (above) goal.y -= BossWarningHeight;
+            const float right = 1920 - BossPlateGap - BossNameWidth;
+            const float bottom = 895 - BossBlockHeight;
+            float upper = above ? 70 : 120;
+            Rect best = new Rect(Mathf.Clamp(goal.x, BossPlateGap, right), Mathf.Clamp(goal.y, upper, bottom),
+                BossNameWidth, BossBlockHeight);
+            float cost = float.PositiveInfinity;
+            int count = bossObstacles.Count;
+            for (int y = -1; y < count * 2; y++)
+            {
+                float top = y < 0 ? goal.y : y % 2 == 0 ? bossObstacles[y / 2].yMin - BossBlockHeight : bossObstacles[y / 2].yMax;
+                top = Mathf.Clamp(top, upper, bottom);
+                if ((top - goal.y) * (top - goal.y) >= cost) continue;
+                for (int x = -1; x < count * 2; x++)
+                {
+                    float left = x < 0 ? goal.x : x % 2 == 0 ? bossObstacles[x / 2].xMin - BossNameWidth : bossObstacles[x / 2].xMax;
+                    var rect = new Rect(Mathf.Clamp(left, BossPlateGap, right), top, BossNameWidth, BossBlockHeight);
+                    float distance = (rect.position - goal).sqrMagnitude;
+                    if (distance >= cost) continue;
+                    bool free = true;
+                    foreach (Rect obstacle in bossObstacles)
+                        if (rect.Overlaps(obstacle)) { free = false; break; }
+                    if (!free) continue;
+                    best = rect;
+                    cost = distance;
+                    if (cost == 0f) return best;
+                }
+            }
+            return best;
+        }
+
+        private void LayoutBossLabels()
+        {
+            bossObstacles.Clear();
+            foreach (var hero in Session.Heroes)
+                bossObstacles.Add(new Rect(hero.Position.X - 111, hero.Position.Y - 196, 222, 224));
+            // 两将接近时渐进并排，行进到弯道或脚点重叠时保留原有左右顺序。
+            float together = bossLabels.Count == 2 ? BossBlend((390 - Vector2.Distance(bossFeet[0], bossFeet[1])) / 180) : 0;
+            if (together <= 0) leftBossId = 0;
+            else if (leftBossId != bossLabels[0].Unit.Id && leftBossId != bossLabels[1].Unit.Id)
+                leftBossId = bossLabels[bossFeet[0].x <= bossFeet[1].x ? 0 : 1].Unit.Id;
+            for (int i = 0; i < bossLabels.Count; i++)
+            {
+                Troop troop = bossLabels[i];
+                Vector2 foot = bossFeet[i];
+                Vector2 goal = together < 1 ? BossLabelGoal(foot, -1, false) : Vector2.zero;
+                if (together > 0)
+                {
+                    var group = new Vector2((bossFeet[0].x + bossFeet[1].x) * .5f, Mathf.Max(bossFeet[0].y, bossFeet[1].y));
+                    int side = troop.Unit.Id == leftBossId ? -1 : 1;
+                    goal = Vector2.Lerp(goal, BossLabelGoal(group, side, true), together);
+                }
+                troop.WarningAbove = goal.y < 205;
+                Rect best = FreeBossLabel(goal, troop.WarningAbove);
+                bossObstacles.Add(new Rect(best.x - BossPlateGap, best.y - 4, best.width + 2 * BossPlateGap, best.height + 8));
+                Vector2 at = new Vector2(best.x, best.y + (troop.WarningAbove ? BossWarningHeight : 0));
+                Position(troop.Warn.rectTransform, at);
+                // 指向线从边缘连到红色脚圈，放在守将身后，不能穿过脸和武将名。
+                var line = troop.Pointer;
+                Vector2 start = new Vector2(Mathf.Clamp(foot.x - at.x, 6, BossNameWidth - 6), foot.y < at.y ? 4 : 46);
+                Vector2 delta = foot - at - start;
+                line.enabled = delta.sqrMagnitude > 36 * 36;
+                if (!line.enabled) continue;
+                line.rectTransform.anchoredPosition = new Vector2(at.x + start.x, -at.y - start.y) - view.anchoredPosition;
+                line.rectTransform.sizeDelta = new Vector2(delta.magnitude - 20, 3);
+                line.rectTransform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(-delta.y, delta.x) * Mathf.Rad2Deg);
+            }
+        }
+
         private void Soldiers(float now)
         {
             Text previousLabel = null;
             bossFeet.Clear();
+            bossLabels.Clear();
             foreach (var e in Session.Enemies) GetSoldier(e);
             retired.Clear();
             foreach (var pair in troops)
             {
                 Troop s = pair.Value; EnemyUnit e = s.Unit; bool boss = e.Definition.IsBoss;
+                // 仅在视觉命中时扣减血条。等待最后一击期间不重建死亡首领预警。
+                float visibleHp = e.Health + PendingDamage(pair.Key);
                 bool done = e.Health <= 0 || e.Progress >= 1;
+                bool fading = done && (visibleHp <= 0 || e.Progress >= 1);
                 if (done)
                 {
                     // 首领死亡或漏城：立即撤掉危险提示并清掉过期印记，独立文字节点不再留在战场。
                     ClearWarn(s);
                     if (s.Mark != null) s.Mark.gameObject.SetActive(false);
                     zhaoVisualMarks.Remove(pair.Key);
-                    if (s.Out == 0) s.Out = now;
+                    if (fading && s.Out == 0) s.Out = now;
                 }
-                float death = done ? (now - s.Out) / .24f : 0;
+                float death = fading ? (now - s.Out) / .24f : 0;
                 if (death >= 1) { retired.Add(pair.Key); continue; }
                 // 只插值路程，再沿原路取点。连续牵引从当前画面点接续，死亡时固定脚底。
                 float travel = BattleSession.RouteDistanceOf(e);
@@ -579,8 +751,9 @@ namespace YanyiSandpan.Presentation
                 Vector2 pos = Spot(boss || s.Travel == travel ? e.Position : Session.SoldierPositionAt(e, s.Travel));
                 if (Mathf.Abs(pos.x - s.LastX) > .1f) s.Dir = Mathf.Sign(pos.x - s.LastX);
                 s.LastX = pos.x;
-                if (!boss) pos.y += IsV2 ? e.V2LaneOffset : (e.Id % 5 - 2) * 8.5f;
+                if (!boss) pos.y += IsV2 ? e.V2LaneOffset * (Session.IsDiexia ? .56f : 1f) : (e.Id % 5 - 2) * 8.5f;
                 float hit = s.HitDuration > 0f ? Mathf.Clamp01((s.Red - playTime) / s.HitDuration) : 0f;
+                if (!done && frontTroops) SortByPost(s,pos);
                 Position(s.Root, pos);
                 UpdateZhaoMark(s, boss);
                 var rt = s.Figure.rectTransform;
@@ -588,29 +761,51 @@ namespace YanyiSandpan.Presentation
                 if (playTime >= s.PauseUntil)
                 {
                     // 行军朝向 s.Dir、受力向量 HitDir 与死亡退场三者分开；领域向量只在此转换一次 Y 轴。
-                    Vector2 force = s.HitFire ? Vector2.zero : s.HitDir * (s.HitPush * hit);
+                    bool reacting = IsV2 && !s.HitFire && hit > 0 && !ReduceFlash;
+                    float recoil = hit;
+                    if (reacting)
+                    {
+                        // 在最大位移处短暂停留，再缓出归位。脚点仍沿真实路径行军。
+                        float hold = s.Impact == Weight.Heavy ? .27f : s.Impact == Weight.Solid ? .196f : 0;
+                        float phase = Mathf.Clamp01(hit/(1-hold));
+                        recoil = phase*phase*(3-2*phase);
+                    }
+                    Vector2 force = s.HitFire ? Vector2.zero : s.HitDir * (s.HitPush * recoil);
                     // 首领生存期间对合成后的最终向量做长度限制（非逐轴限幅）。
                     if (boss) force = Vector2.ClampMagnitude(force, 2f);
-                    rt.anchoredPosition = new Vector2(done ? 0f : force.x,
-                        -force.y + Mathf.Abs(Mathf.Sin(now * 13 + e.Id)) * 3 + death * 6);
-                    bool whiteHit = Application.isPlaying && playTime < s.HitUntil && !s.HitFire;
+                    float stride = Mathf.Abs(Mathf.Sin(now * 13 + e.Id))*3;
+                    if (reacting) stride *= 1-recoil;
+                    rt.anchoredPosition = new Vector2(done && !reacting ? 0f : force.x, -force.y + stride + death*6);
+                    bool whiteHit = Application.isPlaying && !ReduceFlash && playTime < s.HitUntil && !s.HitFire;
                     float bounce = whiteHit ? 1f + 0.08f * Mathf.Clamp01((s.HitUntil - playTime) / 0.085f) : 1f;
-                    rt.localScale = new Vector3(s.Dir * bounce, bounce, 1);
-                    rt.localRotation = Quaternion.Euler(0, 0, s.Dir * (s.HitFire ? 0f : hit * 8 + death * 36 + Mathf.Sin(now * 12 + e.Id) * 2));
-                    Material hitMat = whiteHit ? (UiVisualEffects.GetHitFlashMaterial() ?? flash) : (hit > .52f && !s.HitFire ? flash : null);
+                    if (IsV2) bounce = 1;
+                    float squash = reacting && !boss && playTime < s.LockEnd ?
+                        (s.Impact == Weight.Heavy ? .075f : .03f) : 0;
+                    rt.localScale = new Vector3(s.Dir * (bounce+squash*.55f),bounce-squash,1);
+                    float tilt = s.Dir * (hit*8 + Mathf.Sin(now*12+e.Id)*2);
+                    if (IsV2)
+                    {
+                        float lean = boss ? 1.5f : Mathf.Min(13f,s.HitPush*1.15f);
+                        tilt = s.Dir*Mathf.Sin(now*12+e.Id)*2;
+                        if (reacting) tilt = tilt*(1-recoil) - s.HitDir.x*lean*recoil;
+                    }
+                    rt.localRotation = Quaternion.Euler(0,0,s.HitFire ? 0f : tilt+s.Dir*death*36);
+                    Material hitMat = whiteHit ? (UiVisualEffects.GetHitFlashMaterial() ?? flash) : (!ReduceFlash && hit > .52f && !s.HitFire && (!IsV2 || playTime < s.HitUntil) ? flash : null);
                     if (s.Figure.material != hitMat) s.Figure.material = hitMat;
                 }
                 // 受击结束（含持续火伤）一律恢复正常色，不残留火伤色调。
+                if (IsV2 && !s.HitFire) hit *= ReduceFlash ? .28f : s.Impact == Weight.Brush ? .34f : .84f;
                 s.Figure.color = hit <= 0f ? new Color(1, 1, 1, 1 - death)
                     : s.HitFire ? new Color(1, .88f - hit * .12f, .82f - hit * .18f, 1 - death)
                     : new Color(1, 1 - hit * .36f, 1 - hit * .5f, 1 - death);
-                bool shielded = IsRc6 && (e.V2Shield > 0 || e.V2GuardUntil > now);
-                s.Bar.enabled = !done && (boss || shielded || e.Health < e.MaxHealth);
-                s.Bar.color = shielded && !IsRc7 ? new Color(.22f,.8f,1f) : new Color(.831f,.263f,.153f);
-                float ratio = e.MaxHealth > 0 ? Mathf.Clamp01(e.Health / e.MaxHealth) : 0;
+                bool shielded = IsV2 && (e.V2Shield > 0 || e.V2GuardUntil > now);
+                s.Bar.enabled = !fading && (boss || shielded || (visibleHp < e.MaxHealth &&
+                    (!IsGuijin || visibleHp < e.MaxHealth * .28f || s.HitUntil > playTime - .24f)));
+                s.Bar.color = new Color(.831f,.263f,.153f);
+                float ratio = e.MaxHealth > 0 ? Mathf.Clamp01(visibleHp / e.MaxHealth) : 0;
                 s.Bar.rectTransform.anchoredPosition = boss ? new Vector2(2, -2) : new Vector2(-21, s.Scale * .82f);
                 s.Bar.rectTransform.sizeDelta = new Vector2((boss ? 160 : 42) * ratio, boss ? 22 : 4);
-                if (IsRc7)
+                if (IsV2)
                 {
                     if (s.Rc7Shield == null && e.V2Shield > 0)
                         s.Rc7Shield = ui.Box(s.Bar.rectTransform.parent, "护盾条", 0, 0, 0, 4, UiFactory.Hex("63CBFF"), false);
@@ -628,16 +823,16 @@ namespace YanyiSandpan.Presentation
                     float remaining = s.Bar.rectTransform.sizeDelta.x;
                     float trail = Mathf.Max(remaining, s.LostHealth.rectTransform.sizeDelta.x - dt * 115);
                     s.LostHealth.rectTransform.sizeDelta = new Vector2(trail, 22);
-                    Position(s.Warn.rectTransform, new Vector2(Mathf.Clamp(pos.x, 84, 1836) - 88, pos.y + 6));
+                    if (IsGuijin) bossLabels.Add(s);
+                    else Position(s.Warn.rectTransform, new Vector2(Mathf.Clamp(pos.x, 84, 1836) - 88, pos.y + 6));
                     s.Warn.gameObject.SetActive(true);
                     s.Warn.text = e.Definition.Name + (e.WarningUntil > now ? "  蓄势！" : "");
-                    if (IsRc6)
+                    if (IsV2)
                     {
                         s.Root.SetAsLastSibling();
-                        s.Warn.text = IsRc7 ? e.Definition.Name + (e.Rc7LivesRemaining > 0 ? " · 命结 " + e.Rc7LivesRemaining : "") :
-                            e.Definition.Name + " · " + e.Definition.Skill + (e.WarningUntil > now ? "！" : shielded ? "盾" : "");
+                        s.Warn.text = e.Definition.Name + (e.Rc7LivesRemaining > 0 ? " · 命结 " + e.Rc7LivesRemaining : "");
                         // 两将接近时把血槽向两侧分开，靠边时整体平移。
-                        if (previousLabel != null)
+                        if (!IsGuijin && previousLabel != null)
                         {
                             Vector2 a = previousLabel.rectTransform.anchoredPosition;
                             Vector2 b = s.Warn.rectTransform.anchoredPosition;
@@ -652,11 +847,12 @@ namespace YanyiSandpan.Presentation
                         previousLabel = s.Warn;
                     }
                     s.Warn.color = e.WarningUntil > now ? UiFactory.Hex("FFAE71") : silk;
-                    s.Health.text = IsRc6 ? BossLife(e.Health) + " / " + BossLife(e.MaxHealth)
+                    s.Health.text = IsV2 ? BossLife(e.Health) + " / " + BossLife(e.MaxHealth)
                         : Mathf.CeilToInt(e.Health) + " / " + Mathf.CeilToInt(e.MaxHealth);
                 }
                 else ClearWarn(s);
             }
+            if (bossLabels.Count > 0) LayoutBossLabels();
             // 退场完成：关闭独立文字节点、清内容并回收对象池；下次借出按新单位重新绑定。
             foreach (int id in retired)
             {
@@ -673,7 +869,21 @@ namespace YanyiSandpan.Presentation
             }
         }
         private float alertUntil;
-        private void Announce(string msg) { report.text = msg; wordEnd = playTime + 1.42f; }
+        private void Announce(string msg)
+        {
+            report.text = msg;
+            wordEnd = playTime + 1.42f;
+            GuijinTheme.FitWash(reportWash, report);
+            SetAnnouncementOpacity(1);
+        }
+
+        private void SetAnnouncementOpacity(float alpha)
+        {
+            report.color = new Color(1, .88f, .57f, alpha);
+            if (!reportWash || !reportWash.enabled) return;
+            reportWash.color = new Color(1, 1, 1, alpha);
+            if (alpha == 0) reportWash.enabled = false;
+        }
         private static int ComboTier(int count) { return count >= 60 ? 4 : count >= 40 ? 3 : count >= 25 ? 2 : count >= 12 ? 1 : 0; }
         private static string ComboTitle(int tier) { return tier >= 4 ? "万人莫敌" : tier == 3 ? "势不可挡" : tier == 2 ? "所向披靡" : tier == 1 ? "横扫千军" : "连破"; }
         private void KillBurst(Vector2 p, int hero)
@@ -937,6 +1147,7 @@ namespace YanyiSandpan.Presentation
             Session.Tick(delta);
             TickCalls++;
             playTime += dt;
+            if (IsGuijin) AdvanceGuijin();
             List<BattleEvent> events = Session.DrainEvents();
             // 取帧观测：监听本显示帧已消费的同一份事件，不追加 DrainEvents、不重放历史事件。
             DisplayFrame++;
@@ -947,7 +1158,16 @@ namespace YanyiSandpan.Presentation
                     { DisplayFrame = DisplayFrame, SimStep = SimStep, SimTime = Session.Time, Event = ev });
             if (IsV2)
             {
+                // 张辽落旗、暗镖等副段可能先于普攻入队。先确定本帧起手，副段仍按原顺序结算和显示。
+                if (IsV2)
+                    foreach (var ev in events)
+                    {
+                        if (ev == null || ev.Kind != "v2_attack") continue;
+                        int h = EndlessRoster.IndexOf(ev.HeroId);
+                        if (HasBranch(h) && UsesContact(h) && castAt[h] != playTime) StartStrike(h,ev,0);
+                    }
                 foreach (var ev in events) HandleV2Event(ev);
+                AdvanceStrikes();
                 UpdateV2SpriteFx();
                 UpdateV2FireZonesView();
                 UpdateV2DamageNumbers();
@@ -1003,7 +1223,7 @@ namespace YanyiSandpan.Presentation
                 focusMark.color = selectedSeat >= 0 && selectedSeat < draft.Roster.Count ? HeroHue(draft.Roster[selectedSeat]) : UiFactory.Hex("F7DFAC");
             }
             else if (focusMark) focusMark.gameObject.SetActive(false);
-            report.color = new Color(1, .88f, .57f, Mathf.Clamp01((wordEnd - playTime) * 3));
+            SetAnnouncementOpacity(Mathf.Clamp01((wordEnd - playTime) * 3));
             if (combo)
             {
                 bool inspectLeft = inspection && inspection.gameObject.activeSelf && inspectHome.x < 960;

@@ -47,6 +47,7 @@ public static class UiAudioChecks
             VerifyGates(owner, session);
             VerifyResult(owner);
             VerifyVoiceAndRemaster(owner);
+            VerifyGuijinFeedback();
             VerifyMissingAssets(owner, database);
             Require(owner.GetComponentsInChildren<AudioSource>().All(audio => audio.pitch >= .939f && audio.pitch <= 1.061f), "倍速或恢复改变了音高预算");
             Debug.Log("音频逻辑验证通过：独立设置迁移、12声部含语音池与混音路由、战况音乐、去重/限频、12武器族与15条语音、终局与暂停门控；这不是设备听测");
@@ -464,6 +465,9 @@ public static class UiAudioChecks
 
     private static void VerifyMissingAssets(GameObject owner, GameDatabase database)
     {
+        // 显式指定缺失素材对应的关卡，避免依赖上一组用例的战斗会话。
+        GameAudio.BeginBattle("hulao");
+        Advance(2);
         // 仅改变隔离实例的目录，模拟丢失路径；不删除或修改工程素材。
         object catalog = Service.GetField("catalog", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(owner.GetComponent<GameAudio>());
         var sounds = (Dictionary<string, AudioClip[]>)catalog.GetType().GetField("sounds", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(catalog);
@@ -489,6 +493,49 @@ public static class UiAudioChecks
             Require(Text("CurrentMusicCue") == "music.prep" && musicLogs == 1, "音乐路径缺失未保留当前曲，或反复加载刷错");
         }
         finally { Application.logMessageReceived -= handler; }
+    }
+
+    private static void VerifyGuijinFeedback()
+    {
+        GameAudio.BeginBattle("huangjin");
+        Advance(2);
+        foreach (string key in new[] { "v2_attack", "v2_synergy", "v2_wave_clear", "rc11_order_guard", "rc11_order_volley" })
+        {
+            var ev = new BattleEvent { Kind = key, HeroId = "huang_zhong" };
+            Require(GameAudio.TryEvent(ev), "无尽缺少提示 " + key);
+            if (key == "rc11_order_volley") Require(GameAudio.LastSoundCue == "guijin.volley", "箭雨误用通用音效");
+            if (key == "rc11_order_guard") Require(GameAudio.LastSoundCue == "guijin.guard", "固守误用通用音效");
+            Require(!GameAudio.TryEvent(ev), "同帧事件重复出声 " + key);
+            Advance(2);
+        }
+        var slash = new BattleEvent { Kind = "v2_attack", HeroId = "guan_yu", ActionKey = "v2.guan.slash" };
+        var thrust = new BattleEvent { Kind = "v2_attack", HeroId = "zhao_yun", ActionKey = "v2.zhao.thrust" };
+        Require(GameAudio.TryEvent(slash) && GameAudio.LastSoundCue == "guijin.blade", "青龙重刀缺失");
+        Require(!GameAudio.TryEvent(thrust), "同帧多将出手应限流");
+        Advance(1);
+        Require(GameAudio.TryEvent(thrust) && GameAudio.LastSoundCue == "guijin.spear", "快枪与重刀未区分");
+        Require(GameAudio.PlayGuijinFocus() && GameAudio.LastSoundCue == "guijin.focus", "集火令旗缺失");
+        Require(!GameAudio.PlayGuijinFocus(), "集火重复播放");
+        Advance(12);
+        var clear = new BattleEvent { Kind = "v2_wave_clear", Phase = "cleared" };
+        Require(GameAudio.TryEvent(clear) && GameAudio.LastSoundCue == "guijin.river", "有漏兵时应只听江声");
+        Advance(12);
+        clear.Phase = "flawless";
+        Require(GameAudio.TryEvent(clear) && GameAudio.LastSoundCue == "guijin.reply", "无损波缺少隔河回应");
+        Advance(12);
+        Require(GameAudio.TryEvent(clear) && GameAudio.LastSoundCue == "guijin.river", "连续无损时回应太频繁");
+        GameAudio.SetBattlePaused(true);
+        Require(!GameAudio.PlayGuijinFocus(), "暂停时不能发出集火令");
+        Require(!GameAudio.TryEvent(new BattleEvent { Kind = "rc11_order_guard" }), "暂停时仍播放战斗音效");
+        Require(GameAudio.PlayStudy() && GameAudio.LastSoundCue == "guijin.study", "军帐内研习声缺失");
+        Require(!GameAudio.PlayGuijinAwakening(), "暂停时觉醒音效越界");
+        GameAudio.SetBattlePaused(false);
+        Require(GameAudio.PlayGuijinAwakening() && GameAudio.LastSoundCue == "guijin.awaken", "战场觉醒声缺失");
+        Require(!GameAudio.TryEvent(new BattleEvent { Kind = "v2_skill_highlight" }), "学会提示不应冒充战斗命中");
+        GameAudio.SoundEnabled = false;
+        Advance(3);
+        Require(!GameAudio.PlayStudy() && !GameAudio.PlayGuijinAwakening(), "音效关闭后仍有反馈");
+        GameAudio.SoundEnabled = true;
     }
 
     private static void VerifyVoiceAndRemaster(GameObject owner)

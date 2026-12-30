@@ -19,8 +19,7 @@ public static class UiWideScreenChecks
 
     public static void Run()
     {
-        string output = Path.GetFullPath("../docs/ui/runtime-widescreen-20261212");
-        Directory.CreateDirectory(output);
+        string output = UiCheckOutput.Prepare("widescreen");
         TextAsset json = Resources.Load<TextAsset>("Game/database-relief");
         if (json == null) throw new InvalidOperationException("缺少 Game/database-relief.json");
         GameDatabase db = JsonUtility.FromJson<GameDatabase>(json.text);
@@ -90,6 +89,7 @@ public static class UiWideScreenChecks
                     Capture(scene, phone, output, level.Id + "-running");
                 }
             }
+            VerifyCampaignControls(dummy, cases, output);
             Debug.Log("全面屏专项验收全部通过，截图目录：" + output);
         }
         finally
@@ -99,6 +99,48 @@ public static class UiWideScreenChecks
             BattleView.SuppressOnboardingPersistence = false;
             ApplyCase(null, cases[0]);
         }
+    }
+
+    // 旧沙盘与归津全景使用不同地图层。对现行战役单独核对两侧操作区和将牌衬底。
+    private static void VerifyCampaignControls(RectTransform dummy, Case[] cases, string output)
+    {
+        var campaign = JsonUtility.FromJson<GameDatabase>(Resources.Load<TextAsset>("Game/database-meta").text);
+        int samples = 0;
+        foreach (var level in campaign.Levels)
+        {
+            ApplyCase(dummy, cases[0]);
+            using (var scene = new UiRefinementChecks.Scene(campaign))
+            {
+                scene.Flow.BeginBattle(level, new List<string>(level.RecommendedRoster));
+                var backdrop = scene.Root.GetComponentsInChildren<RectTransform>(true).Single(r => r.name == "将牌衬景");
+                for (int step = 0; step < 2; step++)
+                {
+                    if (step == 1)
+                    {
+                        var buttons = scene.Root.GetComponentsInChildren<Button>();
+                        buttons.First(b => b.GetComponentsInChildren<Text>().Any(t => t.text.Contains("一键布阵"))).onClick.Invoke();
+                        scene.Flow.Tick(0);
+                        buttons.Single(b => b.name == "战场主操作").onClick.Invoke();
+                        scene.Flow.Tick(.1f);
+                        Require(scene.Flow.CurrentSession.State == BattleState.Running, level.Id + " 归津战役开战失败");
+                    }
+                    foreach (Case c in cases)
+                    {
+                        ApplyCase(dummy, c);
+                        Refresh(scene.Root);
+                        Canvas.ForceUpdateCanvases();
+                        VerifyHud(scene.Root, c);
+                        Require(backdrop.gameObject.activeInHierarchy == (step == 0), level.Id + " 衬景未随将牌显隐");
+                        if (level.Id == "huangjin" && (c.Name == "2376-left" || c.Name == "2376-right" || c.Name == "ultra"))
+                            Capture(scene, c, output, "guijin-" + (step == 0 ? "prep" : "running"));
+                        samples++;
+                    }
+                    ApplyCase(dummy, cases[0]);
+                    Refresh(scene.Root);
+                }
+            }
+        }
+        Debug.Log("归津战役备战与开战全面屏验收通过，共 " + samples + " 组");
     }
 
     private static void ApplyCase(RectTransform dummy, Case c)
@@ -112,6 +154,7 @@ public static class UiWideScreenChecks
         foreach (StageBleed b in root.GetComponentsInChildren<StageBleed>(true)) b.Refresh();
         foreach (StageShift s in root.GetComponentsInChildren<StageShift>(true)) s.Refresh();
         foreach (BattleWideStage w in root.GetComponentsInChildren<BattleWideStage>(true)) w.Refresh();
+        foreach (CampaignPanorama p in root.GetComponentsInChildren<CampaignPanorama>(true)) p.Refresh();
     }
 
     // 以逻辑画布左上为原点、y 向下的矩形。

@@ -179,7 +179,7 @@ namespace YanyiSandpan.Presentation
                 DirectoryX, DirectoryY, DirectoryW, DirectoryH, InkWash.Ink);
             UiSkin.DrawRectBorder(ui, directory.rectTransform, "目录边", 0, 0, DirectoryW, DirectoryH, 1.5f, BattlePalette.Copper);
             AppTheme.Title(ui, directory.transform, "归津志", 24, 16, 300, 54, 36, InkWash.Silk);
-            AppTheme.Label(ui, directory.transform, "归津旧事与回信", 24, 66, 300, 34, 20, InkWash.Gold);
+            AppTheme.Label(ui, directory.transform, "归津旧事与回信", 24, 66, 300, 34, 23, InkWash.Gold);
             ui.Box(directory.transform, "目录分隔", 24, 104, 300, 1.5f,
                 new Color(InkWash.Gold.r, InkWash.Gold.g, InkWash.Gold.b, .5f), false);
             for (int i = 0; i < pages.Count; i++)
@@ -193,7 +193,7 @@ namespace YanyiSandpan.Presentation
                 nav.Label.alignment = TextAnchor.MiddleLeft;
                 nav.Label.rectTransform.sizeDelta = new Vector2(178, 76);
                 nav.Label.color = InkWash.Silk;
-                Text state = AppTheme.Label(ui, nav.Rect, page.StateLabel, 196, 0, 106, 76, 19,
+                Text state = AppTheme.Label(ui, nav.Rect, page.StateLabel, 186, 0, 116, 76, 21,
                     InkWash.Gold, TextAnchor.MiddleRight);
                 state.gameObject.name = "StoryNavState_" + page.Id;
                 Image activeMark = ui.Box(nav.Rect, "StoryNavActiveBar", 0, 12, 4, 56, InkWash.Gold, false);
@@ -252,7 +252,7 @@ namespace YanyiSandpan.Presentation
             objectStatus.gameObject.name = "StoryObjectStatus";
 
             speakerText = AppTheme.Label(ui, content, "", 8, 100, 760, 42, 27,
-                BattlePalette.Copper, TextAnchor.MiddleLeft);
+                UiFactory.Hex("76542E"), TextAnchor.MiddleLeft);
             speakerText.gameObject.name = "StorySpeaker";
 
             divider = AppTheme.Box(ui, content, "StoryDivider", 8, 146, 1010, 1.5f,
@@ -263,10 +263,10 @@ namespace YanyiSandpan.Presentation
                 BattlePalette.Ink, TextAnchor.UpperLeft);
             bodyText.gameObject.name = BodyName;
             bodyText.verticalOverflow = VerticalWrapMode.Overflow;
-            bodyText.lineSpacing = 1.15f;
+            bodyText.lineSpacing = 1.26f;
 
             quoteText = AppTheme.Label(ui, content, "", 28, 0, 940, 60, 26,
-                BattlePalette.Copper, TextAnchor.UpperLeft);
+                UiFactory.Hex("774422"), TextAnchor.UpperLeft);
             quoteText.gameObject.name = "StoryQuote";
             quoteText.verticalOverflow = VerticalWrapMode.Overflow;
             quoteText.lineSpacing = 1.15f;

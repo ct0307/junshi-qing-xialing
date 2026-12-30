@@ -128,6 +128,7 @@ public static class YanyiBuild
     private static void BuildAndroidTo(string output, bool reviewBuild = false, bool story = false, int versionCode = 10000)
     {
         VerifyProject();
+        GameAssetImporter.VerifyAndReimportAndroid();
         var androidRoot = Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines/AndroidPlayer");
         var sdk = Path.Combine(androidRoot, "SDK");
         var ndk = Path.Combine(androidRoot, "NDK");
@@ -399,6 +400,102 @@ public static class YanyiBuild
     public static void BuildWindowsEndlessV2() { BuildEndlessV2(BuildTarget.StandaloneWindows64); }
     public static void BuildAndroidEndlessV2() { BuildEndlessV2(BuildTarget.Android); }
 
+    public static void BuildWindowsLatest() { BuildLatest(BuildTarget.StandaloneWindows64); }
+    public static void BuildAndroidLatest() { BuildLatest(BuildTarget.Android); }
+
+    private static string ResolveLatestBase(bool android)
+    {
+        string envOut = Environment.GetEnvironmentVariable("YANYI_BUILD_OUT_ROOT");
+        string outRoot = !string.IsNullOrEmpty(envOut)
+            ? Path.GetFullPath(envOut)
+            : (Directory.Exists(@"F:\Development") ? @"F:\Development\JunshiBuilds" : Path.GetFullPath("Builds"));
+        string leaf = android ? "Android" : "Windows";
+        string folder = Path.GetFullPath(Path.Combine(outRoot, "Latest", leaf));
+        if (folder.IndexOf("Baseline-RC8", StringComparison.OrdinalIgnoreCase) >= 0)
+            throw new InvalidOperationException("安全守卫：禁止写入受保护的 Baseline-RC8 归档路径 " + folder);
+        string parentName = Path.GetFileName(Path.GetDirectoryName(folder));
+        if (!string.Equals(parentName, "Latest", StringComparison.OrdinalIgnoreCase) ||
+            (!string.Equals(Path.GetFileName(folder), "Android", StringComparison.OrdinalIgnoreCase) &&
+             !string.Equals(Path.GetFileName(folder), "Windows", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("安全守卫：非法的 Latest 滚动输出目录 " + folder);
+        return folder;
+    }
+
+    private static void SwapLatestStaging(string stagingDir, string targetDir)
+    {
+        string backupDir = targetDir + "._prev";
+        if (Directory.Exists(backupDir)) Directory.Delete(backupDir, true);
+        if (Directory.Exists(targetDir)) Directory.Move(targetDir, backupDir);
+        try
+        {
+            Directory.Move(stagingDir, targetDir);
+            if (Directory.Exists(backupDir)) Directory.Delete(backupDir, true);
+        }
+        catch
+        {
+            if (!Directory.Exists(targetDir) && Directory.Exists(backupDir))
+                Directory.Move(backupDir, targetDir);
+            throw;
+        }
+    }
+
+    private static void BuildLatest(BuildTarget target)
+    {
+        GameDatabase database = ValidateMobileContent();
+        ValidateStoryContent();
+        StoryCatalog catalog = StoryCatalog.Load(database);
+        if (!catalog.Enabled || catalog.PreviewOnly || catalog.SchemaVersion != StoryCatalog.SupportedSchemaVersion ||
+            catalog.ChapterCount != 5 || database.Levels.Count != 5 || database.Heroes.Count != 44 ||
+            database.TacticCards.Count != 28 || EndlessRoster.Heroes.Length != 15)
+            throw new InvalidOperationException("Latest 滚动构建要求完整五章、五关、44 将、28 军策及无尽十五将。");
+        var draft = new EndlessDraft(1, EndlessRoster.MaxPool, EndlessStage.NewRunRules);
+        if (draft.RulesVersion != 8 || draft.CombatRevision != EndlessDraft.V2CombatRevisionRc10 || draft.ConfigVersion != EndlessDraft.V2ConfigVersionRc10)
+            throw new InvalidOperationException("Latest 无尽新局须使用规则 8 修订 12，配置 v2.0-rc10。");
+        bool android = target == BuildTarget.Android;
+        string finalDir = ResolveLatestBase(android);
+        string stagingDir = finalDir + "._staging";
+        if (Directory.Exists(stagingDir)) Directory.Delete(stagingDir, true);
+        Directory.CreateDirectory(stagingDir);
+        Debug.Log("Latest 滚动构建临时目录：" + stagingDir + " -> 成功后替换 " + finalDir);
+        if (android)
+        {
+            int versionCode = 10007;
+            string rawCode = Environment.GetEnvironmentVariable("YANYI_ANDROID_VERSION_CODE");
+            int parsed;
+            if (!string.IsNullOrEmpty(rawCode) && int.TryParse(rawCode, out parsed) && parsed > 0)
+                versionCode = parsed;
+            BuildAndroidTo(stagingDir, reviewBuild: true, story: true, versionCode: versionCode);
+            string apk = Path.Combine(stagingDir, "YanyiSandpan.apk");
+            if (!File.Exists(apk) || new FileInfo(apk).Length <= 0)
+                throw new InvalidOperationException("APK 产物缺失或为空，保留上一份可用 Latest 包。");
+            SwapLatestStaging(stagingDir, finalDir);
+            Debug.Log("Latest Android 原子替换完成：" + finalDir);
+            return;
+        }
+        VerifyProject();
+        var previous = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
+        bool automatic = PlayerSettings.GetUseDefaultGraphicsAPIs(target);
+        var graphics = PlayerSettings.GetGraphicsAPIs(target);
+        try
+        {
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+            PlayerSettings.SetGraphicsAPIs(target, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
+            string exe = Path.Combine(stagingDir, "YanyiSandpan.exe");
+            BuildAndCheck(exe, target, story: true);
+            if (!File.Exists(exe) || new FileInfo(exe).Length <= 0)
+                throw new InvalidOperationException("Windows exe 产物缺失或为空，保留上一份可用 Latest 包。");
+            SwapLatestStaging(stagingDir, finalDir);
+            Debug.Log("Latest Windows 原子替换完成：" + finalDir);
+        }
+        finally
+        {
+            PlayerSettings.SetGraphicsAPIs(target, graphics);
+            PlayerSettings.SetUseDefaultGraphicsAPIs(target, automatic);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, previous);
+        }
+    }
+
     private static void BuildEndlessV2(BuildTarget target)
     {
         GameDatabase database = ValidateMobileContent();
@@ -431,12 +528,7 @@ public static class YanyiBuild
             database.TacticCards.Count != 28 || EndlessRoster.Heroes.Length != 15)
             throw new InvalidOperationException(candidate + " 要求完整五章、五关、44 将、28 军策及无尽十五将。");
         if (candidate == "RC8")
-        {
-            var draft = new EndlessDraft(1, EndlessRoster.MaxPool, EndlessStage.NewRunRules);
-            if (draft.RulesVersion != 8 || draft.CombatRevision != 10 || draft.ConfigVersion != "v2.0-rc8")
-                throw new InvalidOperationException("RC8 无尽新局须使用规则 8 修订 10，配置 v2.0-rc8。");
-            Debug.Log("RC8 无尽新局验证通过：规则 8 修订 10，配置 " + draft.ConfigVersion);
-        }
+            throw new InvalidOperationException("RC8 已冻结归档（F:\\Development\\JunshiBuilds\\Baseline-RC8），请使用 WindowsLatest / AndroidLatest 构建当前 rev" + EndlessDraft.V2CombatRevision + " 版本。");
         bool android = target == BuildTarget.Android;
         string batch = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         string folder = Path.Combine(candidate == "V13" ? "Builds/EndlessV13" : "Builds/ReleaseV1" + candidate, batch, android ? "Android" : "Windows");

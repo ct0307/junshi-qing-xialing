@@ -141,4 +141,80 @@ namespace YanyiSandpan.Presentation
             rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
         }
     }
+
+    // 宽屏两翼内侧软羽化：将单个 UI 四边形拆分为不透明区与线性透明渐变区，消除主图接缝硬边。
+    public sealed class UiEdgeFeather : BaseMeshEffect
+    {
+        public bool FeatherRight;
+        public float FeatherWidth = 32f;
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive() || vh.currentVertCount != 4) return;
+            UIVertex v0 = new UIVertex(), v1 = new UIVertex(), v2 = new UIVertex(), v3 = new UIVertex();
+            vh.PopulateUIVertex(ref v0, 0);
+            vh.PopulateUIVertex(ref v1, 1);
+            vh.PopulateUIVertex(ref v2, 2);
+            vh.PopulateUIVertex(ref v3, 3);
+            float minX = Mathf.Min(Mathf.Min(v0.position.x, v1.position.x), Mathf.Min(v2.position.x, v3.position.x));
+            float maxX = Mathf.Max(Mathf.Max(v0.position.x, v1.position.x), Mathf.Max(v2.position.x, v3.position.x));
+            float width = maxX - minX;
+            float fw = Mathf.Clamp(FeatherWidth, 0f, width * 0.45f);
+            if (fw <= 0.5f || width <= 1f) return;
+
+            UIVertex bl = v0, tl = v1, tr = v2, br = v3;
+            float midY = (v0.position.y + v1.position.y + v2.position.y + v3.position.y) * 0.25f;
+            float midX = (minX + maxX) * 0.5f;
+            UIVertex[] all = { v0, v1, v2, v3 };
+            for (int i = 0; i < 4; i++)
+            {
+                bool isLeft = all[i].position.x <= midX;
+                bool isBottom = all[i].position.y <= midY;
+                if (isLeft && isBottom) bl = all[i];
+                else if (isLeft) tl = all[i];
+                else if (isBottom) br = all[i];
+                else tr = all[i];
+            }
+
+            float t = FeatherRight ? (width - fw) / width : fw / width;
+            UIVertex mb = LerpVertex(bl, br, t);
+            UIVertex mt = LerpVertex(tl, tr, t);
+
+            if (FeatherRight)
+            {
+                br.color.a = 0;
+                tr.color.a = 0;
+            }
+            else
+            {
+                bl.color.a = 0;
+                tl.color.a = 0;
+            }
+
+            vh.Clear();
+            AddQuad(vh, bl, tl, mt, mb);
+            AddQuad(vh, mb, mt, tr, br);
+        }
+
+        private static UIVertex LerpVertex(UIVertex a, UIVertex b, float t)
+        {
+            UIVertex r = a;
+            r.position = Vector3.Lerp(a.position, b.position, t);
+            r.uv0 = Vector4.Lerp(a.uv0, b.uv0, t);
+            r.uv1 = Vector4.Lerp(a.uv1, b.uv1, t);
+            r.color = Color32.Lerp(a.color, b.color, t);
+            return r;
+        }
+
+        private static void AddQuad(VertexHelper vh, UIVertex bl, UIVertex tl, UIVertex tr, UIVertex br)
+        {
+            int start = vh.currentVertCount;
+            vh.AddVert(bl);
+            vh.AddVert(tl);
+            vh.AddVert(tr);
+            vh.AddVert(br);
+            vh.AddTriangle(start, start + 1, start + 2);
+            vh.AddTriangle(start + 2, start + 3, start);
+        }
+    }
 }

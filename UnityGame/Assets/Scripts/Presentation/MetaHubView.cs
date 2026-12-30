@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,7 +9,7 @@ namespace YanyiSandpan.Presentation
     // 武将与帅帐共用原画坐标，操作控件独立适配安全区。
     public static class MetaHubView
     {
-        private static readonly Color DeepInk = UiFactory.Hex("0B2223");
+        private static readonly Color DeepInk = GuijinTheme.Night;
         private static readonly Color PaperInk = UiFactory.Hex("261D14");
 
         private static readonly string[] VoicedHeroOrder =
@@ -48,7 +48,25 @@ namespace YanyiSandpan.Presentation
         public static void Build(RectTransform root, GameFlow game, UiFactory ui, GameDatabase database, MetaProfileService meta)
         {
             RectTransform scene = ui.Rect(root, "帅帐舞台", 0, 0, 1920, 1080);
-            ui.Picture(scene, UiSkin.HubCommandTentBg, 0, 0, 1920, 1080).name = "帅帐全景图";
+            Image hubBg = ui.Picture(scene, UiSkin.HubCommandTentBg, 0, 0, 1920, 1080);
+            hubBg.name = "帅帐全景图";
+            hubBg.preserveAspect = false;
+            if (hubBg.sprite != null && hubBg.sprite.texture != null)
+            {
+                for (int side = 0; side < 2; side++)
+                {
+                    RawImage wing = ui.Rect(scene, "帅帐远翼_" + side, side == 0 ? -960 : 1920, 0, 960, 1080).gameObject.AddComponent<RawImage>();
+                    wing.texture = hubBg.sprite.texture;
+                    wing.uvRect = new Rect(side == 0 ? 0.5f : 1f, 0f, -0.5f, 1f);
+                    wing.raycastTarget = false;
+                    wing.transform.SetAsFirstSibling();
+                    UiEdgeFeather shade = ui.Box(scene, "帅帐翼影_" + side, side == 0 ? -960 : 1920, 0, 960, 1080,
+                        new Color(0.015f, 0.048f, 0.062f, 0.90f), false).gameObject.AddComponent<UiEdgeFeather>();
+                    shade.FeatherRight = side == 0;
+                    shade.FeatherWidth = 100f;
+                    shade.transform.SetSiblingIndex(wing.transform.GetSiblingIndex() + 1);
+                }
+            }
             RectTransform top = ui.Rect(root, "帅帐页头", 0, 0, 1920, 1080);
             RectTransform bottom = ui.Rect(root, "帅帐页脚", 0, 0, 1920, 1080);
             InkWash.Fade(ui, top, "帐顶墨韵", 0, 1920, 207, true, true);
@@ -69,6 +87,8 @@ namespace YanyiSandpan.Presentation
         {
             Transform left = StageShift.Create(ui, top, "帅帐顶左", true).transform;
             Transform right = StageShift.Create(ui, top, "帅帐顶右", false).transform;
+            // 宽屏裁走屋檐时，关山计数会落在梅灯上，仅在字后压暗。
+            SoftShade(ui, left, "题签衬墨", -26, -27, 712, 194, new Color(.012f, .033f, .062f, .99f));
             RoundButton(ui, left, "大厅返回封面", 56, UiSkin.IconBackPath, game.ShowTitle);
             Heading(ui, left, "军师帅帐", 137, 32, 212, 76, 44);
             ui.Box(left, "顶栏分隔", 348, 54, 2, 34, BattlePalette.Copper, false);
@@ -85,6 +105,9 @@ namespace YanyiSandpan.Presentation
                 UiSkin.ApplyButtonSkin(ui, storyHub, UiSkin.BtnJade9Slice, 1.15f);
                 storyHub.Label.color = InkWash.Silk;
                 BattleTypography.Display(storyHub.Label, 28);
+                GuijinTheme.Artifact(ui, storyHub.Rect, "bamboo_scroll", UiSkin.EmblemDockRoster, 18, 11, 53, "归津志竹简");
+                storyHub.Label.rectTransform.sizeDelta = new Vector2(116, 76);
+                UiFactory.Move(storyHub.Label.rectTransform, 66, 0);
                 UiFactory.ExpandHitArea(storyHub.Background, 6);
             }
             UiButton merit = ui.Button(right, "", 1496, 39, 260, 64, game.ShowMetaDoctrine, Color.clear);
@@ -111,8 +134,8 @@ namespace YanyiSandpan.Presentation
             int index = Math.Max(0, heroes.FindIndex(h => h.Id == meta.AssistantHeroId));
             // 定稿原画中轴 x=543，落脚点 y=853。旧立绘范围按 680 高归一化。
             const float ratio = 460f / 680f;
-            SoftShade(ui, scene, "看板背光", 268, 352, 550, 520, new Color(1, .86f, .59f, .11f));
-            RawImage groundShadow = SoftShade(ui, scene, "接地阴影", 333, 829, 420, 48, new Color(.06f, .035f, .02f, .93f));
+            SoftShade(ui, scene, "看板背光", 214, 276, 658, 614, new Color(.045f, .077f, .1f, .76f));
+            RawImage groundShadow = SoftShade(ui, scene, "接地阴影", 356, 819, 374, 63, new Color(.044f, .024f, .012f, .99f));
             var actor = ui.Button(scene, "", 543 - 420 * ratio, 853 - 700 * ratio, 840 * ratio, 700 * ratio, null, Color.clear, 20, false);
             actor.Rect.name = "看板名将点击";
             actor.Rect.gameObject.AddComponent<UiButtonJuice>();
@@ -125,7 +148,7 @@ namespace YanyiSandpan.Presentation
             Text line = AppTheme.Label(ui, bubble, "", 32, 18, 330, 84, 22, PaperInk);
             line.name = "看板台词文本";
             Text career = AppTheme.Label(ui, bubble, "", 32, 102, 330, 32, 18, BattlePalette.CopperRim);
-            SoftShade(ui, plate, "名签墨韵", -55, -32, 650, 180, new Color(.02f, .07f, .07f, .79f));
+            GuijinTheme.Plate(ui, plate, "名将铭牌", 18, 13, 504, 90, GuijinTheme.Finish.Ink);
             var faction = ui.Box(plate, "阵营印", 124, 29, 46, 58, UiFactory.Hex("942D20"), false);
             UiSkin.DrawRectBorder(ui, faction.rectTransform, "印边", 0, 0, 46, 58, 2, InkWash.Gold);
             Text seal = Heading(ui, faction.transform, "", 0, 0, 46, 58, 31);
@@ -142,15 +165,25 @@ namespace YanyiSandpan.Presentation
                 HeroDefinition hero = heroes[index];
                 HeroFrame frame = frames.items.Find(item => item.id == hero.Id);
                 Sprite showcase = ui.LoadSprite(UiSkin.HeroShowcasePath(hero.Id));
+                body.rectTransform.pivot = new Vector2(0, 1);
                 if (showcase != null)
                 {
                     body.sprite = showcase;
                     body.preserveAspect = true;
                     body.color = Color.white;
                     body.material = null;
-                    body.rectTransform.sizeDelta = new Vector2(510f, 700f);
-                    UiFactory.Move(body.rectTransform, 29f, -214f);
-                    if (groundShadow != null) groundShadow.gameObject.SetActive(false);
+                    bool compact = ui.IsGuijinSprite(showcase);
+                    if (compact)
+                    {
+                        // 脚底作为呼吸和转身的支点，看板的点击区沿用原尺寸。
+                        GuijinTheme.PlaceOfficer(ui, body, actor.Rect.sizeDelta.x * .5f, actor.Rect.sizeDelta.y, 521f, 502f);
+                    }
+                    else
+                    {
+                        body.rectTransform.sizeDelta = new Vector2(510f, 700f);
+                        UiFactory.Move(body.rectTransform, 29f, -214f);
+                    }
+                    if (groundShadow != null) groundShadow.gameObject.SetActive(compact);
                 }
                 else
                 {
@@ -250,11 +283,11 @@ namespace YanyiSandpan.Presentation
             LevelDefinition featured;
             int number;
             ResolveFeaturedLevel(game, out featured, out number);
-            SoftShade(ui, modes, "关山墨韵", -120, -129, 792, 548, new Color(.075f, .067f, .044f, .92f));
+            SoftShade(ui, modes, "关山墨韵", -120, -129, 792, 548, new Color(.022f, .064f, .106f, .81f));
             string numberText = number <= 5 ? "一二三四五"[number - 1].ToString() : number.ToString();
             Heading(ui, modes, "第 " + numberText + " 关", 161, 0, 230, 57, 33);
-            ui.Box(modes, "关序左线", 106, 27, 84, 2, InkWash.Gold, false);
-            ui.Box(modes, "关序右线", 362, 27, 84, 2, InkWash.Gold, false);
+            GuijinTheme.Rule(ui, modes, 106, 28, 84);
+            GuijinTheme.Rule(ui, modes, 362, 28, 84);
             Text stageName = Heading(ui, modes, featured.Name, 0, 54, 552, 114, 82);
             BattleTypography.HeroTitle(stageName, 82, false);
             UiTextGradient.ApplyGold(stageName, false);
@@ -272,13 +305,14 @@ namespace YanyiSandpan.Presentation
             drill.Label.color = InkWash.Silk;
             BattleTypography.Display(drill.Label, 36);
             drill.Rect.name = "无尽演武";
-            UiFactory.ExpandHitArea(drill.Background, 8, 22, 8, 8);
-            // 保留 B3 黄巾无尽旧档入口，缩为右下方低调小印记并避让无尽演武异形耳饰。
-            var legacyDrill = AppTheme.Button(ui, modes, "旧档", 498, 359, 68, 52, game.ShowDrill, InkWash.Ink, 18);
-            legacyDrill.Rect.name = "黄巾旧档";
-            Image legacySkin = UiSkin.ApplyButtonSkin(ui, legacyDrill, UiSkin.BtnInk9Slice, 1.4f);
-            if (legacySkin != null) legacySkin.color = new Color(1f, 1f, 1f, .68f);
-            legacyDrill.Label.color = UiFactory.Hex("CEDBD1");
+            UiFactory.ExpandHitArea(drill.Background, 8, 6, 8, 8);
+            // 博望古道·非对称攻守演武（PvP）入口，位于无尽演武正下方且与底部 4 联 Dock 保留 >= 60px 净空。
+            var pvpEntry = AppTheme.Button(ui, modes, "沙盘会战 · 军师对弈", 82, 442, 388, 78, game.ShowPvp, InkWash.Ink, 30);
+            pvpEntry.Rect.name = "沙盘演武";
+            UiSkin.ApplyButtonSkin(ui, pvpEntry, UiSkin.BtnInk9Slice, 1.25f);
+            pvpEntry.Label.color = InkWash.Gold;
+            BattleTypography.Display(pvpEntry.Label, 30);
+            UiFactory.ExpandHitArea(pvpEntry.Background, 8, 8, 8, 8);
         }
 
         private static void BuildDock(RectTransform dock, GameFlow game, UiFactory ui, MetaProfileService meta)
@@ -286,13 +320,18 @@ namespace YanyiSandpan.Presentation
             string[] titles = { "山河舆图", "名将录", "军功簿", "军略阵图" };
             string[] ids = { "大厅山河舆图", "主菜单名将录", "主菜单军功簿", "主菜单军略" };
             string[] art = { UiSkin.BranchEmblemPath("stratagem"), UiSkin.EmblemDockRoster, UiSkin.EmblemDockAchievements, UiSkin.EmblemDockDoctrine };
+            string[] icons = { "map_scroll", "helmet", "jade_pendant", "formation_flags" };
             Action[] actions = { game.ShowLevels, game.ShowMetaRoster, game.ShowMetaAchievements, game.ShowMetaDoctrine };
+            var tray = GuijinTheme.Plate(ui, dock, "帅帐令牌托", 4, 42, 932, 138, GuijinTheme.Finish.Ink);
+            tray.color = new Color(1, 1, 1, .91f);
             for (int i = 0; i < titles.Length; i++)
             {
                 UiButton button = ui.Button(dock, "", 12 + i * 235, 0, 211, 180, actions[i], Color.clear);
                 button.Rect.name = ids[i];
+                if (i > 0) ui.Box(dock, "令牌间隔", i * 235, 75, 1.5f, 72, GuijinTheme.Bronze, false);
                 button.Rect.gameObject.AddComponent<UiButtonJuice>();
-                UiSkin.Icon(ui, button.Rect, art[i], 50, 4, 111, Color.white, titles[i] + "_纹章");
+                GuijinTheme.Light(ui, button.Rect, "器物落影", 23, 83, 165, 38, new Color(.02f, .015f, .01f, .8f));
+                GuijinTheme.Artifact(ui, button.Rect, icons[i], art[i], 46, -2, 119, titles[i] + "_纹章");
                 Heading(ui, button.Rect, titles[i], 0, 118, 211, 52, 31);
                 if (i != 2 || meta.ClaimableAchievementCount <= 0) continue;
                 Image dot = ui.Circle(button.Rect, "军功红点", 128, 4, 36, 36, BattlePalette.Danger);
